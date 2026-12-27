@@ -36,7 +36,7 @@ export function Crumbs({ items }: { items: [string, string?][] }) {
   return (
     <nav aria-label="Sayfa yolu" className="mb-4 text-sm text-soft">
       <ol className="flex flex-wrap items-center gap-1">
-        {items.map(([n, h], i) => <li key={n} className="flex items-center gap-1">{i > 0 && <ChevronRight size={14} aria-hidden />}{h ? <Link href={h} className="hover:text-nar">{n}</Link> : <span aria-current="page" className="text-ink">{n}</span>}</li>)}
+        {items.map(([n, h], i) => <li key={i} className="flex items-center gap-1">{i > 0 && <ChevronRight size={14} aria-hidden />}{h ? <Link href={h} className="hover:text-nar">{n}</Link> : <span aria-current="page" className="text-ink">{n}</span>}</li>)}
       </ol>
       <JsonLd data={{ "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: items.map(([name, h], i) => ({ "@type": "ListItem", position: i + 1, name, ...(h ? { item: siteUrl() + h } : {}) })) }} />
     </nav>

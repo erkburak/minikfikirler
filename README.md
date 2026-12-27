@@ -93,7 +93,7 @@ Resmî program `supabase/curriculum/okul-oncesi-2026.json` dosyasında, belge ad
 
 ## Yapay Zekâ Etkinlik Stüdyosu
 
-Öğretmen `/panel/etkinlik-studyosu`, yönetim `/yonetim/studyo` adresinden etkinlik hazırlar; uzman onaylayınca `/okul-oncesi-etkinlikleri` altında yayımlanır. Üretim için yönetim panelindeki **Yapay zekâ** sayfasından veya `OPENAI_API_KEY` ve `OPENAI_MODEL` değişkenleriyle anahtar ve model tanımlayın. Anahtar yokken elle hazırlama, onay ve yayın çalışır. Mimari kararlar: [docs/etkinlik-studyosu.md](docs/etkinlik-studyosu.md).
+Öğretmen `/panel/etkinlik-studyosu`, yönetim `/yonetim/studyo` adresinden etkinlik hazırlar; uzman onaylayınca `/okul-oncesi-etkinlikleri` altında yayımlanır. Üretim için yönetim panelindeki **Yapay zekâ** sayfasından veya `GEMINI_API_KEY` ve `GEMINI_MODEL` (ya da `OPENAI_API_KEY` ve `OPENAI_MODEL`) değişkenleriyle anahtar ve model tanımlayın. Anahtar yokken elle hazırlama, onay ve yayın çalışır. Mimari kararlar: [docs/etkinlik-studyosu.md](docs/etkinlik-studyosu.md).
 
 ## Kavram ve Dikkat Laboratuvarı
 
