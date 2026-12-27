@@ -1,0 +1,2 @@
+import { PageHead } from "./ui";
+export const Legal = ({ title, desc, items }: { title: string; desc: string; items: [string, string][] }) => <article className="wrap max-w-3xl py-10"><PageHead title={title} desc={desc} />{items.map(([h, t]) => <section key={h} className="mt-7"><h2 className="text-xl">{h}</h2>{t.split("\n").map((p, i) => <p key={i} className="mt-2 leading-relaxed">{p}</p>)}</section>)}</article>;

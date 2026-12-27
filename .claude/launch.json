@@ -1,0 +1,4 @@
+{ "version": "0.0.1", "configurations": [
+  { "name": "yerel", "runtimeExecutable": "node", "runtimeArgs": ["scripts/dev-local.mjs"], "port": 3100 },
+  { "name": "yerel-uretim", "runtimeExecutable": "node", "runtimeArgs": ["scripts/dev-local.mjs", "start"], "port": 3100 }
+] }

@@ -1,0 +1,16 @@
+"use client";
+import { useState } from "react";
+import { Plus, X } from "lucide-react";
+import type { DocData, DocTemplate } from "@/content/documents";
+import { cx } from "@/lib/utils";
+import { EditorBar, useAutosave } from "./work";
+import { AiParent } from "./ai-tools";
+
+const CHECK = /^(Henüz|Gelişiyor|Görülüyor|Evet|Kısmen|Hayır|Uygun|Pzt|Sal|Çar|Per|Cum|Temin edildi)$/;
+export function DocEditor({ row, tpl }: { row: { id: string; title: string; data: DocData }; tpl: DocTemplate }) {
+  const [title, setTitle] = useState(row.title), [d, setD] = useState(row.data), save = useAutosave("teacher_documents", row.id, { title, data: d }), set = (k: string, v: string | string[][]) => setD((x) => ({ ...x, [k]: v }));
+  return <><EditorBar back="/panel/evraklar" title={title} onTitle={setTitle} save={save} table="teacher_documents" id={row.id} /><div className="wrap max-w-4xl py-6"><p className="mb-6 rounded-xl bg-gunes-l p-3 text-sm">Bu, resmî MEB belgesi değil, düzenleyebileceğiniz örnek bir şablondur. Çocukların tam adını ve sağlık bilgilerini yazmamanızı öneririz. Boş bıraktığınız alanlar PDF&apos;te elle doldurulacak biçimde çıkar.</p>
+    <div className="card space-y-5 p-5 sm:p-7">{tpl.alanlar.map((a) => { const v = d[a.k]; if (a.tip === "tablo") { const rows = Array.isArray(v) ? v : [], up = (r: number, c: number, t: string) => set(a.k, rows.map((x, i) => (i === r ? x.map((y, j) => (j === c ? t : y)) : x))); return <fieldset key={a.k}><legend className="label">{a.ad}</legend><div className="overflow-x-auto"><table className="w-full min-w-[36rem] border-collapse text-sm"><thead><tr>{a.sutun!.map((s) => <th key={s} scope="col" className="border border-line bg-gunes-l/60 p-2 text-left">{s}</th>)}<th className="w-9"><span className="sr-only">Satır sil</span></th></tr></thead><tbody>{rows.map((r, i) => <tr key={i}>{a.sutun!.map((s, j) => <td key={s} className={cx("border border-line", CHECK.test(s) && "w-20 text-center")}>{CHECK.test(s) ? <input type="checkbox" aria-label={`${r[0] || i + 1}: ${s}`} className="h-5 w-5 accent-nar" checked={r[j] === "X"} onChange={(e) => up(i, j, e.target.checked ? "X" : "")} /> : <input aria-label={`${s}, satır ${i + 1}`} maxLength={500} className="min-h-10 w-full bg-transparent px-2" value={r[j] ?? ""} onChange={(e) => up(i, j, e.target.value)} />}</td>)}<td><button type="button" aria-label={`${i + 1}. satırı sil`} className="p-2 text-soft hover:text-nar" onClick={() => set(a.k, rows.filter((_, x) => x !== i))}><X size={16} /></button></td></tr>)}</tbody></table></div><button type="button" disabled={rows.length >= 60} className="btn btn-3 btn-s mt-1" onClick={() => set(a.k, [...rows, a.sutun!.map(() => "")])}><Plus size={16} />Satır ekle</button></fieldset>; }
+      const s = typeof v === "string" ? v : ""; return <label key={a.k} className="block"><span className="label">{a.ad}</span>{a.tip === "uzun" ? <textarea className="input field-sizing-content min-h-28" maxLength={6000} value={s} onChange={(e) => set(a.k, e.target.value)} /> : <input type={a.tip === "tarih" ? "date" : "text"} maxLength={300} className="input" value={s} onChange={(e) => set(a.k, e.target.value)} />}{a.ipucu && <span className="mt-1 block text-sm text-soft">{a.ipucu}</span>}</label>; })}</div>
+    {tpl.slug === "veli-mektubu" && <AiParent onUse={(t) => set("metin", t)} />}</div></>;
+}

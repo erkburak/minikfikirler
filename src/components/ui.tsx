@@ -1,0 +1,44 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { ChevronRight } from "lucide-react";
+import { artPaths, type ArtMode } from "@/scene/art";
+import { cx, siteUrl } from "@/lib/utils";
+
+export function ArtSvg({ art, mode, tint, className, label, style }: { art: string; mode?: ArtMode; tint?: string; className?: string; label?: string; style?: React.CSSProperties }) {
+  return (
+    <svg viewBox="-3 -3 106 106" className={className} style={style} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
+      {artPaths(art, mode, tint).map((p, i) => <path key={i} d={p.d} fill={p.f ?? "none"} stroke={p.s} strokeWidth={p.w} strokeLinecap="round" strokeLinejoin="round" />)}
+    </svg>
+  );
+}
+export function PageHead({ title, desc, children }: { title: string; desc?: string; children?: ReactNode }) {
+  return (
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+      <div className="max-w-2xl"><h1 className="text-3xl">{title}</h1>{desc && <p className="mt-1.5 text-soft">{desc}</p>}</div>
+      {children && <div className="flex flex-wrap gap-2">{children}</div>}
+    </div>
+  );
+}
+export function Empty({ art = "kitap", title, desc, children }: { art?: string; title: string; desc: string; children?: ReactNode }) {
+  return (
+    <div className="card flex flex-col items-center px-6 py-10 text-center">
+      <ArtSvg art={art} className="mb-3 h-20 w-20" />
+      <h2 className="text-xl">{title}</h2><p className="mt-1 max-w-md text-soft">{desc}</p>
+      {children && <div className="mt-5 flex flex-wrap justify-center gap-2">{children}</div>}
+    </div>
+  );
+}
+export function Badge({ tone = "gray", children }: { tone?: "gray" | "nar" | "deniz" | "yaprak" | "gunes" | "lila"; children: ReactNode }) {
+  return <span className={cx("badge", { gray: "bg-paper text-soft border border-line", nar: "bg-nar-l text-nar-d", deniz: "bg-deniz-l text-deniz", yaprak: "bg-yaprak-l text-yaprak", gunes: "bg-gunes-l text-[#7a5200]", lila: "bg-lila-l text-lila" }[tone])}>{children}</span>;
+}
+export const JsonLd = ({ data }: { data: object }) => <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, "\\u003c") }} />;
+export function Crumbs({ items }: { items: [string, string?][] }) {
+  return (
+    <nav aria-label="Sayfa yolu" className="mb-4 text-sm text-soft">
+      <ol className="flex flex-wrap items-center gap-1">
+        {items.map(([n, h], i) => <li key={n} className="flex items-center gap-1">{i > 0 && <ChevronRight size={14} aria-hidden />}{h ? <Link href={h} className="hover:text-nar">{n}</Link> : <span aria-current="page" className="text-ink">{n}</span>}</li>)}
+      </ol>
+      <JsonLd data={{ "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: items.map(([name, h], i) => ({ "@type": "ListItem", position: i + 1, name, ...(h ? { item: siteUrl() + h } : {}) })) }} />
+    </nav>
+  );
+}

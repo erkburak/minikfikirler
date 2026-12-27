@@ -1,0 +1,70 @@
+import "server-only";
+import { cache } from "react";
+import { db, must } from "./supabase";
+import { fold } from "@/lib/utils";
+import { PRINTABLE, type ContentBody } from "@/content/types";
+import type { Section } from "@/content/taxonomy";
+import { activeVersion } from "./maarif";
+import type { SheetSpec } from "@/scene/sheets";
+
+export type Card = { id: string; slug: string; title: string; summary: string; category_id: string; theme_id: string | null; theme_section: string | null; skill_area: string | null; material_type: string; special_day: string | null; age_groups: string[]; tags: string[]; duration_min: number | null; is_premium: boolean; is_featured: boolean; is_demo: boolean; has_pdf: boolean; cover: { art?: string; color?: string }; cover_path: string | null; origin?: string; published_at: string | null };
+export type Content = Card & { status: string; prepared_by: string; reviewed_by: string | null; reviewed_at: string | null; license_note: string; seo_title: string | null; seo_description: string | null; updated_at: string; ai_assisted?: boolean };
+export type Category = { id: string; parent_id: string | null; slug: string; name: string; section: Section; description: string; sort: number };
+export type Theme = { id: string; slug: string; name: string; summary: string; intro: string; goals: string[]; art: string; color: string; game_slug: string | null; is_published: boolean; is_demo: boolean; sort: number };
+const COLS = "id,slug,title,summary,category_id,theme_id,theme_section,skill_area,material_type,special_day,age_groups,tags,duration_min,is_premium,is_featured,is_demo,has_pdf,cover,cover_path,origin,published_at";
+
+export const getCategories = cache(async () => must(await (await db()).from("content_categories").select("*").order("sort")) as Category[]);
+export const getThemes = cache(async () => must(await (await db()).from("theme_packages").select("*").order("sort")) as Theme[]);
+
+export type Filters = { turler?: string[]; onay?: string; cikti?: string; kavram?: string; q?: string; yas?: string; alan?: string; tema?: string; tur?: string; sure?: string; gun?: string; erisim?: string; kategori?: string; kategoriler?: string[]; sirala?: string; sayfa?: number; featured?: boolean; gercek?: boolean; ids?: string[]; themeId?: string; limit?: number; notId?: string };
+const NONE = ["00000000-0000-0000-0000-000000000000"];
+/** Uzman onaylı içerikler → bağlı öğrenme çıktıları (yalnızca etkin program sürümü) */
+export const contentApprovals = cache(async (): Promise<Map<string, string[]>> => {
+  const v = await activeVersion(); if (!v) return new Map(); const s = await db(), rows = must(await s.from("content_curriculum_sets").select("id,content_id").eq("curriculum_version_id", v.id).eq("status", "onaylandi").not("content_id", "is", null)) as { id: string; content_id: string }[]; if (!rows.length) return new Map();
+  const maps = must(await s.from("content_curriculum_mappings").select("set_id,learning_outcome_id").in("set_id", rows.map((x) => x.id)).not("learning_outcome_id", "is", null)) as { set_id: string; learning_outcome_id: string }[];
+  return new Map(rows.map((x) => [x.content_id, maps.filter((m) => m.set_id === x.id).map((m) => m.learning_outcome_id)]));
+});
+/** Eşleştirmenin aşaması: onaylanmamışsa öğretmene yalnızca “taslak” olduğu söylenir, içeriği gösterilmez. */
+export const mappingState = cache(async (kind: "icerik" | "oyun", ref: string) => must(await (await db()).rpc("mapping_state", { p_kind: kind, p_ref: ref })) as string | null);
+/** Yayındaki yazdırılabilir materyallerin kavram etiketleri, çok kullanılandan aza */
+export const printableTags = cache(async () => { const n = new Map<string, number>(); for (const r of must(await (await db()).from("contents").select("tags").eq("status", "yayinda").in("material_type", PRINTABLE).limit(2000)) as { tags: string[] }[]) for (const t of r.tags) n.set(t, (n.get(t) ?? 0) + 1); const slugs = new Set((await getCategories()).map((c) => c.slug)); return [...n].filter(([t]) => !slugs.has(t)).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "tr")).slice(0, 80).map(([t]) => t).sort((a, b) => a.localeCompare(b, "tr")); });
+export async function listContents(f: Filters): Promise<{ items: Card[]; total: number }> {
+  let q = (await db()).from("contents").select(COLS, { count: "exact" }).eq("status", "yayinda");
+  for (const w of fold(f.q ?? "").split(/[^a-z0-9]+/).filter((x) => x.length > 1).slice(0, 6)) q = q.ilike("search_text", `%${w}%`);
+  if (f.yas) q = q.contains("age_groups", [f.yas]);
+  if (f.alan) q = q.eq("skill_area", f.alan);
+  if (f.tur) q = q.eq("material_type", f.tur);
+  if (f.turler) q = q.in("material_type", f.turler);
+  if (f.kavram) q = q.contains("tags", [f.kavram]);
+  if (f.onay || f.cikti) { const ok = await contentApprovals(), ids = [...ok].filter(([, o]) => !f.cikti || o.includes(f.cikti)).map(([id]) => id); q = f.onay === "onaysiz" ? (ids.length ? q.not("id", "in", `(${ids.join(",")})`) : q) : q.in("id", ids.length ? ids : NONE); }
+  if (f.gun) q = q.eq("special_day", f.gun);
+  if (f.erisim) q = q.eq("is_premium", f.erisim === "premium");
+  if (f.sure === "15") q = q.lte("duration_min", 15);
+  if (f.sure === "30") q = q.gt("duration_min", 15).lte("duration_min", 30);
+  if (f.sure === "60") q = q.gt("duration_min", 30);
+  if (f.featured) q = q.eq("is_featured", true);
+  if (f.gercek) q = q.eq("is_demo", false);
+  if (f.notId) q = q.neq("id", f.notId);
+  if (f.ids) q = q.in("id", f.ids.length ? f.ids : ["00000000-0000-0000-0000-000000000000"]);
+  const themeId = f.themeId ?? (f.tema ? (await getThemes()).find((t) => t.slug === f.tema)?.id ?? "00000000-0000-0000-0000-000000000000" : null);
+  if (themeId) q = q.eq("theme_id", themeId);
+  if (f.kategori) {
+    const cats = await getCategories(), c = cats.find((x) => x.slug === f.kategori);
+    q = q.in("category_id", c ? [c.id, ...cats.filter((x) => x.parent_id === c.id).map((x) => x.id)] : ["00000000-0000-0000-0000-000000000000"]);
+  }
+  if (f.kategoriler) { const ids = (await getCategories()).filter((c, _, l) => f.kategoriler!.includes(c.slug) || f.kategoriler!.includes(l.find((p) => p.id === c.parent_id)?.slug ?? "")).map((c) => c.id); q = q.in("category_id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]); }
+  const lim = f.limit ?? 24, from = ((f.sayfa ?? 1) - 1) * lim;
+  q = f.sirala === "ad" ? q.order("title") : q.order("is_demo").order("published_at", { ascending: false });
+  const { data, error, count } = await q.range(from, from + lim - 1);
+  if (error) throw new Error(error.message);
+  return { items: data as unknown as Card[], total: count ?? 0 };
+}
+export const getContent = cache(async (slug: string) => must(await (await db()).from("contents").select("*").eq("slug", slug).maybeSingle()) as Content | null);
+export const getContentById = cache(async (id: string) => must(await (await db()).from("contents").select("*").eq("id", id).maybeSingle()) as Content | null);
+/** Yetki yoksa RLS satırı döndürmez → null. */
+export const getDetails = cache(async (id: string) => must(await (await db()).from("content_details").select("body,sheet").eq("content_id", id).maybeSingle()) as { body: ContentBody; sheet: SheetSpec | null } | null);
+export async function favoriteIds(): Promise<Set<string>> {
+  const s = await db(); if (!(await s.auth.getUser()).data.user) return new Set();
+  return new Set((must(await s.from("favorites").select("content_id")) as { content_id: string }[]).map((r) => r.content_id));
+}
+export const coverUrl = (path: string) => `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/kapaklar/${path}`;

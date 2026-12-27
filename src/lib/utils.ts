@@ -1,0 +1,16 @@
+export const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(" ");
+export const siteUrl = () => (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+export const fold = (s: string) => s.toLocaleLowerCase("tr").replace(/[ıçğöşüâîû]/g, (c) => "icgosuaiu"["ıçğöşüâîû".indexOf(c)]);
+export const slugify = (s: string) => fold(s).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
+export const fmtDate = (d: string | Date, o: Intl.DateTimeFormatOptions = { day: "numeric", month: "long", year: "numeric" }) => new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", ...o }).format(new Date(d));
+export const fmtTL = (kurus: number) => new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", minimumFractionDigits: kurus % 100 ? 2 : 0 }).format(kurus / 100);
+export const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(new Date());
+export const addDays = (iso: string, n: number) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+export const mondayOf = (iso: string) => addDays(iso, -((new Date(iso + "T12:00:00Z").getUTCDay() + 6) % 7));
+export const AGES: Record<string, string> = { "36-48": "36–48 ay", "48-60": "48–60 ay", "60-72": "60–72 ay" };
+export type Result<T = undefined> = { ok: true; data: T } | { ok: false; error: string };
+/** Açık yönlendirmeyi engeller: yalnızca site içi yollar. */
+export const safeNext = (p: unknown, d = "/panel") => (typeof p === "string" && /^\/(?![/\\])[^\s\\]*$/.test(p) ? p : d);
+
+/** Stüdyodan yayımlanan etkinlikler kendi adresinde, diğer içerikler /icerik altında açılır. */
+export const contentHref = (c: { slug: string; origin?: string }) => `/${c.origin === "studyo" ? "okul-oncesi-etkinlikleri" : "icerik"}/${c.slug}`;

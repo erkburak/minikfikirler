@@ -1,0 +1,18 @@
+import { Checkout } from "@/components/profile";
+import { Badge, PageHead } from "@/components/ui";
+import { requireUser } from "@/server/auth";
+import { PAYMENT_PROVIDERS, providerWithSecrets } from "@/server/payments";
+import { db, must } from "@/server/supabase";
+import { getSettings } from "@/server/system";
+import { fmtDate, fmtTL } from "@/lib/utils";
+export const metadata = { title: "Üyeliğim" };
+const ST: Record<string, [string, "gunes" | "yaprak" | "nar" | "gray"]> = { pending: ["Bekliyor", "gunes"], paid: ["Ödendi", "yaprak"], failed: ["Başarısız", "nar"], refunded: ["İade edildi", "gray"] };
+export default async function Page({ searchParams }: { searchParams: Promise<{ odeme?: string }> }) {
+  const v = await requireUser(), s = await db(), [st, plans, pays, q] = await Promise.all([getSettings(), s.from("membership_plans").select("*").order("sort"), s.from("payments").select("id,amount_kurus,status,failure_reason,created_at").eq("user_id", v.profile.id).order("created_at", { ascending: false }).limit(50), searchParams]), ready = !!(st.odeme.saglayici && (await providerWithSecrets(st.odeme.saglayici))), hist = must(pays) as { id: string; amount_kurus: number; status: string; failure_reason: string | null; created_at: string }[];
+  const active = v.sub && v.premium && !v.staff;
+  return <div className="wrap max-w-4xl py-8"><PageHead title="Üyeliğim" />
+    {q.odeme === "bekleniyor" && <p role="status" className="mb-5 rounded-xl bg-gunes-l p-4 font-bold">Ödemeniz bankadan onaylanıyor. Onaylanınca üyeliğiniz kendiliğinden açılır; bu sayfayı birazdan yenileyin.</p>}{q.odeme === "basarisiz" && <p role="alert" className="mb-5 rounded-xl bg-nar-l p-4 font-bold">Ödeme tamamlanamadı, kartınızdan ücret alınmadı. Tekrar deneyebilirsiniz.</p>}
+    <section className="card p-6"><h2 className="text-xl">{v.staff ? "Ekip hesabı" : v.premium ? "Premium üyelik" : "Ücretsiz üyelik"}</h2><p className="mt-1 text-soft">{v.staff ? "Tüm içerik ve araçlara erişiminiz var." : active ? `${fmtDate(v.sub!.current_period_end)} tarihine kadar geçerli. Kendiliğinden yenilenmez; şimdi uzatırsanız kalan günleriniz korunur.` : v.sub ? `Premium üyeliğiniz ${fmtDate(v.sub.current_period_end)} tarihinde sona erdi. Çalışmalarınız duruyor.` : "Ücretsiz içerikleri ve sınırlı sayıda aracı kullanabilirsiniz."}</p></section>
+    {!v.staff && must(plans).map((p) => <section key={p.id} className="card mt-6 p-6"><h2 className="text-xl">{active ? "Süreyi uzat: " : ""}{p.name}, {fmtTL(p.price_kurus)}</h2><p className="mt-1 text-soft">{p.description}</p>{ready ? <Checkout plan={p} name={v.profile.full_name} /> : <p className="mt-3 rounded-xl bg-gunes-l p-4">Çevrim içi ödeme henüz açılmadı{st.site.iletisim ? <>. Üyelik için <a className="font-bold text-nar" href={`mailto:${st.site.iletisim}`}>{st.site.iletisim}</a> adresine yazabilirsiniz.</> : "."}</p>}</section>)}
+    <section className="mt-8"><h2 className="mb-3 text-xl">Ödeme geçmişim</h2>{hist.length ? <ul className="card divide-y divide-line">{hist.map((h) => <li key={h.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3"><span><b>{fmtTL(h.amount_kurus)}</b><span className="ml-3 text-soft">{fmtDate(h.created_at)}</span>{h.failure_reason && <span className="block text-sm text-soft">{h.failure_reason}</span>}</span><Badge tone={ST[h.status][1]}>{ST[h.status][0]}</Badge></li>)}</ul> : <p className="text-soft">Henüz ödeme kaydınız yok.</p>}</section>{ready && <p className="mt-4 text-sm text-soft">Ödemeler {PAYMENT_PROVIDERS.find((x) => x.id === st.odeme.saglayici)?.ad} altyapısıyla alınır.</p>}</div>;
+}

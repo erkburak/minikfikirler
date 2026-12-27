@@ -1,0 +1,1 @@
+export default function Loading() { return <div className="wrap py-10" role="status" aria-label="Yükleniyor"><div className="h-9 w-64 animate-pulse rounded-lg bg-line" /><div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">{Array.from({ length: 8 }, (_, i) => <div key={i} className="card h-72 animate-pulse !bg-line/50" />)}</div></div>; }

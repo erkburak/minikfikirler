@@ -1,0 +1,35 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
+  --color-paper: #fffbf3; --color-card: #ffffff; --color-ink: #2f2e41; --color-soft: #65627a; --color-line: #ebe2d3;
+  --color-nar: #c4502b; --color-nar-d: #a53f1f; --color-nar-l: #fdeae0;
+  --color-deniz: #2f6f94; --color-deniz-l: #e1f0f7; --color-yaprak: #3d7d55; --color-yaprak-l: #e3f1e3; --color-gunes: #f5b841; --color-gunes-l: #fdf0cf; --color-lila: #6d5ba6; --color-lila-l: #ece7f7;
+  --shadow-paper: 0 1px 2px rgb(80 55 20 / 0.05), 0 6px 20px -8px rgb(80 55 20 / 0.12);
+  --shadow-lift: 0 2px 4px rgb(80 55 20 / 0.06), 0 16px 32px -12px rgb(80 55 20 / 0.2);
+}
+:root { color-scheme: light; }
+html { scroll-behavior: smooth; }
+body { background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { text-wrap: balance; font-weight: 800; letter-spacing: -0.01em; }
+button, [role="button"], a, select, summary { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+:focus-visible { outline: 3px solid var(--color-deniz); outline-offset: 2px; border-radius: 8px; }
+
+@layer components {
+  .btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 font-extrabold whitespace-nowrap transition disabled:opacity-55; }
+  .btn-1 { @apply bg-nar text-white hover:bg-nar-d; }
+  .btn-2 { @apply border border-line bg-card text-ink hover:border-nar hover:text-nar; }
+  .btn-3 { @apply px-3 text-soft hover:bg-nar-l hover:text-nar; }
+  .btn-s { @apply min-h-9 rounded-lg px-3 text-sm; }
+  .input { @apply w-full min-h-11 rounded-xl border border-line bg-card px-3.5 py-2.5 text-ink placeholder:text-soft/60 hover:border-soft/50; }
+  .label { @apply mb-1.5 block text-sm font-extrabold; }
+  .card { @apply rounded-2xl border border-line bg-card shadow-paper; }
+  .badge { @apply inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-extrabold; }
+  .wrap { @apply mx-auto w-full max-w-7xl px-4 sm:px-6; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
+@media print { header, footer, nav { display: none !important; } }
+@keyframes sars { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+
+fieldset { min-width: 0; }

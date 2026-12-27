@@ -1,0 +1,56 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { Bell, CalendarDays, Compass, Gamepad2, Home, Palette, Search } from "lucide-react";
+import { getViewer } from "@/server/auth";
+import { getSettings } from "@/server/system";
+import { db } from "@/server/supabase";
+import { coverUrl } from "@/server/contents";
+import { ArtSvg } from "./ui";
+import { NavLinks, ProfileMenu } from "./nav";
+
+const CLASS = ["/oyunlar", "/kavram-ve-dikkat", "/sinif-panosu", "/yazdirilabilir-materyaller"];
+export async function Logo({ href = "/" }: { href?: string }) {
+  const { site } = await getSettings();
+  return (
+    <Link href={href} className="flex shrink-0 items-center gap-2 text-xl font-extrabold tracking-tight" aria-label={site.ad}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {site.logo ? <img src={coverUrl(site.logo)} alt="" className="h-9 max-w-40 object-contain" /> : <><ArtSvg art="gunes" className="h-9 w-9" /><span>minik<span className="text-nar">fikirler</span></span></>}
+    </Link>
+  );
+}
+export async function Shell({ children }: { children: ReactNode }) {
+  const [v, st] = await Promise.all([getViewer(), getSettings()]);
+  let unread = 0;
+  if (v) unread = (await (await db()).from("notifications").select("id", { count: "exact" }).is("read_at", null).limit(1)).count ?? 0;
+  const items = [["/etkinlikler", "Keşfet"], [v ? "/panel/planla" : "/planla", "Planla"], [v ? "/panel/tasarla" : "/tasarla", "Tasarla"], ["/akilli-tahta", "Sınıfta Kullan", undefined, CLASS], ["/temalar", "Temalar"]] as [string, string, undefined?, string[]?][];
+  const soc = [["Instagram", st.site.instagram], ["YouTube", st.site.youtube], ["Facebook", st.site.facebook]].filter(([, u]) => /^https:\/\//.test(u));
+  return (
+    <>
+      <a href="#icerik" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-card focus:p-3">İçeriğe geç</a>
+      <header className="sticky top-0 z-40 border-b border-line bg-paper/95 backdrop-blur">
+        <div className="wrap flex h-16 items-center gap-3">
+          <Logo href={v ? "/panel" : "/"} />
+          <nav aria-label="Ana menü" className="ml-3 hidden items-center lg:flex"><NavLinks items={items} /></nav>
+          <form action="/etkinlikler" role="search" className="ml-auto hidden w-full max-w-64 md:block"><label className="relative block"><span className="sr-only">Etkinlik ara</span><Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-soft" /><input name="q" type="search" placeholder="Etkinlik ara" maxLength={80} className="input !min-h-10 !py-1.5 pl-10" /></label></form>
+          <div className="ml-auto flex items-center gap-1 md:ml-0">
+            <Link href="/etkinlikler#ara" className="btn btn-3 md:hidden" aria-label="Ara"><Search size={22} /></Link>
+            {v ? (<><Link href="/panel/bildirimler" className="btn btn-3 relative" aria-label={unread ? `Bildirimler, ${unread} okunmamış` : "Bildirimler"}><Bell size={22} />{unread > 0 && <span className="absolute right-1 top-1 grid h-5 min-w-5 place-items-center rounded-full bg-nar px-1 text-[11px] font-extrabold text-white">{unread > 9 ? "9+" : unread}</span>}</Link><ProfileMenu name={v.profile.full_name || "Öğretmenim"} premium={v.premium} staff={v.staff} /></>)
+              : (<><Link href="/giris" className="btn btn-3">Giriş yap</Link><Link href="/kayit" className="btn btn-1 !hidden sm:!inline-flex">Ücretsiz başla</Link></>)}
+          </div>
+        </div>
+      </header>
+      <main id="icerik" className="min-h-[70dvh] flex-1">{children}</main>
+      <footer className="mt-16 border-t border-line bg-card pb-24 lg:pb-0">
+        <div className="wrap grid gap-8 py-10 text-sm sm:grid-cols-2 lg:grid-cols-4">
+          <div><p className="font-extrabold">{st.site.ad}</p><p className="mt-2 text-soft">{st.site.aciklama}</p></div>
+          {[["Merkezler", [["Etkinlikler", "/etkinlikler"], ["Uzman onaylı etkinlikler", "/okul-oncesi-etkinlikleri"], ["Eğitim planları", "/planlar"], ["Akıllı Tahta Merkezi", "/akilli-tahta"], ["Kavram ve Dikkat Laboratuvarı", "/kavram-ve-dikkat"], ["Sınıf Panosu", "/sinif-panosu"], ["Yazdırılabilir Materyaller", "/yazdirilabilir-materyaller"], ["Tema paketleri", "/temalar"], ["Öğretmen evrakları", "/panel/evraklar"]]], ["Hakkında", [["Üyelik ve fiyat", "/fiyatlandirma"], ["Maarif Modeli yaklaşımımız", "/maarif-modeli-yaklasimi"], ["Lisans koşulları", "/lisans"], ["Kullanım koşulları", "/kullanim-kosullari"], ["Gizlilik", "/gizlilik"]]]].map(([t, ls]) => (
+            <nav key={t as string} aria-label={t as string}><p className="font-extrabold">{t as string}</p><ul className="mt-2 space-y-1.5">{(ls as string[][]).map(([n, h]) => <li key={h}><Link href={h} className="text-soft hover:text-nar">{n}</Link></li>)}</ul></nav>))}
+          <div className="text-soft"><p>Bağımsız bir eğitim materyali hizmetidir. Millî Eğitim Bakanlığı ile bağlantısı veya Bakanlık onayı yoktur.</p>{st.site.iletisim && <p className="mt-2"><a href={`mailto:${st.site.iletisim}`} className="hover:text-nar">{st.site.iletisim}</a></p>}{soc.length > 0 && <p className="mt-2 flex gap-3">{soc.map(([n, u]) => <a key={n} href={u} rel="noopener noreferrer" target="_blank" className="hover:text-nar">{n}</a>)}</p>}</div>
+        </div>
+      </footer>
+      <nav aria-label="Alt menü" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] lg:hidden">
+        <NavLinks mobile items={[[v ? "/panel" : "/", "Ana sayfa", <Home key="i" size={22} />], ["/etkinlikler", "Keşfet", <Compass key="i" size={22} />], [items[1][0], "Planla", <CalendarDays key="i" size={22} />], [items[2][0], "Tasarla", <Palette key="i" size={22} />], ["/akilli-tahta", "Sınıfta", <Gamepad2 key="i" size={22} />, CLASS]]} />
+      </nav>
+    </>
+  );
+}

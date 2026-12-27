@@ -1,0 +1,53 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Check } from "lucide-react";
+import { Grid } from "@/components/content";
+import { ArtSvg, JsonLd } from "@/components/ui";
+import { listGames } from "@/server/games";
+import { SceneView } from "@/scene/SceneView";
+import { buildSheet } from "@/scene/sheets";
+import { getViewer } from "@/server/auth";
+import { getThemes, listContents } from "@/server/contents";
+import { db } from "@/server/supabase";
+import { getSettings } from "@/server/system";
+import { fmtTL, siteUrl } from "@/lib/utils";
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
+const FAQ: [string, string][] = [
+  ["Ücretsiz üyelikle neler yapabilirim?", "Ücretsiz içerikleri indirebilir, sınırlı sayıda plan, tasarım ve evrak oluşturabilir, ücretsiz oyunları sınıfınızda oynatabilirsiniz. Kart bilgisi istenmez."],
+  ["Premium üyelik kendiliğinden yenilenir mi?", "Hayır. Aldığınız süre kadar geçerlidir ve bitmeden önce size haber veririz. Süre dolduğunda hazırladığınız plan ve tasarımlar silinmez."],
+  ["Akıllı tahtada kullanabilir miyim?", "Evet. Oyunlar tarayıcıda çalışır, tam ekran açılır ve dokunmatik kullanıma uygundur. Program kurmanız gerekmez."],
+  ["İçerikler MEB onaylı mı?", "Hayır. minikfikirler bağımsız bir hizmettir ve Bakanlık onayı iddiası taşımaz. Maarif Modeli eşleştirmesi yalnızca incelenen içeriklerde gösterilir."],
+  ["İndirdiğim materyalleri paylaşabilir miyim?", "Kendi sınıfınızda dilediğiniz kadar çoğaltabilirsiniz. Yeniden satış ve toplu dağıtım lisans koşullarına aykırıdır."],
+];
+const heroA = buildSheet({ g: "golge", arts: ["inek", "koyun", "tavuk", "kopek"] }, "Çiftlik Gölgeleri", "Hayvanları gölgeleriyle eşleştirelim."), heroB = buildSheet({ g: "oruntu", rows: [["elma", "muz"], ["cilek", "armut"], ["uzum", "uzum", "portakal"], ["elma", "cilek", "muz"]] }, "Meyve Örüntüleri", "Sıradaki iki meyveyi çizelim."), heroC = buildSheet({ g: "kart", per: 4, cards: [{ art: "mutlu", ad: "Mutlu" }, { art: "uzgun", ad: "Üzgün" }, { art: "saskin", ad: "Şaşkın" }, { art: "sakin", ad: "Sakin" }] }, "Kart");
+const cardScene = buildSheet({ g: "kesyapistir", bins: [{ ad: "Meyveler", arts: ["elma", "muz", "cilek"] }, { ad: "Sebzeler", arts: ["havuc", "patlican", "misir"] }] }, "Meyve mi, Sebze mi?");
+
+export default async function Page() {
+  if (await getViewer()) redirect("/panel");
+  const [{ anasayfa }, free, themes, plan] = await Promise.all([getSettings(), listContents({ erisim: "ucretsiz", featured: true, limit: 4 }), getThemes(), (await db()).from("membership_plans").select("*").order("sort").limit(1)]);
+  const price = plan.data?.[0], games = await listGames({ erisim: "ucretsiz" }), real = (await listContents({ gercek: true, limit: 8 })).items;
+  return (
+    <>
+      <JsonLd data={{ "@context": "https://schema.org", "@graph": [{ "@type": "Organization", name: "minikfikirler", url: siteUrl() }, { "@type": "WebSite", name: "minikfikirler", url: siteUrl(), inLanguage: "tr", potentialAction: { "@type": "SearchAction", target: `${siteUrl()}/etkinlikler?q={search_term_string}`, "query-input": "required name=search_term_string" } }, { "@type": "FAQPage", mainEntity: FAQ.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) }] }} />
+      <section className="overflow-hidden bg-gunes-l"><div className="wrap grid items-center gap-10 py-14 lg:grid-cols-[1.05fr_1fr] lg:py-20">
+        <div><h1 className="max-w-xl text-4xl leading-[1.1] sm:text-5xl lg:text-6xl">{anasayfa.baslik}</h1><p className="mt-5 max-w-lg text-lg">{anasayfa.metin}</p><div className="mt-7 flex flex-wrap gap-3"><Link href="/kayit" className="btn btn-1 text-lg">Ücretsiz başla</Link><Link href="/etkinlikler" className="btn btn-2 text-lg">Etkinliklere göz at</Link></div><p className="mt-4 text-sm">Kart bilgisi gerekmez.</p></div>
+        <div className="relative mx-auto h-[25rem] w-full max-w-lg sm:h-[30rem]" aria-hidden><SceneView scene={heroC} className="absolute right-0 top-0 w-[46%] rotate-6 rounded-lg shadow-lift" /><SceneView scene={heroB} className="absolute bottom-0 right-[6%] w-[50%] rotate-2 rounded-lg shadow-lift" /><SceneView scene={heroA} className="absolute left-0 top-[8%] w-[56%] -rotate-3 rounded-lg shadow-lift" /></div>
+      </div></section>
+      <section className="wrap py-16"><h2 className="max-w-2xl text-3xl sm:text-4xl">Hazırlık için beş ayrı siteye girmenize gerek yok</h2><p className="mt-3 max-w-2xl text-lg text-soft">Bulduğunuz etkinliği planınıza ekleyin, eksik materyali tasarlayın, aynı temanın oyununu tahtada açın.</p>
+        <div className="mt-10 grid gap-5 lg:grid-cols-2">
+          {([["Keşfet", "Yazdırılabilir etkinlikler, kart setleri, hikâyeler ve plan örnekleri. Yaşa, alana ve temaya göre bulun.", "/etkinlikler", "bg-nar-l", <SceneView key="s" scene={cardScene} className="w-44 rounded-lg shadow-paper" />], ["Planla", "Günlük, haftalık ve aylık planınızı hazırlayın. Etkinlikleri kütüphaneden ekleyin, düzenli bir PDF alın.", "/planla", "bg-deniz-l", <div key="p" className="grid w-44 gap-1.5 text-xs font-bold">{["Pazartesi  Deniz sesi", "Salı  Batar mı, yüzer mi?", "Çarşamba  Balık sürüsü", "Perşembe  Denizi temizleyelim", "Cuma  Paylaşım günü"].map((x) => <span key={x} className="rounded-lg bg-card px-2.5 py-2 shadow-paper">{x.split("  ")[0]}<span className="block font-normal text-soft">{x.split("  ")[1]}</span></span>)}</div>], ["Tasarla", "Çalışma kâğıdı, kavram kartı ve sınıf panosu hazırlayın. Hazır çizimleri sürükleyin, yazınızı ekleyin, yazdırın.", "/tasarla", "bg-yaprak-l", <SceneView key="b" scene={buildSheet({ g: "pano", color: "#FCE9A9", items: ["mutlu", "uzgun", "kizgin", "sakin"].map((a, i) => ({ art: a, ad: ["Mutluyum", "Üzgünüm", "Kızgınım", "Sakinim"][i] })) }, "Bugün Nasılım?")} className="w-40 rounded-lg shadow-paper" />], ["Sınıfta Kullan", "Akıllı tahtada sınıfça oynanan oyunlar. Tam ekran, dokunmatik ve reklamsız. Kendi oyununuzu da hazırlayabilirsiniz.", "/akilli-tahta", "bg-lila-l", <div key="g" className="grid w-44 grid-cols-2 gap-2">{["kedi", "balik", "roket", "kedi"].map((a, i) => <span key={i} className="rounded-xl bg-card p-2 shadow-paper"><ArtSvg art={a} /></span>)}</div>]] as const).map(([t, d, h, bg, vis]) => (
+            <Link key={t} href={h} className={`flex flex-col-reverse items-start justify-between gap-6 rounded-3xl p-7 transition hover:shadow-lift sm:flex-row sm:items-center ${bg}`}><span className="max-w-xs"><span className="block text-2xl font-extrabold">{t}</span><span className="mt-2 block">{d}</span></span><span className="shrink-0">{vis}</span></Link>))}
+        </div></section>
+      {real.length > 0 && <section className="wrap pb-16"><div className="mb-7 flex flex-wrap items-end justify-between gap-3"><h2 className="text-3xl">Yeni eklenen etkinlikler</h2><Link href="/okul-oncesi-etkinlikleri" className="font-extrabold text-nar hover:underline">Uzman onaylı etkinlikler</Link></div><Grid items={real} favs={new Set()} signedIn={false} /></section>}
+      <section className="border-y border-line bg-card py-16"><div className="wrap"><div className="mb-7 flex flex-wrap items-end justify-between gap-3"><h2 className="text-3xl">Bugün kullanabileceğiniz ücretsiz materyaller</h2><Link href="/etkinlikler?erisim=ucretsiz" className="font-extrabold text-nar hover:underline">Tüm ücretsiz içerikler</Link></div><Grid items={free.items} favs={new Set()} signedIn={false} /></div></section>
+      <section className="wrap py-16"><h2 className="text-3xl">Akıllı tahtada birlikte oynayın</h2><p className="mt-2 max-w-xl text-soft">Büyük dokunma alanları, sesli yönergeler ve nazik geri bildirim. Çocuklara reklam ya da dış bağlantı gösterilmez.</p><div className="mt-7 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">{games.slice(0, 5).map((g) => <Link key={g.slug} href={`/oyunlar/${g.slug}`} className="rounded-2xl p-4 text-center transition hover:shadow-lift" style={{ background: g.color }}><ArtSvg art={g.art} className="mx-auto h-24 w-24" /><span className="mt-2 block font-extrabold">{g.name}</span></Link>)}</div></section>
+      <section className="wrap pb-16"><h2 className="text-3xl">Bir tema seçin, gün hazır olsun</h2><div className="mt-6 flex flex-wrap gap-3">{themes.map((t) => <Link key={t.id} href={`/temalar/${t.slug}`} className="flex items-center gap-2.5 rounded-xl py-2 pl-2.5 pr-4 font-extrabold transition hover:shadow-paper" style={{ background: t.color }}><ArtSvg art={t.art} className="h-9 w-9" />{t.name}</Link>)}</div></section>
+      <section className="bg-yaprak-l py-16"><div className="wrap grid gap-8 lg:grid-cols-2"><div><h2 className="text-3xl">Maarif Modeli&apos;ne özenli yaklaşım</h2><p className="mt-3 text-lg">Türkiye Yüzyılı Maarif Modeli&apos;nin okul öncesi programını esas alırız. Uyumu varsaymayız: eşleştirme, içerik incelendikten sonra eklenir.</p><Link href="/maarif-modeli-yaklasimi" className="btn btn-2 mt-5">Nasıl çalıştığımızı okuyun</Link></div><ul className="space-y-3 self-center">{["Yaş grubu, beceri, değer ve eğilimler ayrı ayrı işaretlenir.", "Onaylanmamış eşleştirme öğretmene gösterilmez.", "Resmî programda bulunmayan kod veya öğrenme çıktısı eklenmez.", "Bağımsız bir hizmetiz; Bakanlık onayı iddiamız yoktur."].map((x) => <li key={x} className="flex gap-3"><Check className="mt-0.5 shrink-0 text-yaprak" size={20} />{x}</li>)}</ul></div></section>
+      {price && <section className="wrap py-16"><div className="grid gap-8 rounded-3xl bg-ink p-8 text-white sm:p-12 lg:grid-cols-[1fr_auto] lg:items-center"><div><h2 className="text-3xl">Premium: {fmtTL(price.price_kurus)} / {price.interval_months === 1 ? "ay" : `${price.interval_months} ay`}</h2><p className="mt-3 max-w-xl text-white/80">Yapay zekâ ile etkinlik hazırlama, Premium içerikler, sınırsız plan, tasarım ve evrak. Kendiliğinden yenilenmez.</p></div><Link href="/fiyatlandirma" className="btn bg-gunes text-lg text-ink hover:bg-white">Neler dahil?</Link></div></section>}
+      <section className="wrap max-w-3xl pb-16"><h2 className="text-3xl">Sık sorulan sorular</h2><div className="mt-5 divide-y divide-line border-y border-line">{FAQ.map(([q, a]) => <details key={q} className="group py-4"><summary className="list-none text-lg font-extrabold hover:text-nar">{q}</summary><p className="mt-2 text-soft">{a}</p></details>)}</div></section>
+      <section className="wrap text-center"><ArtSvg art="gunes" className="mx-auto h-24 w-24" /><h2 className="mt-3 text-3xl">Yarının planı bugünden hazır olsun</h2><Link href="/kayit" className="btn btn-1 mt-6 text-lg">Ücretsiz hesap oluştur</Link></section>
+    </>
+  );
+}

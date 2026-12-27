@@ -1,0 +1,104 @@
+# minikfikirler.com
+
+Okul öncesi öğretmenleri için dijital çalışma alanı: içerik kütüphanesi, plan hazırlama, materyal tasarımı, interaktif oyunlar, evraklar ve tema paketleri.
+
+Next.js 16 (App Router), TypeScript, Tailwind CSS 4, Supabase (Postgres, Auth, Storage), Vercel.
+
+## Hesap açmadan yerelde deneyin
+
+```powershell
+npm install
+npm run dev:yerel
+```
+
+http://localhost:3100 adresini açın. Bu komut Docker istemez: gerçek migration dosyalarını gömülü bir Postgres'e kurar ve Supabase'in ihtiyaç duyulan bölümünü taklit eder. Deneme hesapları `ogretmen@yerel.test`, `premium@yerel.test` ve `admin@yerel.test`; şifreleri `scripts/dev-local.mjs` içindedir. Veriyi sıfırlamak için `.local-db` klasörünü silin.
+
+## Supabase kurulumu
+
+1. `.env.example` dosyasını `.env.local` olarak kopyalayıp doldurun.
+
+   | Değişken | Nereden |
+   |---|---|
+   | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase → Project Settings → API |
+   | `SUPABASE_SECRET_KEY` | Aynı sayfadaki secret key. Yalnızca sunucuda kullanılır. |
+   | `DATABASE_URL` | Connect → **Session pooler** adresi. Doğrudan adres (`db.<proje>.supabase.co`) yalnızca IPv6 destekler. Şifreyi köşeli ayraçsız yazın; `+`, `@`, `#` gibi karakterleri URL kodlayın. |
+   | `APP_ENCRYPTION_KEY` | `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`. Kaybolursa panele girilen API anahtarları yeniden girilmelidir. |
+   | `CRON_SECRET` | Aynı komutla ikinci bir değer |
+   | `NEXT_PUBLIC_SITE_URL` | `https://minikfikirler.com` |
+
+2. Tabloları, güvenlik kurallarını ve örnek içerikleri kurun: `npm run db:push`
+3. Supabase → Authentication → URL Configuration:
+   - Site URL: `https://minikfikirler.com`
+   - Redirect URLs: `https://minikfikirler.com/auth/callback`, `http://localhost:3000/auth/callback`
+4. Supabase → Authentication → Emails:
+   - Confirm signup şablonuna `supabase/templates/dogrulama.html`
+   - Reset password şablonuna `supabase/templates/sifre-sifirlama.html`
+   - Kendi SMTP hesabınızı tanımlayın. Supabase'in varsayılan e-posta servisi canlı kullanım için uygun değildir.
+5. Siteden kayıt olun, sonra kendinizi yönetici yapın: `npm run admin:yap -- siz@ornek.com`
+
+## Yayına alma (Vercel)
+
+1. Depoyu Vercel'e bağlayın, `.env.local` içindeki değişkenleri (`DATABASE_URL` hariç) ekleyin.
+2. `vercel.json` üyelik süre sonu görevini her gün 06.00 UTC'de çalıştırır. Vercel, `CRON_SECRET` değerini isteğe kendisi ekler.
+3. Yönetim panelinden (`/yonetim`) tamamlayın:
+   - **Ayarlar:** iletişim adresi, SMTP. Şablon düğmeleriyle kendinize deneme gönderin.
+   - **Üyelik ve ödeme:** PayTR bilgileri. PayTR panelindeki bildirim adresini sayfada gösterilen adresle eşleyin. Önce test modunda gerçek bir akış deneyin.
+   - **Yapay zekâ:** sağlayıcı anahtarı, model, birim fiyatlar ve sınırlar.
+
+## Komutlar
+
+| Komut | İş |
+|---|---|
+| `npm run dev` | `.env.local` içindeki Supabase projesiyle geliştirme |
+| `npm run dev:yerel` | Gömülü veritabanıyla geliştirme |
+| `npm run typecheck`, `npm run lint`, `npm test` | Denetimler ve testler |
+| `npm run smoke` | `dev:yerel` açıkken bütün sayfaları, PDF'leri, yetkileri ve ödeme bildirimini yoklar |
+| `npm run smoke:studyo` | `dev:yerel` açıkken Etkinlik Stüdyosu'nun gizlilik, onay ve yayın akışını yoklar |
+| `npm run smoke:lab` | `dev:yerel` açıkken Kavram ve Dikkat Laboratuvarı'nı yoklar (`smoke` ile aynı anda çalıştırmayın) |
+| `npm run seed:build` | `src/content` içindeki kaynaktan `supabase/seed.sql` üretir |
+
+## Mimari
+
+- `src/app/(site)` herkese açık sayfalar ve öğretmen alanı (`/panel`), `src/app/yonetim` ayrı yönetim paneli, `src/app/api` PDF, dosya, ödeme bildirimi ve zamanlanmış görev.
+- `src/scene` sayfa modeli. Aynı veri ekranda SVG, çıktıda PDF olur; bu yüzden ön izleme ile baskı aynıdır. Çizimler bu proje için kodla üretilmiştir.
+- `src/games/engine.ts` hazır oyunların turları, `custom.ts` öğretmenin hazırladığı oyunlar, `player.tsx` sınıf modu. `catalog.ts` yalnızca ilk kurulum verisidir; yayındaki oyunlar `interactive_games` tablosundan gelir ve `/yonetim/oyunlar` ekranından yönetilir.
+- Sınıf panosu ve yazdırılabilir materyaller ayrı tablo değildir; `contents` kayıtlarıdır. Sayfaları `src/scene/sheets.ts` üretir, şablonlar `src/content/design-templates.ts` içindedir. Yönetici `/yonetim/icerikler` ekranında bir şablondan, Tasarla'daki çalışmasından veya PDF yükleyerek yeni materyal ekler.
+- `npx vitest run tests/atolye.test.ts` baskı denetimini yapar ve örnek çıktıları `tmp/atolye-*.pdf` olarak yazar.
+- `src/server` yalnızca sunucuda çalışan kod. `ai/providers.ts` ve `payments/` yeni sağlayıcı eklenecek yerlerdir.
+
+### Güvenlik
+
+- Yetki kaynağı veritabanıdır: her tabloda RLS açıktır. `contents` herkese açık tanıtım bilgisini, `content_details` ve `content_files` yalnızca hakkı olanın okuyabildiği asıl içeriği tutar.
+- Kullanıcı kendi rolünü değiştiremez. Yönetim işlemleri rolü veritabanında yeniden denetler ve tetikleyicilerle `audit_logs` tablosuna yazılır.
+- API, ödeme ve SMTP anahtarları AES-256-GCM ile şifreli saklanır, tarayıcıya yalnızca son dört hanesi gider.
+- Üyelik yalnızca imzası ve tutarı doğrulanan ödeme bildirimiyle ya da yöneticinin tanımlamasıyla açılır.
+
+## Maarif Modeli müfredat verisi
+
+Resmî program `supabase/curriculum/okul-oncesi-2026.json` dosyasında, belge adresi, SHA-256 özeti, erişim tarihi ve her kaydın sayfa numarasıyla durur. `npm run db:push` bu veriyi **taslak sürüm** ve **doğrulama bekliyor** olarak yükler; öğretmenler hiçbirini görmez.
+
+1. `/yonetim/maarif/dogrulama`: her sayfayı resmî PDF ile karşılaştırıp doğrulayın.
+2. `/yonetim/maarif`: sürümü etkinleştirin. Yalnızca doğrulanmış kayıtlar görünür.
+3. `/yonetim/maarif/eslestirmeler`: içerik, tema ve oyunları eşleştirip incelemeye gönderin. Yönetici veya **Uzman** rolü onaylar; editör onaylayamaz.
+
+- Doğrulanmış bir kaydın metni değişirse kayıt yeniden doğrulama ister. Eşleştirme veya içeriğin yaş grubu değişirse uzman onayı düşer.
+- Yeni program çıktığında yeni sürüm ekleyip CSV ya da JSON aktarın, eski sürümle karşılaştırın ve etkinleştirin. Eski veri ve eşleştirmeler silinmez, onaylar da taşınmaz; “Güncellenmesi gerekenler” listesinden yeniden incelenir.
+- Akışın uçtan uca denetimi, taslak sürüm isteyen ayrı bir veri klasöründe çalışır: `LOCAL_DB_DIR` değişkenini boş bir klasöre ayarlayıp yerel sunucuyu açın, sonra `npm run smoke:maarif`.
+
+## İçerik kuralları
+
+- Başlangıçtaki 135 içerik **örnek** olarak işaretlidir ve uzman incelemesinden geçmemiştir. İnceleme yapıldıkça yönetim panelinde “Kontrol eden uzman” alanını doldurup örnek işaretini kaldırın.
+- Maarif Modeli eşleştirmesi örnek içeriklerin hiçbirinde yapılmamıştır; `/yonetim/maarif/eslestirmeler` ekranından yapılır ve uzman onayıyla yayımlanır.
+- Gizlilik, kullanım ve lisans metinleri taslaktır; yayından önce hukukçuya inceletin.
+
+## Yapay Zekâ Etkinlik Stüdyosu
+
+Öğretmen `/panel/etkinlik-studyosu`, yönetim `/yonetim/studyo` adresinden etkinlik hazırlar; uzman onaylayınca `/okul-oncesi-etkinlikleri` altında yayımlanır. Üretim için yönetim panelindeki **Yapay zekâ** sayfasından veya `OPENAI_API_KEY` ve `OPENAI_MODEL` değişkenleriyle anahtar ve model tanımlayın. Anahtar yokken elle hazırlama, onay ve yayın çalışır. Mimari kararlar: [docs/etkinlik-studyosu.md](docs/etkinlik-studyosu.md).
+
+## Kavram ve Dikkat Laboratuvarı
+
+- Etkinlikler `interactive_games` tablosunda, `module = 'laboratuvar'` olan kategorilerde durur; favori, plan, eşleştirme ve yetki kuralları oyunlarla ortaktır.
+- Hazır 40 etkinliğin yaşa göre oyunu ve sayfası `src/games/lab.ts`, metinleri `src/games/lab-catalog.ts` içindedir. Metni değiştirince `npm run seed:build` çalıştırın.
+- Panelden eklenen etkinlikte her yaşın oyunu, sayfası, yönergesi ve beklenen düşünmesi ayrı hazırlanır (`/yonetim/laboratuvar`).
+- Yazdırılabilir sayfayı değiştirmek uzman onayını düşürür; eşleştirme silinmez, yeniden inceleme bekler.
+- Renge dayanan sayfalarda siyah-beyaz çıktı sunulmaz (`renkGerek`).
