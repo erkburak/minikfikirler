@@ -5,16 +5,15 @@ import { getViewer } from "@/server/auth";
 import { getSettings } from "@/server/system";
 import { db } from "@/server/supabase";
 import { coverUrl } from "@/server/contents";
-import { ArtSvg } from "./ui";
 import { NavLinks, ProfileMenu } from "./nav";
 
 const CLASS = ["/oyunlar", "/kavram-ve-dikkat", "/sinif-panosu", "/yazdirilabilir-materyaller"];
 export async function Logo({ href = "/" }: { href?: string }) {
   const { site } = await getSettings();
   return (
-    <Link href={href} className="flex shrink-0 items-center gap-2 text-xl font-extrabold tracking-tight" aria-label={site.ad}>
+    <Link href={href} className="flex shrink-0 items-center" aria-label={site.ad}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      {site.logo ? <img src={coverUrl(site.logo)} alt="" className="h-9 max-w-40 object-contain" /> : <><ArtSvg art="gunes" className="h-9 w-9" /><span>minik<span className="text-nar">fikirler</span></span></>}
+      <img src={site.logo ? coverUrl(site.logo) : "/logo.png"} {...(site.logo ? {} : { width: 614, height: 144 })} alt="" className="h-9 w-auto max-w-40 object-contain sm:h-11 sm:max-w-48" />
     </Link>
   );
 }

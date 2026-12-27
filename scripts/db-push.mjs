@@ -1,8 +1,7 @@
 // Migration'ları sırayla ve bir kez uygular, ardından başlangıç kütüphanesini ekler. Var olan veriyi silmez.
-import pg from "pg";
+import { client, explain } from "./pg-baglan.mjs";
 import { readFileSync, readdirSync } from "node:fs";
-if (!process.env.DATABASE_URL) { console.error("DATABASE_URL boş. .env.local dosyasına Supabase bağlantı adresinizi yazın."); process.exit(1); }
-const c = new pg.Client({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
+const c = client();
 try {
   await c.connect();
   await c.query("create schema if not exists supabase_migrations; create table if not exists supabase_migrations.schema_migrations (version text primary key, name text, statements text[])");
@@ -16,5 +15,5 @@ try {
   }
   await c.query(readFileSync("supabase/seed.sql", "utf8"));
   console.log("✓ Başlangıç kütüphanesi:", (await c.query("select count(*) from public.contents")).rows[0].count, "içerik");
-} catch (e) { console.error("Hata:", e.message, e.code === "ENOTFOUND" || e.code === "ENETUNREACH" ? "\nDoğrudan adres IPv6 ister. Supabase → Connect → Session pooler adresini kullanın." : ""); process.exitCode = 1; }
+} catch (e) { console.error("Hata:", explain(e)); process.exitCode = 1; }
 finally { await c.end().catch(() => {}); }
