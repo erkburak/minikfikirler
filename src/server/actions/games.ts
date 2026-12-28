@@ -3,7 +3,7 @@ import { z } from "zod";
 import { SKILL_AREAS } from "@/content/types";
 import { catalogSchema, CUSTOM_KINDS, emptyCustom, problems, type CustomKind } from "@/games/custom";
 import { labDataSchema, type LabData } from "@/games/lab-data";
-import { AREA_TO_FIELD, emptyPlan, readPlan, type PlanRow } from "@/lib/plans";
+import { emptyPlan, readPlan, type PlanRow } from "@/lib/plans";
 import { AGES, slugify, today, type Result } from "@/lib/utils";
 import { ART } from "@/scene/art";
 import { activeViewer } from "../auth";
@@ -27,9 +27,9 @@ export async function addGameToPlan(input: { slug: string; planId: string | null
     const lab = g.module === "laboratuvar", yr = lab && p.data.yas ? g.guide.yaslar?.[p.data.yas] : undefined, line = `${lab ? "Kavram ve dikkat etkinliği" : "Akıllı tahta oyunu"}, ${g.name}: ${g.summary}${yr?.yonerge ? ` Çocuklara yönerge (${AGES[p.data.yas!]}): “${yr.yonerge}”` : ""}`, after = g.guide.fiziksel ? `Ekrandan sonra: ${g.guide.fiziksel}` : "";
     if (row?.type === "haftalik") { const d = readPlan("haftalik", row.data); if (d.gunler[p.data.day].length >= 30) return err("Bir güne en fazla 30 etkinlik eklenebilir."); d.gunler[p.data.day].push({ id: crypto.randomUUID(), text: [line, after].filter(Boolean).join("\n").slice(0, 600), oyun: g.slug }); const { error } = await s.from("plans").update({ data: d }).eq("id", row.id); return error ? err(trError(error)) : { ok: true, data: { planId: row.id } }; }
     if (row && row.type !== "gunluk") return err("Oyun yalnızca günlük veya haftalık plana eklenebilir.");
-    const d = row ? readPlan("gunluk", row.data) : emptyPlan("gunluk"), k = AREA_TO_FIELD[g.skill_area ?? ""] ?? "oyun", add = (f: "materyaller" | "degerlendirme" | typeof k, t: string) => { d[f] = (d[f] ? d[f] + "\n\n" : "") + t; };
-    add(k, [line, after].filter(Boolean).join("\n")); if (g.guide.materyal?.length) add("materyaller", g.guide.materyal.join(", ")); if (g.guide.gozlem?.length) add("degerlendirme", g.guide.gozlem.join("\n")); if (!row) d.konu = g.name;
-    if ([k, "materyaller" as const, "degerlendirme" as const].some((f) => d[f].length > 4000)) return err("Planın bu bölümü doldu. Yeni bir plan oluşturmayı deneyin.");
+    const d = row ? readPlan("gunluk", row.data) : emptyPlan("gunluk"), add = (f: "materyaller" | "degerlendirme", t: string) => { d[f] = (d[f] ? d[f] + "\n\n" : "") + t; };
+    if (d.etkinlikler.length >= 40) return err("Bir güne en fazla 40 etkinlik eklenebilir."); d.etkinlikler.push({ id: crypto.randomUUID(), oyun: g.slug, text: [line, after].filter(Boolean).join("\n").slice(0, 2000) }); if (g.guide.materyal?.length) add("materyaller", g.guide.materyal.join(", ")); if (g.guide.gozlem?.length) add("degerlendirme", g.guide.gozlem.join("\n")); if (!row) d.konu = g.name;
+    if (["materyaller" as const, "degerlendirme" as const].some((f) => d[f].length > 4000)) return err("Planın bu bölümü doldu. Yeni bir plan oluşturmayı deneyin.");
     if (row) { const { error } = await s.from("plans").update({ data: d }).eq("id", row.id); return error ? err(trError(error)) : { ok: true, data: { planId: row.id } }; }
     const { data: n, error } = await s.from("plans").insert({ type: "gunluk", title: g.name, plan_date: today(), age_group: p.data.yas && g.age_groups.includes(p.data.yas) ? p.data.yas : v.profile.default_age_group && g.age_groups.includes(v.profile.default_age_group) ? v.profile.default_age_group : (g.age_groups[0] ?? null), data: d }).select("id").single(); return error ? err(trError(error)) : { ok: true, data: { planId: n.id } };
   } catch (e) { return err(trError(e)); }

@@ -2,9 +2,10 @@
 import { z } from "zod";
 import { db, must, trError } from "../supabase";
 import { activeViewer } from "../auth";
-import { getContentById, getDetails, getThemes, listContents } from "../contents";
-import { AREA_TO_FIELD, DAILY, emptyPlan, readPlan, type DailyKey, type PlanRow } from "@/lib/plans";
+import { getContentById, getDetails, getThemes } from "../contents";
+import { AREA_TO_FIELD, DAILY, emptyPlan, isAlan, readPlan, type DailyKey, type PlanRow } from "@/lib/plans";
 import { mondayOf, today, type Result } from "@/lib/utils";
+import { icerikParcasi, malzemeMetni } from "../plan-uret";
 
 const NO = { ok: false as const, error: "Devam etmek için giriş yapın." }, uuid = z.uuid();
 
@@ -43,9 +44,11 @@ export async function addToPlan(input: { contentId: string; planId: string | nul
     } else {
       const d = row ? readPlan("gunluk", row.data) : emptyPlan("gunluk");
       const add = (k: DailyKey, t: string) => { d[k] = (d[k] ? d[k] + "\n\n" : "") + t; };
-      if (body.alanlar?.length) for (const a of body.alanlar) add(AREA_TO_FIELD[a.alan] ?? "akis", `${a.baslik}: ${a.metin}`);
-      else add((c.material_type === "aile" ? "aile" : c.material_type === "drama" || c.material_type === "oyun" ? "oyun" : AREA_TO_FIELD[c.skill_area ?? ""]) ?? "akis", [line, ...(body.adimlar ?? []).map((x, i) => `${i + 1}. ${x}`)].join("\n"));
-      if (!body.alanlar?.length) { if (body.materyal?.length) add("materyaller", body.materyal.join(", ")); if (body.aile) add("aile", body.aile); if (body.degerlendirme?.length) add("degerlendirme", body.degerlendirme.join("\n")); }
+      if (body.alanlar?.length) for (const a of body.alanlar) { const k = AREA_TO_FIELD[a.alan] ?? "akis", text = `${a.baslik}: ${a.metin}`; if (isAlan(k)) d.etkinlikler.push({ id: crypto.randomUUID(), alan: k, text: text.slice(0, 2000) }); else add(k, text); }
+      else if (c.material_type === "aile") add("aile", line);
+      else d.etkinlikler.push({ id: crypto.randomUUID(), ...icerikParcasi(c, body).item, ...(c.material_type === "drama" || c.material_type === "oyun" ? { alan: "oyun" } : {}) });
+      if (d.etkinlikler.length > 40) return { ok: false, error: "Bir güne en fazla 40 etkinlik eklenebilir." };
+      if (!body.alanlar?.length) { if (body.materyal?.length) add("materyaller", malzemeMetni(body.materyal)); if (body.aile) add("aile", body.aile); if (body.degerlendirme?.length) add("degerlendirme", body.degerlendirme.join("\n")); }
       if (!row) d.konu = (await getThemes()).find((t) => t.id === c.theme_id)?.name ?? c.title;
       if (DAILY.some(([k]) => d[k].length > 4000)) return { ok: false, error: "Planın bu bölümü doldu. Yeni bir plan oluşturmayı deneyin." };
       data = d;
@@ -59,9 +62,4 @@ export async function addToPlan(input: { contentId: string; planId: string | nul
     }
     return { ok: true, data: { planId: row.id } };
   } catch (e) { return { ok: false, error: trError(e) }; }
-}
-export async function searchLibrary(q: string, yas?: string): Promise<Result<{ id: string; slug: string; title: string; summary: string; art: string; color: string; is_premium: boolean }[]>> {
-  if (!(await activeViewer())) return NO;
-  const { items } = await listContents({ q: String(q).slice(0, 80), yas: yas && /^\d\d-\d\d$/.test(yas) ? yas : undefined, limit: 20 });
-  return { ok: true, data: items.map((c) => ({ id: c.id, slug: c.slug, title: c.title, summary: c.summary, art: c.cover.art ?? "kitap", color: c.cover.color ?? "#FDE9C9", is_premium: c.is_premium })) };
 }

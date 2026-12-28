@@ -63,6 +63,16 @@ export async function resolvePlanRef(ref: PlanRef | undefined, yas?: string | nu
   return list.length ? { version, list } : null;
 }
 
+/** Plandaki içerik ve oyunların etkin sürümdeki UZMAN ONAYLI bağlantıları (adres → çıktı ve süreç bileşeni kimlikleri). Yaş seçiliyse yalnızca o yaşta geçerli olanlar. */
+export async function planBaglari(slugs: string[], oyunlar: string[], yas?: string): Promise<{ surum: string; bag: Record<string, { ciktilar: string[]; bilesenler: string[] }> } | null> {
+  const v = await activeVersion(); if (!v) return null; const s = await db(), bos = { data: [], error: null };
+  const icerik = new Map((must(slugs.length ? await s.from("contents").select("id,slug").eq("status", "yayinda").in("slug", slugs) : bos) as { id: string; slug: string }[]).map((c) => [c.id, c.slug])), q = () => s.from("content_curriculum_sets").select("id,content_id,game_slug").eq("curriculum_version_id", v.id).eq("status", "onaylandi");
+  const [a, b] = await Promise.all([icerik.size ? q().in("content_id", [...icerik.keys()]) : bos, oyunlar.length ? q().in("game_slug", oyunlar) : bos]), sets = new Map(([...must(a), ...must(b)] as { id: string; content_id: string | null; game_slug: string | null }[]).map((x) => [x.id, x.game_slug ?? icerik.get(x.content_id!)!])); if (!sets.size) return { surum: v.id, bag: {} };
+  const maps = must(await s.from("content_curriculum_mappings").select("set_id,learning_outcome_id,process_component_id").in("set_id", [...sets.keys()])) as { set_id: string; learning_outcome_id: string | null; process_component_id: string | null }[], { outcomes } = await getOutcomes(v.id, yas), gecerli = new Set(outcomes.map((o) => o.id)), comps = new Map((await getComponents(v.id, [...new Set(maps.flatMap((m) => m.learning_outcome_id ?? []))].filter((x) => gecerli.has(x)))).filter((c) => !yas || c.age === yas).map((c) => [c.id, c])), bag: Record<string, { ciktilar: string[]; bilesenler: string[] }> = {};
+  for (const m of maps) { const x = (bag[sets.get(m.set_id)!] ??= { ciktilar: [], bilesenler: [] }); if (m.learning_outcome_id && gecerli.has(m.learning_outcome_id)) x.ciktilar.push(m.learning_outcome_id); if (m.process_component_id && comps.has(m.process_component_id)) x.bilesenler.push(m.process_component_id); }
+  return { surum: v.id, bag };
+}
+
 export async function getSets(kind: Target["kind"], ref: string): Promise<MapSet[]> { return must(await (await db()).from("content_curriculum_sets").select("*").eq(COL[kind], ref).order("mapped_at", { ascending: false })) as MapSet[]; }
 /** PostgREST'in satır sınırına takılmadan tüm satırları okur. */
 export async function allRows<T>(table: string, cols: string, order: string): Promise<T[]> {

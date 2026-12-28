@@ -2,10 +2,10 @@
 import { z } from "zod";
 import { DOCUMENTS, emptyDoc } from "@/content/documents";
 import { BOARD_TEMPLATES, CARD_SETS, LABEL_TEMPLATES, SHEET_TEMPLATES } from "@/content/design-templates";
-import { emptyPlan, planSchemas, PLAN_NAMES, type PlanType } from "@/lib/plans";
+import { planSchemas, type PlanType } from "@/lib/plans";
 import { customSchema } from "@/games/custom";
 import { storySchema } from "@/lib/stories";
-import { addDays, mondayOf, today, type Result } from "@/lib/utils";
+import { mondayOf, today, type Result } from "@/lib/utils";
 import { premiumCizimler, resimli, TEMALAR, UCRETSIZ_CIZIM } from "@/scene/cizimler";
 import { BICIMLER, kur, type Istek } from "@/scene/duzen";
 import { designScene, designSchemas, takvimIstekSema, type DesignKind } from "@/scene/schema";
@@ -26,11 +26,6 @@ export type WorkTable = z.infer<typeof tables>;
 async function insert(table: WorkTable, row: object): Promise<Result<{ id: string }>> {
   const { data, error } = await (await db()).from(table).insert(row).select("id").single();
   return error ? { ok: false, error: trError(error) } : { ok: true, data };
-}
-export async function createPlan(type: PlanType, date?: string): Promise<Result<{ id: string }>> {
-  const v = await activeViewer(); if (!v) return NO; if (!(type in planSchemas)) return BAD;
-  const d = z.iso.date().safeParse(date).data ?? today(), when = type === "haftalik" ? mondayOf(date ? d : addDays(d, 2)) : type === "aylik" ? d.slice(0, 8) + "01" : d;
-  return insert("plans", { type, title: PLAN_NAMES[type], plan_date: when, age_group: v.profile.default_age_group, data: emptyPlan(type) });
 }
 const istekSema = z.object({ bicim: z.enum(BICIMLER.map((b) => b.k) as [string]), tema: z.enum(TEMALAR.map((t) => t.k) as [string]), baslik: z.string().trim().max(120), alt: z.string().trim().max(300), liste: z.array(z.string().trim().min(1).max(60)).max(120), no: z.number().int().min(0).max(40), tohum: z.number().int().min(0).max(1e6) });
 /** Yeni tasarım: hızlı kurucudan (istek), boş sayfadan (bos), hazır şablondan, kütüphane içeriğinden ya da laboratuvar sayfasından. Her durumda serbestçe düzenlenen sayfalar oluşur. */
@@ -75,7 +70,7 @@ export async function createPlanFrom(input: { type: "gunluk" | "haftalik"; title
   return insert("plans", { type: input.type, title: t.data, plan_date: input.type === "haftalik" ? mondayOf(today()) : today(), age_group: z.enum(["36-48", "48-60", "60-72"]).safeParse(input.age).data ?? null, data: d.data });
 }
 const docData = z.record(z.string().max(30), z.union([z.string().max(6000), z.array(z.array(z.string().max(500)).max(8)).max(60)]));
-export async function saveWork(input: { table: WorkTable; id: string; title: string; data: unknown; plan_date?: string; age_group?: string | null }): Promise<Result> {
+export async function saveWork(input: { table: WorkTable; id: string; title: string; data: unknown; plan_date?: string; age_group?: string | null }): Promise<Result<string>> {
   const v = await activeViewer(); if (!v) return NO;
   const b = z.object({ table: tables, id: uuid, title: z.string().trim().min(1, "Başlık boş olamaz.").max(160, "Başlık çok uzun."), plan_date: z.iso.date("Geçerli bir tarih seçin.").optional(), age_group: z.enum(["36-48", "48-60", "60-72"]).nullish() }).safeParse(input);
   if (!b.success) return { ok: false, error: b.error.issues[0].message };
@@ -86,8 +81,8 @@ export async function saveWork(input: { table: WorkTable; id: string; title: str
   const d = schema.safeParse(input.data); if (!d.success) { console.error("[kaydet]", table, d.error.issues[0]); return { ok: false, error: d.error.issues[0].code === "too_big" ? "Metin çok uzun. Bir bölümü kısaltın." : BAD.error }; }
   // Ücretsiz üye tasarımına yeni Premium çizim ekleyemez; üyeliği sürerken eklenmiş olanlar kalır.
   if (table === "user_designs" && !v.premium) { const eski = (row as unknown as { data: { scene?: Scene } }).data.scene, var1 = new Set(eski ? premiumCizimler(eski) : []); if (premiumCizimler((d.data as { scene: Scene }).scene).some((k) => !var1.has(k))) return PREMIUM_CIZIM; }
-  const { error } = await s.from(table).update({ title: b.data.title, data: d.data, ...(table === "user_designs" ? { kind: "serbest" } : {}), ...(table === "plans" ? { plan_date: b.data.plan_date, age_group: b.data.age_group ?? null } : table === "user_games" ? { age_group: b.data.age_group ?? null } : {}) }).eq("id", id);
-  return error ? { ok: false, error: trError(error) } : { ok: true, data: undefined };
+  const { data: son, error } = await s.from(table).update({ title: b.data.title, data: d.data, ...(table === "user_designs" ? { kind: "serbest" } : {}), ...(table === "plans" ? { plan_date: b.data.plan_date, age_group: b.data.age_group ?? null } : table === "user_games" ? { age_group: b.data.age_group ?? null } : {}) }).eq("id", id).select("updated_at").maybeSingle();
+  return error ? { ok: false, error: trError(error) } : { ok: true, data: (son?.updated_at as string | undefined) ?? "" };
 }
 export async function duplicateWork(table: WorkTable, id: string): Promise<Result<{ id: string }>> {
   if (!(await activeViewer())) return NO; if (!tables.safeParse(table).success || !uuid.safeParse(id).success) return BAD;
