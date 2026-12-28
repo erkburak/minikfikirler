@@ -7,6 +7,8 @@ import { PROVIDERS } from "@/server/ai/providers";
 import { drawName, gridPrompt, splitGrid, toLine } from "@/server/drawing";
 import { ACT_CATEGORIES, AGE_KEYS } from "@/lib/activity";
 import { AREAS } from "@/lib/maarif";
+import { checkNotes } from "@/lib/ai-check";
+import { textKey } from "@/server/second-check";
 import { PLAN_TOPICS, planKey } from "@/lib/plan-topics";
 
 const png = (body: string) => sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"><rect width="100%" height="100%" fill="#fff"/><g fill="none" stroke="#111" stroke-width="12">${body}</g></svg>`)).png().toBuffer().then((b) => new Uint8Array(b));
@@ -28,6 +30,14 @@ describe("boyalı gelen çizim", () => {
   it("soluk çizgi bütünüyle silinmez", async () => { const { data } = await sharp(await toLine(await png('<g stroke="#b5b5b5">' + circles() + "</g>"))).greyscale().raw().toBuffer({ resolveWithObject: true }); expect(data.some((v) => v < 230)).toBe(true); });
   it("dörtlü kapak renkli kalır ve 4:3 kesilir", async () => { const p = await splitGrid(await png(circles().replaceAll("<circle", '<circle fill="#bfe3c8"')), 4, "renkli"); expect(p.every(Boolean)).toBe(true); const m = await sharp(p[0]!).metadata(); expect([m.width, m.height]).toEqual([1200, 900]); const c = await px(p[0]!, 600, 450); expect(c[1] - c[0]).toBeGreaterThan(20); });
   it("konu adından renge ve yazıya iten sözcükler ayıklanır", () => { expect(drawName("Mumları yanan renkli pasta")).toBe("Mumları yanan pasta"); expect(drawName("mutlu yüz çizimi")).toBe("mutlu yüz"); expect(drawName("renkli")).toBe("renkli"); expect(gridPrompt(["kedi"])).toContain("hiçbir yazı"); });
+});
+it("yalnızca sorunlu başlıklar düzeltmeye gider; sorun yoksa öneri tek başına düzeltme istemez", () => {
+  const b = (uygun: boolean) => ({ basliklar: [{ alan: "yas" as const, uygun: true, not: "iyi" }, { alan: "materyal" as const, uygun, not: "örüntü tekrar etmiyor" }], oneriler: ["Süreyi kısaltın."] });
+  expect(checkNotes(b(true))).toEqual([]); const n = checkNotes(b(false)); expect(n).toHaveLength(2); expect(n[0]).toContain("örüntü tekrar etmiyor");
+});
+it("kontrol özeti çizim eklenince değişmez, metin değişince değişir", () => {
+  const a = { title: "A", age_group: "48-60", data: { description: "x", images: {} } } as unknown as Parameters<typeof textKey>[0]; const k = textKey(a);
+  expect(textKey({ ...a, data: { ...a.data, images: { kedi: "g/1.png" } } })).toBe(k); expect(textKey({ ...a, data: { ...a.data, description: "y" } })).not.toBe(k);
 });
 it("hazır konu planı geçerli seçeneklerden oluşur ve yinelenmez", () => {
   expect(PLAN_TOPICS.length).toBeGreaterThanOrEqual(55); expect(new Set(PLAN_TOPICS.map((t) => planKey(t.konu, t.yas))).size).toBe(PLAN_TOPICS.length);
