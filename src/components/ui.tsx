@@ -6,9 +6,9 @@ import { cizimUrl, RENKLER } from "@/games/varlik";
 import { cx, siteUrl } from "@/lib/utils";
 
 /** Yayındaki resimli çizim; yoksa sunucu elle çizilmiş hâlini döndürür. `vektor`: baskıdaki çizimin aynısı gösterilmesi gereken yerler (tasarımcı). */
-export function ArtSvg({ art, mode = "renkli", tint, className, label, style, vektor }: { art: string; mode?: ArtMode; tint?: string; className?: string; label?: string; style?: React.CSSProperties; vektor?: boolean }) {
+export function ArtSvg({ art, mode = "renkli", tint, className, label, style, vektor, hemen }: { art: string; mode?: ArtMode; tint?: string; className?: string; label?: string; style?: React.CSSProperties; vektor?: boolean; /** Oyun ekranında: önceden indirilen resim beklemeden çizilir */ hemen?: boolean }) {
   // eslint-disable-next-line @next/next/no-img-element
-  if (!vektor && ((mode === "renkli" && (!tint || RENKLER.has(tint))) || (mode === "golge" && !tint))) return <img src={cizimUrl(art, { golge: mode === "golge", renk: tint })} alt={label ?? ""} loading="lazy" decoding="async" draggable={false} className={cx("object-contain", className)} style={style} />;
+  if (!vektor && ((mode === "renkli" && (!tint || RENKLER.has(tint))) || (mode === "golge" && !tint))) return <img src={cizimUrl(art, { golge: mode === "golge", renk: tint })} alt={label ?? ""} loading={hemen ? "eager" : "lazy"} decoding={hemen ? "sync" : "async"} draggable={false} className={cx("object-contain", className)} style={style} />;
   return (
     <svg viewBox="-3 -3 106 106" className={className} style={style} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
       {artPaths(art, mode, tint).map((p, i) => <path key={i} d={p.d} fill={p.f ?? "none"} stroke={p.s} strokeWidth={p.w} strokeLinecap="round" strokeLinejoin="round" />)}

@@ -43,7 +43,7 @@ export function GamePlayer({ game, sorular = [], fiziksel = "", auto = false, la
   /** İlk turun resimleri inmeden oyun açılmaz (en çok 3 saniye beklenir); ötekiler oynarken iner. */
   const start = async () => {
     if (hazirlik) return; kapandi.current = false;    const c = game.custom ?? game.yaslar?.[level], l = c ? customRounds(c.kind, c.data) : hasLab(game.slug) ? labRounds(game.slug, level) : makeRounds(game.slug, level); sus(); sesAc(sound); setOpen(true); setPaused(false); setHazirlik(true); if (!document.fullscreenElement) setTimeout(() => box.current?.requestFullscreen?.().catch(() => {}), 0);
-    const ilk = new Set(l[0] ? resimleri(l[0]) : []), indir = (u: string) => new Promise<void>((ok) => { const m = new Image(); m.onload = m.onerror = () => ok(); m.src = u; }); if (sound) onYukle([...(run ? [] : [SELAM]), ...l.flatMap(sozleri), ...OVGU, ...TEKRAR]); await Promise.race([Promise.all([...ilk, minik("anlat")].map(indir)), bekle(3000)]);
+    const ilk = new Set(l[0] ? resimleri(l[0]) : []), indir = (u: string) => new Promise<void>((ok) => { const m = new Image(); m.onerror = () => ok(); m.onload = () => void m.decode().catch(() => {}).then(() => ok()); m.src = u; }); if (sound) onYukle([...(run ? [] : [SELAM]), ...l.flatMap(sozleri), ...OVGU, ...TEKRAR]); await Promise.race([Promise.all([...ilk, minik("anlat")].map(indir)), bekle(3000)]);
     setHazirlik(false); if (kapandi.current) return; setRounds(l); setI(0); setRun((x) => x + 1); setMsg(null);
     for (const u of new Set(l.flatMap(resimleri))) if (!ilk.has(u)) new Image().src = u;
     if (l[0]) say(l[0], run ? undefined : SELAM);

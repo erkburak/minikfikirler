@@ -4,7 +4,7 @@ vi.mock("server-only", () => ({}));
 import { COL } from "@/games/engine";
 import { RENKLER, SAHNE, YAPBOZ, ZEMINLER } from "@/games/varlik";
 import { ART } from "@/scene/art";
-import { duzelt, mp3, okumaSuresi, sessizliktenBol } from "@/server/ai/ses";
+import { duzelt, gunlukSinir, mp3, okumaSuresi, sessizliktenBol } from "@/server/ai/ses";
 import { boya, CIZIMLER, cizimYonergesi, eksikIsler, golgele, ISLER, kenarSil, kes, type CizimIsi } from "@/server/oyun-cizim";
 
 const svg = (w: number, h: number, ic: string, zemin = "#FC03F9") => sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="${zemin}"/>${ic}</svg>`)).png().toBuffer(), is = (o: Partial<CizimIsi> = {}): CizimIsi => ({ tur: "kesme", oran: "1:1", duzen: [2, 2], parcalar: ["a", "b", "c", "d"].map((key) => ({ key, ad: key, konu: key })), ...o });
@@ -53,5 +53,6 @@ describe("ses kayıtları", () => {
     // İlk iki söz birleşmiş, son söz bölünmüş: sayı tutsa da kabul edilmez
     const kayik = bir(bos(0.2), sin(4.7), bos(1.1), sin(0.65), bos(1), sin(1.8), bos(1), sin(1.7), bos(0.3)); expect(sessizliktenBol(kayik, 4)).not.toBeUndefined(); expect(sessizliktenBol(kayik, 4, sure)).toBeNull();
   });
+  it("günlük sınır hatası tanınır ve ne zaman yenileneceği okunur", () => { const m = (s: string) => `HTTP 429: Rate limit exceeded (limit: 100 requests per day on Tier 1). Please retry in ${s} or upgrade`; expect(gunlukSinir(m("3h32m32s"))).toBe("3 saat 32 dakika"); expect(gunlukSinir(m("12m4s"))).toBe("12 dakika"); expect(gunlukSinir(m("40s"))).toBe("birkaç saat"); expect(gunlukSinir("limit: 10 requests per minute. Please retry in 12s")).toBeNull(); });
   it("MP3 dosyası üretilir", () => { const m = mp3(sin(1)); expect(m.ms).toBe(1000); expect(m.bytes[0]).toBe(0xff); expect(m.bytes.length).toBeGreaterThan(6000); expect(m.bytes.length).toBeLessThan(11000); });
 });

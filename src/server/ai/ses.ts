@@ -6,6 +6,8 @@ export type SesAyar = { saglayici: string; model: string; ses: string; tarz: str
 export type SesModel = { id: string; ad: string; not: string };
 export type Ses = { id: string; ad: string; not: string; ornek?: string };
 const HZ = 24_000;
+/** Sağlayıcının günlük istek hakkı dolduysa ne zaman yenileneceği ("3 saat 32 dakika"); başka hatalarda null. */
+export function gunlukSinir(m: string): string | null { if (!/per day/i.test(m)) return null; const [, s, d] = m.match(/retry in (?:(\d+)h)?(?:(\d+)m)?/i) ?? []; return [s && `${s} saat`, d && `${d} dakika`].filter(Boolean).join(" ") || "birkaç saat"; }
 export type Okuma = { pcm: Int16Array; usd: number };
 type Istek = { key: string; model: string; ses: string; tarz: string; metin: string };
 type Saglayici = { ad: string; gizli: string; modeller: SesModel[]; /** Tahmini maliyet, dolar */ fiyat: (model: string, harf: number, now?: Date) => number; sesler: (key: string) => Promise<Ses[]>; oku: (i: Istek) => Promise<Okuma> };
