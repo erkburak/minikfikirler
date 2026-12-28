@@ -1,0 +1,56 @@
+import sharp from "sharp";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { createDb, as } from "../scripts/local-db.mjs";
+import { drawGroups, emptyData, imageKey, type Printable } from "@/lib/activity";
+import { diffRows, type Row } from "@/lib/maarif";
+import { PROVIDERS } from "@/server/ai/providers";
+import { gridPrompt, splitGrid } from "@/server/drawing";
+
+const png = (body: string) => sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"><rect width="100%" height="100%" fill="#fff"/><g fill="none" stroke="#111" stroke-width="12">${body}</g></svg>`)).png().toBuffer().then((b) => new Uint8Array(b));
+const circles = (n = 4, r = 150) => [[256, 256], [768, 256], [256, 768], [768, 768]].slice(0, n).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join("");
+const dark = async (b: Buffer) => { const { data, info } = await sharp(b).greyscale().raw().toBuffer({ resolveWithObject: true }); let l = info.width, r = 0; for (let i = 0; i < data.length; i += info.channels) if (data[i] < 100) { const x = (i / info.channels) % info.width; l = Math.min(l, x); r = Math.max(r, x); } return { l, r, w: info.width, h: info.height }; };
+describe("dörtlü çizimin kesilmesi", () => {
+  it("dört çizimi ayırır, ortalar ve aynı boya getirir", async () => { const p = await splitGrid(await png(circles()), 4); expect(p.every(Boolean)).toBe(true); for (const x of p) { const d = await dark(x!); expect([d.w, d.h]).toEqual([1000, 1000]); expect(Math.abs(d.l - (1000 - d.r))).toBeLessThan(6); } });
+  it("model bölme çizgisi çizdiyse çizgi parçaya girmez", async () => { const p = await splitGrid(await png(circles() + '<path stroke-width="4" d="M500 0V1024M0 505H1024"/>'), 4); expect(p.every(Boolean)).toBe(true); for (const x of p) { const d = await dark(x!); expect(Math.abs(d.l - (1000 - d.r))).toBeLessThan(12); expect(d.l).toBeGreaterThan(30); } });
+  it("komşusuna taşan, kenarda kesilen veya boş kalan çizim kullanılmaz", async () => {
+    expect(await splitGrid(await png('<circle cx="512" cy="512" r="300"/>'), 4)).toEqual([null, null, null, null]);
+    const kesik = await splitGrid(await png('<circle cx="60" cy="256" r="150"/><circle cx="768" cy="256" r="150"/><circle cx="256" cy="768" r="150"/>'), 4); expect(kesik.map(Boolean)).toEqual([false, true, true, false]);
+  });
+  it("üç konu istenince yalnızca üç parça döner", async () => { expect(await splitGrid(await png(circles(3)), 3)).toHaveLength(3); expect(gridPrompt(["kedi", "top", "elma"])).toContain("Sağ alt: boş bırak"); });
+});
+it("eksik çizimler dörderli gruplanır; boyama sayfası tek kalır, var olan ve atlanan çizilmez", () => {
+  const kart = { type: "kart", title: "", instruction: "", image: "", groups: [], items: ["kedi", "köpek", "at", "inek", "fil", "arı", "kuş"].map((image) => ({ label: image, image, text: "", pair_label: "", pair_image: "", group: "", count: 0 })) } as unknown as Printable, d = { ...emptyData(), printable_materials: [{ ...kart, type: "boyama", image: "büyük ağaç", items: [] } as Printable, kart], images: { [imageKey("kedi")]: "g/x.png" } };
+  expect(drawGroups(d, [imageKey("fil")])).toEqual([["büyük ağaç"], ["köpek", "at", "inek", "arı"], ["kuş"]]);
+});
+it("müfredat karşılaştırması tek harf ve sayfa farkını da yakalar", () => {
+  const a = { tur: "ogrenme-ciktisi", kod: "X.1", ad: "Gözlemleyebilme", ust: "X", sayfa: 5 } as Partial<Row>; expect(diffRows([a], [{ ...a, aciklama: "" }])).toEqual([]);
+  expect(diffRows([a], [{ ...a, ad: "Gözlemliyebilme" }])).toHaveLength(1); expect(diffRows([a], [{ ...a, sayfa: 6 }])).toHaveLength(1); expect(diffRows([a], [])[0]).toMatch(/^Sitede yok/); expect(diffRows([], [a])[0]).toMatch(/^Belgede yok/);
+});
+describe("görsel girdi", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it("üç sağlayıcıya da kendi biçiminde gider", async () => {
+    const sent: string[] = [], reply = { choices: [{ message: { content: "{}" }, finish_reason: "stop" }], content: [{ type: "text", text: "{}" }], candidates: [{ content: { parts: [{ text: "{}" }] }, finishReason: "STOP" }] };
+    vi.stubGlobal("fetch", async (_: string, o: RequestInit) => { sent.push(String(o.body)); return new Response(JSON.stringify(reply), { status: 200, headers: { "content-type": "application/json" } }); });
+    for (const k of ["openai", "anthropic", "gemini"]) await PROVIDERS[k].call({ key: "k", model: "m", system: "s", prompt: "bak", maxTokens: 10, images: [new Uint8Array([1, 2, 3])] });
+    expect(sent[0]).toContain("data:image/png;base64,AQID"); expect(sent[1]).toContain('"media_type":"image/png","data":"AQID"'); expect(sent[2]).toContain('"inlineData":{"mimeType":"image/png","data":"AQID"}');
+  });
+});
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+describe("bütçe ve kontrol kayıtlarının korunması", () => {
+  let db: any; const T = "00000000-0000-4000-8000-00000000000a", T2 = "00000000-0000-4000-8000-00000000000b", A = "00000000-0000-4000-8000-0000000000ad";
+  const q = async (uid: string, sql: string, p: any[] = []) => (await as(db, "authenticated", uid, (tx: any) => tx.query(sql, p))).rows as any[], res = (f: string, d: number) => db.query("select reserve_ai_usage($1,$2,'x','m',$3,100,100,100) id", [T, f, d]);
+  beforeAll(async () => { db = await createDb({ seed: false }); await db.query(`insert into auth.users (id,email,raw_user_meta_data) values ${[T, T2, A].map((x, i) => `('${x}','t${i}@x.test','{}')`)}`); await db.query(`update profiles set role='admin' where id='${A}'`); }, 60000);
+  it("çizim, kontrol ve metin hakları ayrı sayılır", async () => { await res("etkinlik", 1); await expect(res("etkinlik", 1)).rejects.toThrow(/AI_GUNLUK/); await res("gorsel", 1); await expect(res("gorsel", 1)).rejects.toThrow(/AI_GUNLUK/); await res("ikinci-kontrol", 1); await expect(res("gorsel-kontrol", 1)).rejects.toThrow(/AI_GUNLUK/); });
+  it("harcama toplamını yalnızca yönetici görür", async () => {
+    const [{ id }] = await q(A, "insert into ai_batches (params,total,budget_usd) values ('{}',60,1) returning id"); await expect(q(A, "insert into ai_batches (params,total) values ('{}',61)")).rejects.toThrow(/check/);
+    await db.query("update ai_usage_logs set batch_id=$1, cost_usd=0.25", [id]); expect(Number((await q(A, "select ai_batch_spent($1) s", [id]))[0].s)).toBe(0.75); expect((await q(T, "select ai_batch_spent($1) s", [id]))[0].s).toBeNull();
+  });
+  it("kontrol sonucunu oturum açan hiç kimse yazamaz; özel taslağın sonucunu başkası göremez", async () => {
+    const [{ id }] = await q(T, "insert into activities (title,age_group,skill_area,category,data) values ('Deneme','48-60','Fen','fen-ve-doga',$1) returning id", [JSON.stringify(emptyData())]);
+    for (const u of [T, A]) await expect(q(u, "insert into activity_ai_checks (activity_id,revision,result) values ($1,1,'{}')", [id])).rejects.toThrow(/permission denied/);
+    await db.query("insert into activity_ai_checks (activity_id,revision,result) values ($1,1,'{}')", [id]); expect(await q(T, "select revision from activity_ai_checks")).toHaveLength(1); expect(await q(T2, "select revision from activity_ai_checks")).toEqual([]);
+    const src = (await db.query("select id from content_sources where source_type='yapay-zeka' limit 1")).rows[0].id, path = `g/${T}/a.png`; await q(T, `insert into visual_assets (path,title,style,source_id,ai_check) values ($1,'elma','cizgi',$2,'{"uygun":true}')`, [path, src]); expect((await db.query("select ai_check from visual_assets where path=$1", [path])).rows[0].ai_check).toBeNull();
+    await db.query(`update visual_assets set ai_check='{"uygun":true}' where path=$1`, [path]); await q(A, "update visual_assets set status='onaylandi', ai_check=null where path=$1", [path]); expect((await db.query("select ai_check from visual_assets where path=$1", [path])).rows[0].ai_check).toEqual({ uygun: true });
+  });
+});

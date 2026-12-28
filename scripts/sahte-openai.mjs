@@ -3,6 +3,11 @@ import http from "node:http";
 import sharp from "sharp";
 const PORT = Number(process.env.SAHTE_PORT ?? 54400); let calls = 0, fail = 0;
 const leaf = (n) => `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"><rect width="100%" height="100%" fill="#fff"/><g transform="rotate(${n * 25} 512 512)" fill="none" stroke="#111" stroke-width="18" stroke-linecap="round"><path d="M512 120C760 300 800 560 512 820C224 560 264 300 512 120Z"/><path d="M512 200V940M512 380L650 300M512 380L374 300M512 540L670 450M512 540L354 450"/></g></svg>`;
+const grid = (n) => `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"><rect width="100%" height="100%" fill="#fff"/>${[0, 1, 2, 3].map((i) => leaf(n + i).replace(/^<svg[^>]*>/, `<svg x="${(i % 2) * 512 + 26}" y="${(i >> 1) * 512 + 26}" width="460" height="460" viewBox="0 0 1024 1024">`)).join("")}</svg>`;
+// Kontroller: çizimlerin ilk çağrısında ikinci çizim bilerek uygunsuz sayılır, yeniden deneme yolu sınanır.
+let looks = 0;
+const look = (n) => ({ sonuclar: Array.from({ length: n }, (_, i) => (looks === 1 && i === 1 ? { no: 2, uygun: false, sorun: "Deneme: konuyu göstermiyor" } : { no: i + 1, uygun: true, sorun: "" })) });
+const second = () => ({ basliklar: ["yas", "guvenlik", "pedagoji", "dil", "materyal", "maarif"].map((alan) => ({ alan, uygun: alan !== "guvenlik", not: alan === "guvenlik" ? "Deneme: büyüteç kullanımında gözetim belirtilmeli." : "" })), ozet: "Deneme kontrolü.", oneriler: ["Süreyi kısaltın."] });
 function activity(prompt) {
   const codes = [...prompt.matchAll(/"kod":"([^"]+)"/g)].map((m) => m[1]), konu = prompt.match(/Konu: ([^.]+)\./)?.[1] ?? "Doğa", kinds = !prompt.includes("printable_materials boş dizi olsun"), repaired = prompt.includes("Önceki yanıtın kullanılamadı"), n = ++calls, w = ["Dedektifleri", "Müzesi", "Yolculuğu", "Atölyesi", "Bahçesi", "Haritası"][n % 6], item = (o) => ({ label: "", text: "", image: "", pair_label: "", pair_image: "", group: "", count: 0, ...o });
   return { title: `${konu} ${w} ${n}`, description: `Çocuklar ${konu.toLocaleLowerCase("tr")} konusunu bahçede buldukları yapraklarla keşfeder, gözlemlerini karşılaştırır ve anlatır.`, duration: 25, group_type: "Küçük grup", environment: "Sınıf içi ve bahçe", tags: ["doğa", "yaprak"], materials: ["Farklı büyüklükte yapraklar", "Büyüteç", "Kâğıt ve mum boya"],
@@ -19,9 +24,9 @@ http.createServer((q, r) => {
     const send = (s, j) => { r.writeHead(s, { "content-type": "application/json" }); r.end(JSON.stringify(j)); };
     if (q.url === "/durum") return send(200, { calls, fail }); if (q.headers.authorization !== `Bearer ${process.env.OPENAI_API_KEY ?? "sahte"}`) return send(401, { error: { message: "anahtar" } }); const j = JSON.parse(b || "{}");
     if (q.url === "/v1/models") return send(200, { object: "list", has_more: false, data: ["gpt-6-luna", "gpt-6-luna-2026-08-01", "gpt-6.2-sol", "gpt-yeni-model", "gpt-image-2.5-flare", "text-embedding-3-small", "gpt-realtime-2"].map((id) => ({ id, object: "model" })) });
-    if (q.url === "/v1/images/generations") return send(200, { data: [{ b64_json: (await sharp(Buffer.from(leaf(++calls))).png().toBuffer()).toString("base64") }] });
+    if (q.url === "/v1/images/generations") return send(200, { data: [{ b64_json: (await sharp(Buffer.from((String(j.prompt).includes("Sol üst:") ? grid : leaf)(++calls))).png().toBuffer()).toString("base64") }] });
     if (fail++ === 0) return send(503, { error: { message: "geçici yoğunluk" } }); // yeniden deneme sınanır
-    const p = j.messages?.at(-1)?.content ?? "", strict = j.response_format?.json_schema?.strict === true; if (p.includes("Kısa") && !strict) return send(200, { choices: [{ message: { content: "Tamam" }, finish_reason: "stop" }], usage: { prompt_tokens: 10, completion_tokens: 2 } });
-    send(200, { choices: [{ message: { content: JSON.stringify(activity(p)) }, finish_reason: "stop" }], usage: { prompt_tokens: Math.round(p.length / 3), completion_tokens: 2500 } });
+    const raw = j.messages?.at(-1)?.content ?? "", imgs = Array.isArray(raw) ? raw.filter((x) => x.type === "image_url").length : 0, p = Array.isArray(raw) ? raw[0].text : raw, strict = j.response_format?.json_schema?.strict === true; if (p.includes("Kısa") && !strict) return send(200, { choices: [{ message: { content: "Tamam" }, finish_reason: "stop" }], usage: { prompt_tokens: 10, completion_tokens: 2 } });
+    send(200, { choices: [{ message: { content: JSON.stringify(imgs ? (looks++, look(imgs)) : p.includes("Her başlığı bir kez değerlendir") ? second() : activity(p)) }, finish_reason: "stop" }], usage: { prompt_tokens: Math.round(p.length / 3), completion_tokens: 2500 } });
   });
 }).listen(PORT, "127.0.0.1", () => console.log("sahte sağlayıcı", PORT));

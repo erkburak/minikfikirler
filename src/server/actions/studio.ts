@@ -1,21 +1,22 @@
 "use server";
-import sharp from "sharp";
 import { z } from "zod";
-import { ACT_CATEGORIES, AGE_KEYS, dataSchema, emptyData, formKey, formSchema, imageKey, type ActData, type ActForm } from "@/lib/activity";
+import { ACT_CATEGORIES, AGE_KEYS, dataSchema, drawGroups, emptyData, formKey, formSchema, imageKey, type ActData, type ActForm } from "@/lib/activity";
 import type { Quality } from "@/lib/activity-check";
 import { AREAS } from "@/lib/maarif";
 import { storySchema } from "@/lib/stories";
 import { AGES, fold, type Result } from "@/lib/utils";
 import { sheetProblems } from "@/scene/activity-sheets";
 import { designSchemas, designScene, type DesignKind } from "@/scene/schema";
-import { activeProvider, runImage } from "../ai/run";
+import { activeProvider, aiReady, imageProvider } from "../ai/run";
 import { activeViewer } from "../auth";
 import { getCategories } from "../contents";
+import { drawSubjects, storeVisual, type Drawn, type Visual } from "../drawing";
 import { activeVersion, getComponents, getOutcomes, getTopItems } from "../maarif";
 import { scenePaths } from "../pdf-images";
+import { getCheck, secondCheck } from "../second-check";
 import { actError, activityBody, activitySheet, activitySpec, contentSlug, evaluate, generateActivity, getActivity, saveRow, similarTo, type Activity, type Similar } from "../studio";
 import { db, must } from "../supabase";
-import { rateLimit } from "../system";
+import { getSettings, rateLimit } from "../system";
 
 const err = (error: string) => ({ ok: false as const, error }), ok = { ok: true as const, data: undefined }, uuid = z.uuid(), OUT = "Oturumunuz kapanmış. Tekrar giriş yapın.", NO = "Bu işlem için yetkiniz yok.", GONE = "Etkinlik bulunamadı.";
 const issue = (e: z.ZodError) => err(e.issues[0]?.message ?? "Bilgileri kontrol edin.");
@@ -49,6 +50,7 @@ export async function proposeWork(kind: "tasarim" | "hikaye", id: string): Promi
 
 // ───────────── Düzenleme ─────────────
 const editSchema = z.object({ title: z.string().trim().min(3, "Başlık en az 3 karakter olmalı.").max(160), yas: z.enum(AGE_KEYS), alan: z.union([z.enum(AREAS as [string]), z.literal("")]), kategori: z.enum(ACT_CATEGORIES.map((c) => c[0]) as [string]), konu: z.string().max(200), data: dataSchema });
+export type { Visual };
 export type EditInput = z.input<typeof editSchema>;
 export async function saveActivity(id: string, input: EditInput): Promise<Result<{ quality: Quality }>> {
   if (!(await activeViewer())) return err(OUT); const p = editSchema.safeParse(input); if (!p.success) return err(`Bir alan sınırı aşıyor: ${p.error.issues[0].message}`); const old = await getActivity(id); if (!old) return err(GONE);
@@ -76,6 +78,10 @@ export async function withdrawActivity(id: string): Promise<Result> { if (!(awai
 const reviewSchema = z.object({ id: uuid, revision: z.number().int(), karar: z.enum(["onaylandi", "duzeltme", "reddedildi"]), pedagoji: z.number().int().min(1).max(5), yas: z.enum(["uygun", "uygun-degil"]), guvenlik: z.enum(["uygun", "uygun-degil"]), mufredat: z.enum(["uygun", "uygun-degil", "eslestirme-yok"]), not: z.string().trim().max(1500), premium: z.boolean(), yayimla: z.boolean() });
 export async function reviewActivity(input: z.input<typeof reviewSchema>): Promise<Result<{ slug: string | null }>> {
   const v = await reviewer(); if (!v) return err(NO); const p = reviewSchema.safeParse(input); if (!p.success) return issue(p.error); const x = p.data, a = await getActivity(x.id); if (!a) return err(GONE); const s = await db(), q = await fresh(a); let content: Record<string, unknown> = {};
+  if (x.karar === "onaylandi" && a.origin === "ai" && (await aiReady())) {
+    const k = await getCheck(a.id, a.revision); if (!k) return err("Önce yapay zekâ ön kontrolünü çalıştırın. Yapay zekâ ile hazırlanan etkinlik iki kontrolden de geçmeden yayımlanmaz.");
+    if (k.basliklar.some((b) => !b.uygun) && x.not.length < 10) return err("Ön kontrol sorun bildirdi. Yine de onaylıyorsanız nedenini not alanına yazın.");
+  }
   if (x.karar === "onaylandi") {
     const scene = activitySheet(a.data), paths = scene ? scenePaths(scene) : []; if (scene) { const { data } = paths.length ? await s.from("visual_assets").select("path,source_id,attribution,status").in("path", paths) : { data: [] }, have = new Set((data ?? []).map((r) => r.path)), bad = sheetProblems(scene, (t) => have.has(t)); if (bad.length) return err(`Yazdırılabilir sayfada sorun var: ${bad[0]}.`); }
     const cat = (await getCategories()).find((c) => c.slug === a.category); if (!cat) return err("Kategori bulunamadı."); const cover = a.data.images[imageKey(a.data.cover.subject)]; let cover_path: string | null = null;
@@ -88,6 +94,9 @@ export async function reviewActivity(input: z.input<typeof reviewSchema>): Promi
 }
 export async function publishActivity(id: string, on: boolean): Promise<Result<{ slug: string | null }>> { if (!(await reviewer())) return err(NO); const { data, error } = await (await db()).rpc("activity_publish", { p_id: id, p_on: !!on }); return error ? err(actError(error)) : { ok: true, data: { slug: on ? String(data) : null } }; }
 
+/** İkinci kontrol: etkinliği yazan çağrıdan ayrı bir okuma. Onay vermez, uzmana rapor sunar. */
+export async function runSecondCheck(id: string): Promise<Result> { const v = await reviewer(); if (!v) return err(NO); const a = await getActivity(id); if (!a) return err(GONE); if (!(await rateLimit(`kontrol:${v.profile.id}`, 60, 3600))) return err("Kısa sürede çok sayıda kontrol istediniz. Biraz sonra tekrar deneyin."); const r = await secondCheck(a); return r.ok ? ok : r; }
+
 // ───────────── Müfredat seçenekleri ─────────────
 export type OutcomeOpt = { id: string; code: string; title: string; domain: string; components: { id: string; code: string; title: string }[] };
 export async function curriculumOptions(yas: string, alan: string): Promise<Result<{ version: string | null; outcomes: OutcomeOpt[]; items: { id: string; kind: string; code: string; name: string }[] }>> {
@@ -97,17 +106,9 @@ export async function curriculumOptions(yas: string, alan: string): Promise<Resu
 }
 
 // ───────────── Görseller ─────────────
-export type Visual = { path: string; title: string; status: string; style: string };
 export async function findVisuals(q: string): Promise<Result<Visual[]>> {
   if (!(await activeViewer())) return err(OUT); let r = (await db()).from("visual_assets").select("path,title,status,style").neq("status", "reddedildi"); for (const w of fold(String(q).slice(0, 80)).split(/[^a-z0-9]+/).filter((x) => x.length > 1).slice(0, 4)) r = r.ilike("search_text", `%${w}%`);
   const { data, error } = await r.order("created_at", { ascending: false }).limit(24); return error ? err(actError(error)) : { ok: true, data: data as Visual[] };
-}
-async function storeVisual(uid: string, bytes: Uint8Array, x: { title: string; source: string; sourceId?: string; style: "cizgi" | "renkli"; model?: string; attribution?: string; tags?: string[]; approve?: boolean }): Promise<Result<Visual>> {
-  let png: Buffer; try { const i = sharp(bytes, { limitInputPixels: 40_000_000 }).rotate().resize(1200, 1200, { fit: "inside", withoutEnlargement: true }).flatten({ background: "#ffffff" }); png = await (x.style === "cizgi" ? i.greyscale().linear(1.25, -10) : i).png({ palette: true, colours: x.style === "cizgi" ? 32 : 200 }).toBuffer(); } catch { return err("Dosya bir görsel olarak açılamadı."); }
-  const s = await db(), path = `g/${uid}/${crypto.randomUUID()}.png`; let src = x.sourceId; if (!src) { const { data } = await s.from("content_sources").select("id").eq("name", x.source).maybeSingle(); src = data?.id; } if (!src) return err("Görsel kaynağı tanımlı değil.");
-  const u = await s.storage.from("gorseller").upload(path, png, { contentType: "image/png" }); if (u.error) return err(actError(u.error));
-  const row = { path, title: x.title.slice(0, 200), tags: x.tags ?? [], style: x.style, source_id: src, model: x.model ?? "", attribution: x.attribution ?? "", status: x.approve ? "onaylandi" : "bekliyor" }, { error } = await s.from("visual_assets").insert(row); if (error) { await s.storage.from("gorseller").remove([path]); return err(actError(error)); }
-  return { ok: true, data: row };
 }
 export async function uploadVisual(form: FormData): Promise<Result<Visual>> {
   const v = await activeViewer(); if (!v) return err(OUT); if (!(await rateLimit(`gorsel:${v.profile.id}`, 60, 3600))) return err("Bir saatte çok sayıda görsel yüklediniz. Biraz sonra tekrar deneyin.");
@@ -115,14 +116,25 @@ export async function uploadVisual(form: FormData): Promise<Result<Visual>> {
   const b = new Uint8Array(await f.arrayBuffer()); if (!((b[0] === 0x89 && b[1] === 0x50) || (b[0] === 0xff && b[1] === 0xd8))) return err("Yalnızca PNG veya JPG yükleyebilirsiniz.");
   const src = String(form.get("source") ?? ""); return storeVisual(v.profile.id, b, { title, source: "Öğretmen yüklemesi", sourceId: v.staff && uuid.safeParse(src).success ? src : undefined, style: form.get("style") === "renkli" ? "renkli" : "cizgi", attribution: v.staff ? String(form.get("attribution") ?? "").slice(0, 300) : "", tags: String(form.get("tags") ?? "").split(",").map((t) => t.trim()).filter(Boolean).slice(0, 12), approve: v.staff && form.get("onay") === "evet" });
 }
-const LINE = "Okul öncesi çalışma sayfası için siyah-beyaz çizgi çizim. Beyaz zemin, kalın ve temiz siyah kontur, geniş boyanabilir alanlar, gölge ve gri ton yok, yazı, rakam, logo ve çerçeve yok. Tek konu, ortalanmış, bütünü görünür. Anatomi doğru: kol, bacak, parmak ve göz sayısı gerçekçi. Emoji ya da simge gibi değil, çocuk kitabı illüstrasyonu gibi.";
-const COLOR = "Okul öncesi öğretmenlerine yönelik bir etkinliğin kapak çizimi. Yumuşak pastel renkler, sade arka plan, çocuk kitabı illüstrasyonu. Yazı, logo ve belirli bir kişiye benzeyen yüz yok. Anatomi doğru, sahne güvenli.";
-/** Önce kütüphane aranır; yalnızca uygun çizim yoksa yeni üretim yapılır. */
-export async function drawVisual(input: { activity: string; subject: string; style: "cizgi" | "renkli"; force?: boolean }): Promise<Result<Visual>> {
+/** Tek çizim. Önce kütüphane aranır; yalnızca uygun çizim yoksa yeni üretim yapılır. */
+export async function drawVisual(input: { activity: string; subject: string; style: "cizgi" | "renkli"; force?: boolean }): Promise<Result<{ path: string }>> {
   const v = await activeViewer(); if (!v) return err(OUT); const p = z.object({ activity: uuid, subject: z.string().trim().min(2, "Ne çizileceğini yazın.").max(160), style: z.enum(["cizgi", "renkli"]), force: z.boolean().optional() }).safeParse(input); if (!p.success) return issue(p.error); if (!(await getActivity(p.data.activity))) return err(GONE);
-  if (!p.data.force) { const { data } = await (await db()).from("visual_assets").select("path,title,status,style").eq("search_text", fold(p.data.subject)).eq("style", p.data.style).neq("status", "reddedildi").limit(1); if (data?.[0]) return { ok: true, data: data[0] as Visual }; }
-  if (!(await rateLimit(`cizim:${v.profile.id}`, 12, 600))) return err("Kısa sürede çok sayıda çizim istediniz. Birkaç dakika sonra tekrar deneyin.");
-  const r = await runImage(`${p.data.style === "cizgi" ? LINE : COLOR}\nKonu: ${p.data.subject}`, p.data.activity); return r.ok ? storeVisual(v.profile.id, r.data.bytes, { title: p.data.subject, source: "Yapay zekâ ile üretilen görseller", style: p.data.style, model: r.data.model }) : r;
+  if (!(await rateLimit(`cizim:${v.profile.id}`, 20, 600))) return err("Kısa sürede çok sayıda çizim istediniz. Birkaç dakika sonra tekrar deneyin.");
+  const r = await drawSubjects(v.profile.id, [p.data.subject], { activity: p.data.activity, style: p.data.style, force: p.data.force }); return !r.ok ? r : r.data.drawn[0] ? { ok: true, data: { path: r.data.drawn[0].path } } : err(`Çizim kontrolden geçmedi: ${r.data.failed[0]?.why ?? "uygun değil"}. Yeniden çizdirebilir veya konuyu daha açık yazabilirsiniz.`);
+}
+/** Etkinliğin eksik çizimlerinden bir grup (en çok dört). Sayfa bunu eksik kalmayana kadar sırayla çağırır. */
+export async function drawBatch(activity: string, subjects: string[]): Promise<Result<Drawn>> {
+  const v = await activeViewer(); if (!v) return err(OUT); const p = z.object({ activity: uuid, subjects: z.array(z.string().trim().min(2).max(160)).min(1).max(4) }).safeParse({ activity, subjects }); if (!p.success) return err("Çizim konularını kontrol edin."); if (!(await getActivity(p.data.activity))) return err(GONE);
+  if (!(await rateLimit(`cizim:${v.profile.id}`, 20, 600))) return err("Kısa sürede çok sayıda çizim istediniz. Birkaç dakika sonra kaldığınız yerden devam edin."); return drawSubjects(v.profile.id, p.data.subjects, { activity: p.data.activity });
+}
+/** Yönetim: etkinlikten bağımsız, ortak kütüphane için çizim. Hepsi onay bekler. */
+export async function drawLibrary(subjects: string[], tag: string): Promise<Result<Drawn>> {
+  const v = await admin(); if (!v) return err(NO); const p = z.object({ subjects: z.array(z.string().trim().min(2).max(120)).min(1).max(4), tag: z.string().trim().max(40) }).safeParse({ subjects, tag }); if (!p.success) return err("Çizim konularını kontrol edin.");
+  return drawSubjects(v.profile.id, p.data.subjects, { activity: null, library: true, tags: p.data.tag ? [p.data.tag] : [] });
+}
+export async function setVisuals(paths: string[], status: "onaylandi" | "reddedildi"): Promise<Result<number>> {
+  const v = await activeViewer(); if (!v?.staff) return err(NO); const p = z.object({ paths: z.array(z.string().max(200)).min(1).max(200), status: z.enum(["onaylandi", "reddedildi"]) }).safeParse({ paths, status }); if (!p.success) return err("Önce görsel seçin.");
+  const { data, error } = await (await db()).from("visual_assets").update({ status: p.data.status }).in("path", p.data.paths).select("id"); return error ? err(actError(error)) : { ok: true, data: data.length };
 }
 export async function setVisual(path: string, x: { status?: "onaylandi" | "reddedildi" | "bekliyor"; title?: string; tags?: string; source_id?: string; attribution?: string }): Promise<Result> {
   const v = await activeViewer(); if (!v?.staff) return err(NO); const p = z.object({ status: z.enum(["onaylandi", "reddedildi", "bekliyor"]).optional(), title: z.string().trim().min(1).max(200).optional(), tags: z.string().max(400).transform((t) => t.split(",").map((q) => q.trim()).filter(Boolean).slice(0, 12)).optional(), source_id: uuid.optional(), attribution: z.string().max(300).optional() }).safeParse(x); if (!p.success) return issue(p.error);
@@ -133,22 +145,60 @@ export async function saveSource(id: string | null, x: z.input<typeof sourceSche
 
 // ───────────── Toplu üretim ─────────────
 const admin = async () => { const v = await activeViewer(); return v?.profile.role === "admin" ? v : null; };
-const batchSchema = z.object({ yas: z.array(z.enum(AGE_KEYS)).min(1, "En az bir yaş grubu seçin."), alan: z.array(z.enum(AREAS as [string])).min(1, "En az bir alan seçin."), kategori: z.enum(ACT_CATEGORIES.map((c) => c[0]) as [string]), konular: z.array(z.string().trim().min(2).max(120)).min(1, "En az bir konu yazın.").max(30), format: z.enum(["sinif", "pdf", "ikisi"]), adet: z.number().int().min(1).max(30, "Bir seferde en çok 30 taslak.") });
+const FREE = new Date(0).toISOString();
+const batchSchema = z.object({ yas: z.array(z.enum(AGE_KEYS)).min(1, "En az bir yaş grubu seçin."), alan: z.array(z.enum(AREAS as [string])).min(1, "En az bir alan seçin."), kategori: z.enum(ACT_CATEGORIES.map((c) => c[0]) as [string]), konular: z.array(z.string().trim().min(2).max(120)).min(1, "En az bir konu yazın.").max(60), format: z.enum(["sinif", "pdf", "ikisi"]), adet: z.number().int().min(1).max(60, "Bir seferde en çok 60 etkinlik."), ciz: z.boolean(), kapak: z.boolean(), butce: z.number().min(1, "Bütçeyi yazın.").max(100_000) });
 export type BatchInput = z.input<typeof batchSchema>;
-export async function estimateBatch(n: number): Promise<Result<{ usd: number; priced: boolean; measured: boolean; model: string }>> {
-  if (!(await admin())) return err(NO); const p = await activeProvider(); if (!p) return err("Önce yapay zekâ sağlayıcısını ayarlayın."); const { data } = await (await db()).from("ai_usage_logs").select("input_tokens,output_tokens").eq("feature", "etkinlik").eq("status", "ok").eq("model", p.model).order("id", { ascending: false }).limit(20), l = data ?? [], avg = (k: "input_tokens" | "output_tokens", d: number) => (l.length >= 3 ? l.reduce((a, x) => a + x[k], 0) / l.length : d);
-  return { ok: true, data: { usd: (Math.min(30, Math.max(1, n)) * (avg("input_tokens", 7000) * Number(p.input_price_usd) + avg("output_tokens", 6000) * Number(p.output_price_usd))) / 1e6, priced: Number(p.input_price_usd) + Number(p.output_price_usd) > 0, measured: l.length >= 3, model: p.model } };
+type BatchRow = { params: z.infer<typeof batchSchema>; total: number; done: number; failed: number; status: string; budget_usd: number; task: Task | null };
+/** Üretilmiş ama çizimi veya kontrolü bitmemiş etkinlik */
+type Task = { id: string; n: number; err: number; tek: string[]; birak: string[]; kapak: boolean };
+export type Estimate = { metin: number; cizim: number; toplam: number; cizimSayisi: number; priced: boolean; measured: boolean; model: string; cizimModeli: string | null; kur: number };
+const prices = async () => {
+  const [p, img, st] = await Promise.all([activeProvider(), imageProvider(), getSettings()]); if (!p) return null; const { data } = await (await db()).from("ai_usage_logs").select("cost_usd").eq("feature", "etkinlik").eq("status", "ok").eq("model", p.model).gt("cost_usd", 0).order("id", { ascending: false }).limit(20), l = (data ?? []).map((x) => Number(x.cost_usd)), i = Number(p.input_price_usd), o = Number(p.output_price_usd);
+  return { p, img, kur: st.ai_limitler.kur, measured: l.length >= 3, text: l.length >= 3 ? l.reduce((a, b) => a + b, 0) / l.length : (7000 * i + 6000 * o) / 1e6, check: (4000 * i + 1500 * o) / 1e6 };
+};
+/** Çizim sayısı tahmindir: etkinlik başına iki dörtlü grup ve bir yeniden deneme varsayılır. */
+export async function estimateBatch(x: { adet: number; format: string; ciz: boolean; kapak: boolean }): Promise<Result<Estimate>> {
+  if (!(await admin())) return err(NO); const c = await prices(); if (!c) return err("Önce yapay zekâ sağlayıcısını ayarlayın."); const n = Math.min(60, Math.max(1, Math.round(x.adet) || 1)), calls = c.img ? n * ((x.ciz && x.format !== "sinif" ? 3 : 0) + (x.kapak ? 1 : 0)) : 0, metin = n * (c.text + c.check) + calls * c.check * 0.6, cizim = calls * (c.img?.price ?? 0);
+  return { ok: true, data: { metin, cizim, toplam: metin + cizim, cizimSayisi: calls, priced: Number(c.p.output_price_usd) > 0 && (!calls || !!c.img?.price), measured: c.measured, model: c.p.model, cizimModeli: c.img?.model ?? null, kur: c.kur } };
 }
 export async function startBatch(input: BatchInput): Promise<Result<{ id: string }>> {
-  if (!(await admin())) return err(NO); const p = batchSchema.safeParse(input); if (!p.success) return issue(p.error); const e = await estimateBatch(p.data.adet); if (!e.ok) return e;
-  const { data, error } = await (await db()).from("ai_batches").insert({ params: p.data, total: p.data.adet, estimate_usd: e.data.usd }).select("id").single(); return error ? err(actError(error)) : { ok: true, data: { id: data.id } };
+  if (!(await admin())) return err(NO); const p = batchSchema.safeParse(input); if (!p.success) return issue(p.error); const e = await estimateBatch(p.data); if (!e.ok) return e; if (!e.data.priced) return err("Birim fiyat girilmeden bütçe korunamaz. Yapay zekâ sayfasından fiyatları tamamlayın.");
+  const { data, error } = await (await db()).from("ai_batches").insert({ params: p.data, total: p.data.adet, estimate_usd: e.data.toplam, budget_usd: p.data.butce / e.data.kur }).select("id").single(); return error ? err(actError(error)) : { ok: true, data: { id: data.id } };
 }
-/** Sıradaki tek taslağı üretir. Sayfa kapanırsa toplu üretim kaldığı yerden sürdürülebilir. */
-export async function runBatchItem(id: string): Promise<Result<{ done: number; failed: number; total: number; finished: boolean; title?: string; error?: string }>> {
-  if (!(await admin())) return err(NO); const s = await db(), b = must(await s.from("ai_batches").select("*").eq("id", id).maybeSingle()) as { params: z.infer<typeof batchSchema>; total: number; done: number; failed: number; status: string } | null; if (!b) return err("Toplu üretim bulunamadı."); if (b.status !== "suruyor") return { ok: true, data: { done: b.done, failed: b.failed, total: b.total, finished: true } };
-  const i = b.done + b.failed, { params: q } = b, combos = q.konular.flatMap((konu) => q.alan.flatMap((alan) => q.yas.map((yas) => ({ konu, alan, yas })))), c = combos[i % combos.length], { data: made } = await s.from("activities").select("title").eq("batch_id", id), { data: other } = await s.from("activities").select("title").eq("category", q.kategori).eq("age_group", c.yas).order("created_at", { ascending: false }).limit(25);
-  const r = await generateActivity({ yas: c.yas, alan: c.alan, kategori: q.kategori, konu: c.konu, format: q.format, sure: "esnek", malzeme: ["ev", "ekonomik"], ek: [], not: "" }, { batch: id, avoid: [...new Set([...(made ?? []), ...(other ?? [])].map((x) => x.title as string))] });
-  const n = r.ok ? { done: b.done + 1, failed: b.failed } : { done: b.done, failed: b.failed + 1 }, finished = n.done + n.failed >= b.total; const { error } = await s.from("ai_batches").update({ ...n, status: finished ? "bitti" : "suruyor" }).eq("id", id).eq("done", b.done).eq("failed", b.failed); if (error) return err(actError(error));
-  return { ok: true, data: { ...n, total: b.total, finished, ...(r.ok ? {} : { error: r.error }) } };
+export type BatchState = { done: number; failed: number; total: number; finished: boolean; spent: number; budget: number; kur: number; stage?: string; error?: string; stopped?: boolean };
+const spentOf = async (id: string) => Number(must(await (await db()).rpc("ai_batch_spent", { p_batch: id })) ?? 0);
+/** Tek adım yürütür: etkinlik yazma, bir çizim grubu veya ikinci kontrol. Her ücretli adımdan önce bütçeye bakılır; sayfa kapanırsa kaldığı yerden sürer. */
+export async function runBatchItem(id: string): Promise<Result<BatchState>> {
+  const v = await admin(); if (!v) return err(NO); if (!uuid.safeParse(id).success) return err("Toplu üretim bulunamadı."); const s = await db(), c = await prices(); if (!c) return err("Yapay zekâ sağlayıcısı kapalı."); const now = new Date();
+  const { data: got, error: e0 } = await s.from("ai_batches").update({ busy_until: new Date(now.getTime() + 5 * 60_000).toISOString() }).eq("id", id).eq("status", "suruyor").lt("busy_until", now.toISOString()).select("*").maybeSingle(); if (e0) return err(actError(e0));
+  if (!got) { const b = must(await s.from("ai_batches").select("*").eq("id", id).maybeSingle()) as BatchRow | null; return !b ? err("Toplu üretim bulunamadı.") : b.status !== "suruyor" ? { ok: true, data: { done: b.done, failed: b.failed, total: b.total, finished: true, spent: await spentOf(id), budget: Number(b.budget_usd), kur: c.kur } } : err("Bu üretimin bir adımı hâlâ sürüyor. Başka sekmede açıksa orayı kullanın; değilse beş dakika sonra devam edin."); }
+  const b = got as BatchRow, q = b.params, n = { done: b.done, failed: b.failed }; let task = b.task, stage = "", error: string | undefined, spent = await spentOf(id); const budget = Number(b.budget_usd);
+  const end = async (stopped = false): Promise<Result<BatchState>> => { const finished = !stopped && !task && n.done + n.failed >= b.total, { error: e } = await s.from("ai_batches").update({ ...n, task, busy_until: FREE, ...(finished ? { status: "bitti" } : {}) }).eq("id", id).eq("status", "suruyor"); if (e) return err(actError(e)); return { ok: true, data: { ...n, total: b.total, finished, spent, budget, kur: c.kur, stage, error, stopped } }; };
+  // Eski sürümde başlatılmış üretimlerde bütçe yoktur.
+  const fits = (x: number) => budget <= 0 || spent + x <= budget;
+  try {
+    if (!task) {
+      if (n.done + n.failed >= b.total) return await end(); if (!fits(c.text)) return await end(true);
+      const combos = q.konular.flatMap((konu) => q.alan.flatMap((alan) => q.yas.map((yas) => ({ konu, alan, yas })))), k = combos[(n.done + n.failed) % combos.length], [{ data: made }, { data: other }] = await Promise.all([s.from("activities").select("title").eq("batch_id", id), s.from("activities").select("title").eq("category", q.kategori).eq("age_group", k.yas).order("created_at", { ascending: false }).limit(25)]);
+      const r = await generateActivity({ yas: k.yas, alan: k.alan, kategori: q.kategori, konu: k.konu, format: q.format, sure: "esnek", malzeme: ["ev", "ekonomik"], ek: [], not: "" }, { batch: id, avoid: [...new Set([...(made ?? []), ...(other ?? [])].map((x) => x.title as string))] });
+      if (r.ok) { n.done++; task = { id: r.data.id, n: 0, err: 0, tek: [], birak: [], kapak: !!q.kapak }; stage = "Etkinlik yazıldı"; } else { n.failed++; error = r.error; }
+    } else {
+      const a = await getActivity(task.id), t: Task = task; if (!a || !["taslak", "kontrol-gecti", "duzeltme"].includes(a.status)) { task = null; return await end(); }
+      const groups = c.img && q.ciz ? drawGroups(a.data, t.birak) : [], cover = a.data.cover.subject, wantCover = !!c.img && t.kapak && !!cover && !a.data.images[imageKey(cover)], g = t.n >= 14 ? [] : t.tek.length ? [t.tek[0]] : groups[0] ?? (wantCover ? [cover] : []);
+      if (g.length && c.img) {
+        if (!fits(c.img.price + c.check * 0.6)) return await end(true); const isCover = !t.tek.length && !groups[0], r = await drawSubjects(v.profile.id, g, { activity: a.id, batch: id, style: isCover ? "renkli" : "cizgi" }); t.n++; stage = `Çizim: ${a.title}`;
+        if (!r.ok) { error = r.error; t.err++; if (t.err >= 2) t.n = 99; } else {
+          const single = g.length === 1, bad = r.data.failed.map((f) => f.subject); t.tek = t.tek.filter((x) => !g.includes(x)); if (isCover) t.kapak = false; else if (single) t.birak.push(...bad.map(imageKey)); else t.tek.push(...bad);
+          if (r.data.drawn.length) { a.data.images = { ...a.data.images, ...Object.fromEntries(r.data.drawn.map((d) => [imageKey(d.subject), d.path])) }; const w = await saveRow(a.id, { title: a.title, yas: a.age_group, alan: a.skill_area, kategori: a.category, konu: a.topic, data: a.data, form: a.form.yas ? a.form : undefined }); if (!w.ok) error = w.error; }
+        }
+      } else {
+        if (!fits(c.check)) return await end(true); const r = await secondCheck(a, id); stage = `Ön kontrol: ${a.title}`; if (!r.ok) error = r.error;
+        // Eksiksizse uzman sırasına girer; yayımlamak her zaman ayrı bir insan kararıdır.
+        const quality = await fresh(a); if (!quality.kritik && !quality.eksik) await s.rpc("activity_submit", { p_id: a.id }); task = null;
+      }
+    }
+    spent = await spentOf(id); return await end();
+  } catch (e) { console.error("[toplu]", (e as Error).message); await s.from("ai_batches").update({ ...n, task, busy_until: FREE }).eq("id", id); return err("Adım tamamlanamadı. Devam et düğmesiyle yeniden deneyebilirsiniz."); }
 }
-export async function cancelBatch(id: string): Promise<Result> { if (!(await admin())) return err(NO); const { error } = await (await db()).from("ai_batches").update({ status: "iptal" }).eq("id", id).eq("status", "suruyor"); return error ? err(actError(error)) : ok; }
+export async function setBatchBudget(id: string, tl: number): Promise<Result> { if (!(await admin())) return err(NO); const p = z.number().min(1).max(100_000).safeParse(tl); if (!p.success || !uuid.safeParse(id).success) return err("Geçerli bir bütçe yazın."); const { error } = await (await db()).from("ai_batches").update({ budget_usd: p.data / (await getSettings()).ai_limitler.kur }).eq("id", id).eq("status", "suruyor"); return error ? err(actError(error)) : ok; }
+export async function cancelBatch(id: string): Promise<Result> { if (!(await admin())) return err(NO); const { error } = await (await db()).from("ai_batches").update({ status: "iptal", task: null }).eq("id", id).eq("status", "suruyor"); return error ? err(actError(error)) : ok; }

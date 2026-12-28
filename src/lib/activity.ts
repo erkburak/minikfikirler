@@ -66,6 +66,12 @@ export function neededImages(d: Pick<ActData, "printable_materials">): string[] 
 }
 export const missingImages = (d: Pick<ActData, "printable_materials" | "images">) => neededImages(d).filter((t) => !d.images[imageKey(t)]);
 
+/** Eksik çizimleri üretim gruplarına ayırır: tam sayfa boyama tek, küçük çizimler maliyeti düşürmek için dörderli. */
+export function drawGroups(d: Pick<ActData, "printable_materials" | "images">, skip: string[] = []): string[][] {
+  const big = new Set(d.printable_materials.filter((p) => p.type === "boyama").map((p) => imageKey(p.image))), left = missingImages(d).filter((t) => !skip.includes(imageKey(t))), small = left.filter((t) => !big.has(imageKey(t))), out = left.filter((t) => big.has(imageKey(t))).map((t) => [t]);
+  for (let i = 0; i < small.length; i += 4) out.push(small.slice(i, i + 4)); return out;
+}
+
 /** Yapay zekâdan istenen yapı. Resmî metin istenmez; yalnızca verilen kodlardan seçim istenir. Sınırlar sonradan uygulanır. */
 const str = z.string(), strs = z.array(z.string());
 export const aiSchema = z.object({

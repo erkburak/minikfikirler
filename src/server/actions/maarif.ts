@@ -1,7 +1,7 @@
 "use server";
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { analyze, ITEM_KINDS, KINDS, parseFile, toCsv, type Kind, type Report } from "@/lib/maarif";
+import { analyze, diffRows, ITEM_KINDS, KINDS, parseFile, toCsv, type Kind, type Report } from "@/lib/maarif";
 import { getGame } from "../games";
 import type { Result } from "@/lib/utils";
 import { activeViewer, getViewer } from "../auth";
@@ -76,6 +76,28 @@ export async function verifyRecords(list: { tur: string; id: string; yas?: strin
   for (const x of p.data) { if (x.tur === "yas-grubu") continue; const k = (ITEM_KINDS as readonly string[]).includes(x.tur) ? "oge" : x.tur === "ogrenme-ciktisi" && x.yas ? "cikti-yas" : x.tur; groups.set(k, [...(groups.get(k) ?? []), x.id]); }
   for (const [k, ids] of groups) { const r = await rpc("curriculum_verify", { p_kind: k, p_ids: ids, p_status: status }); if (!r.ok) return r; n += r.data; }
   return { ok: true, data: n };
+}
+
+/** Resmî PDF'i kaynağından yeniden okur ve sitedeki kayıtlarla harfi harfine karşılaştırır. Hiçbir kaydı değiştirmez. */
+async function officialDiff(version: string) {
+  const v = uuid.safeParse(version).success ? (await getVersions()).find((x) => x.id === version) : null; if (!v) return err("Sürüm bulunamadı."); let bytes: Uint8Array;
+  try {
+    if (v.document_path) { const f = await (await db()).storage.from("mufredat").download(v.document_path); if (!f.data) return err("Belge açılamadı."); bytes = new Uint8Array(await f.data.arrayBuffer()); }
+    else { const u = new URL(v.document_url); if (u.protocol !== "https:" || u.hostname !== "tymm.meb.gov.tr") return err("Karşılaştırma yalnızca tymm.meb.gov.tr adresindeki belgeyle veya yüklenmiş PDF ile yapılır."); const r = await fetch(u, { signal: AbortSignal.timeout(60_000), redirect: "error", cache: "no-store" }); if (!r.ok) return err(`MEB sitesi belgeyi vermedi (${r.status}). Biraz sonra yeniden deneyin.`); bytes = new Uint8Array(await r.arrayBuffer()); }
+  } catch { return err("Resmî belge indirilemedi. PDF'i Program sürümleri bölümünden yükleyip yeniden deneyin."); }
+  let p; try { p = await parseCurriculumPdf(bytes); } catch (e) { console.error("[mufredat karsilastir]", (e as Error).message); return err("PDF okunamadı."); } if (p.satirlar.length < 100) return err("Belgedeki tablolar tanınmadı; kayıtları sayfa sayfa doğrulayın.");
+  const dump = (await getDump(v.id)).filter((r) => r.durum !== "pasif"); return { ok: true as const, data: { v, dump, okunan: p.satirlar.length, farklar: diffRows(p.satirlar, dump), uyarilar: p.uyarilar } };
+}
+export type PdfCompare = { okunan: number; kayit: number; farklar: string[]; farkSayisi: number; uyarilar: string[]; ornek: { ad: string; ust: string; sayfa: number | null }[] };
+export async function compareWithOfficial(version: string): Promise<Result<PdfCompare>> {
+  if (!(await admin())) return NO; const r = await officialDiff(version); if (!r.ok) return r; const { dump, farklar, okunan, uyarilar } = r.data, pool = dump.filter((x) => x.sayfa && x.ad.length > 20 && x.tur !== "yas-grubu"), ornek = Array.from({ length: Math.min(6, pool.length) }, () => pool.splice(Math.floor(Math.random() * pool.length), 1)[0]).map((x) => ({ ad: x.ad, ust: [KINDS[x.tur], x.tur === "surec-bileseni" ? `${x.ust} ${x.kod})` : x.kod, x.yas].filter(Boolean).join(", "), sayfa: x.sayfa }));
+  return { ok: true, data: { okunan, kayit: dump.length, farklar: farklar.slice(0, 100), farkSayisi: farklar.length, uyarilar, ornek } };
+}
+/** Karşılaştırma sunucuda yeniden yapılır; tek fark bile varsa toplu doğrulama reddedilir. */
+export async function approveOfficial(version: string): Promise<Result<number>> {
+  if (!(await admin())) return NO; const r = await officialDiff(version); if (!r.ok) return r; if (r.data.farklar.length) return err(`Belgeyle ${r.data.farklar.length} fark var. Önce farkları giderin.`);
+  const list = r.data.dump.filter((x) => x.durum === "bekliyor" && x.tur !== "yas-grubu").map((x) => ({ tur: x.tur, id: x.id, yas: x.yas })); let n = 0; if (list.length) { const k = await verifyRecords(list, "dogrulandi"); if (!k.ok) return k; n = k.data; }
+  if (r.data.v.status !== "aktif") { const a = await setVersionStatus(version, "aktif"); if (!a.ok) return a; } return { ok: true, data: n };
 }
 
 /** Dosyayı denetler ve ön izleme olarak saklar. Müfredat tablolarına dokunmaz. */

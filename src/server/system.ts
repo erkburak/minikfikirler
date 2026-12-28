@@ -9,7 +9,7 @@ export type Settings = {
   seo: { baslik: string; aciklama: string }; anasayfa: { baslik: string; metin: string }; bakim: { acik: boolean; mesaj: string };
   odeme: { saglayici: string; test: boolean }; ucretsiz_limitler: Record<string, number>;
   vitrin: { ornek_goster: boolean };
-  ai_limitler: { kullanici_gunluk: number; kullanici_aylik: number; gorsel_gunluk: number; gorsel_aylik: number; genel_gunluk: number; genel_aylik: number };
+  ai_limitler: { kullanici_gunluk: number; kullanici_aylik: number; gorsel_gunluk: number; gorsel_aylik: number; genel_gunluk: number; genel_aylik: number; /** Tahminleri TL göstermek için; ödemeyi etkilemez. */ kur: number };
   eposta: { sunucu: string; port: number; kullanici: string; gonderen: string };
 };
 const DEF: Settings = {
@@ -18,7 +18,7 @@ const DEF: Settings = {
   anasayfa: { baslik: "Sınıfınız için ihtiyacınız olan her şey, tek yerde", metin: "Planınızı hazırlayın, etkinliğinizi bulun, kendi materyalinizi tasarlayın ve akıllı tahtada çocuklarla oynayın." },
   bakim: { acik: false, mesaj: "" }, odeme: { saglayici: "", test: true }, ucretsiz_limitler: {},
   vitrin: { ornek_goster: true },
-  ai_limitler: { kullanici_gunluk: 10, kullanici_aylik: 100, gorsel_gunluk: 20, gorsel_aylik: 200, genel_gunluk: 500, genel_aylik: 10000 }, eposta: { sunucu: "", port: 587, kullanici: "", gonderen: "" },
+  ai_limitler: { kullanici_gunluk: 10, kullanici_aylik: 100, gorsel_gunluk: 20, gorsel_aylik: 200, genel_gunluk: 500, genel_aylik: 10000, kur: 52 }, eposta: { sunucu: "", port: 587, kullanici: "", gonderen: "" },
 };
 export const getSettings = cache(async (): Promise<Settings> => {
   // Gizli olmayan ama herkese kapalı ayarlar (ödeme, e-posta) sunucu istemcisiyle okunur.

@@ -15,7 +15,7 @@ import { db, must, service, trError } from "./supabase";
 
 export type Activity = { id: string; user_id: string; title: string; age_group: string; skill_area: string; category: string; topic: string; origin: "ai" | "elle"; form: Partial<ActForm>; data: ActData; curriculum_version_id: string | null; quality: Quality; quality_score: number; has_printable: boolean; status: string; staff_made: boolean; revision: number; batch_id: string | null; content_id: string | null; submitted_at: string | null; review_note: string; reviewed_by: string | null; reviewed_at: string | null; created_at: string; updated_at: string };
 export const LIST_COLS = "id,user_id,title,age_group,skill_area,category,topic,origin,quality,quality_score,has_printable,status,staff_made,batch_id,content_id,submitted_at,review_note,created_at,updated_at";
-export const PROMPT_VERSION = "etkinlik-1";
+export const PROMPT_VERSION = "etkinlik-2";
 export const getActivity = async (id: string) => (z.uuid().safeParse(id).success ? (must(await (await db()).from("activities").select("*").eq("id", id).maybeSingle()) as Activity | null) : null);
 
 // ───────────── Resmî program bağlamı ─────────────
@@ -96,7 +96,7 @@ Yaş grubu: ${AGES[f.yas]}. Öğrenme alanı: ${f.alan}. Kategori: ${cat[1]}. S�
 Malzeme tercihi: ${f.malzeme.map((m) => MATERIAL_PREFS[m]).join(", ") || "belirtilmedi"}. Ek tercihler: ${f.ek.map((e) => EXTRAS[e]).join(", ") || "belirtilmedi"}.
 ${veri(`Konu: ${f.konu}. Öğretmenin notu: ${f.not || "yok"}`)}
 Yaşa göre: ${{ "36-48": "en çok 6 kısa adım, tek yönerge, somut nesne, en çok 25 dakika", "48-60": "en çok 8 adım, basit karşılaştırma ve tahmin, en çok 35 dakika", "60-72": "en çok 10 adım, planlama, neden-sonuç ve kayıt tutma, en çok 45 dakika" }[f.yas]}. Adımların dakikaları toplamı süreye eşit olsun.
-${f.malzeme.includes("yok") ? "materials boş dizi olsun.\n" : ""}${f.format === "sinif" ? "printable_materials boş dizi olsun." : `printable_materials: çocuğun gerçekten kullanacağı 1-3 sayfa. ${KIND_NOTES}${draw ? "" : `\nYeni çizim üretilemiyor. Yalnızca gozlem, deney veya ciz türlerini kullan${titles.length ? "; başka tür seçersen image alanlarına yalnızca hazır çizim adlarını yaz" : ""}.`}${titles.length ? `\nHazır çizimler (uygunsa aynı adla kullan): ${titles.join("; ")}.` : ""}`}
+${f.malzeme.includes("yok") ? "materials boş dizi olsun.\n" : ""}${f.format === "sinif" ? "printable_materials boş dizi olsun." : `printable_materials: çocuğun gerçekten kullanacağı 1-3 sayfa. ${KIND_NOTES}${draw ? "\nBütün sayfalarda toplam en çok 8 farklı çizim kullan. Aynı nesneye her yerde birebir aynı adı ver ki çizim yeniden kullanılsın. Çizim adına \"çizimi\", \"resmi\" veya sayfa adı ekleme." : `\nYeni çizim üretilemiyor. Yalnızca gozlem, deney veya ciz türlerini kullan${titles.length ? "; başka tür seçersen image alanlarına yalnızca hazır çizim adlarını yaz" : ""}.`}${titles.length ? `\nHazır çizimler (uygunsa aynı adla kullan): ${titles.join("; ")}.` : ""}`}
 cover_subject: kapak için tek cümlelik sade sahne; belirli bir kişi betimleme. seo.title en çok 60, seo.description en çok 155 karakter.
 ${avoid.length ? `Şu etkinliklerden belirgin biçimde farklı bir fikir seç: ${veri(avoid.slice(0, 40).join("; "))}\n` : ""}Resmî program kayıtları (yalnızca bunlardan, en çok 3 çıktı ve en çok 5 program öğesi seç):
 ${ctx ? veri(JSON.stringify({ ogrenmeCiktilari: ctx.outcomes.map((o) => ({ kod: o.code, ifade: o.title, surecBilesenleri: o.components.map((c) => `${c.code}) ${c.title}`) })), programOgeleri: ctx.items.map((i) => `${i.code || i.name}: ${i.name}`) })) : "Doğrulanmış kayıt yok. maarif_mappings ve program_item_codes boş dizi olsun."}`;
@@ -110,7 +110,7 @@ export async function generateActivity(f: ActForm, o: { batch?: string; avoid?: 
     const q = checkActivity({ title: x.title, yas: f.yas, data: { ...x.data, images: Object.fromEntries(missingImages(x.data).map((k) => [imageKey(k), "g/00000000-0000-0000-0000-000000000000/x.png"])) }, form: f, gecerli: { cikti: x.data.maarif.outcomes.length, bilesenli: 0, gecersiz: 0, program: !!ctx } });
     const bad = [...q.sorunlar.filter((s) => s.seviye === "kritik" || s.seviye === "eksik").map((s) => s.mesaj), ...(x.bad.length ? [`Şu kodlar verilen listede yok: ${x.bad.join(", ")}. Yalnızca listedeki kodları kullan.`] : [])];
     if (bad.length && !last) throw new RepairError(bad.join("\n")); return x;
-  }, 16000, ctx ? { version: ctx.version.id, codes: ctx.outcomes.map((x) => x.code) } : undefined, { schema: AI_JSON_SCHEMA, system: SYSTEM, raw: true, timeout: 110_000, promptVersion: PROMPT_VERSION, batch: !!o.batch });
+  }, 16000, ctx ? { version: ctx.version.id, codes: ctx.outcomes.map((x) => x.code) } : undefined, { schema: AI_JSON_SCHEMA, system: SYSTEM, raw: true, timeout: 110_000, promptVersion: PROMPT_VERSION, batch: o.batch });
   if (!r.ok) return r; const { title, data, bad } = r.data; data.images = await fromLibrary(data);
   const s = await saveRow(null, { title, yas: f.yas, alan: f.alan, kategori: f.kategori, konu: f.konu, data, form: f, origin: "ai", batch: o.batch }); if (!s.ok) return s;
   // Günlükte yalnızca gerçekten kullanılan kodlar kalsın.

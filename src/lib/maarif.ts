@@ -134,3 +134,9 @@ export function checkDump(rows: DumpRow[]) {
 /** Yapay zekâ metninden resmî kod gibi görünen her şeyi çıkarır; kodları yalnızca sistem, veritabanından yazar. */
 export const stripCodes = (t: string) => t.replace(/\(?[ \t]*\b(?:SDB\d\.\d(?:\.SB\d+(?:\.G\d+)?)?|OB\d+\.\d(?:\.SB\d+)?|OB\d{1,2}|D\d{1,2}(?:\.\d+)+|E[1-3]\.\d{1,2}|[A-ZÇĞİÖŞÜ]{2,6}\d{0,2}\.\d{1,2}(?:\.[a-zçğ]\b)?)(?:\.(?=\s|$))?[ \t]*\)?:?/gu, " ").replace(/[ \t]{2,}/g, " ").replace(/ +([.,;:])/g, "$1");
 export const pdfPage = (url: string, page?: number | null) => (url ? `${url}${page ? `#page=${page}` : ""}` : "");
+/** İki kayıt kümesinin birebir aynı olup olmadığına bakar; harf ve sayfa farkı da sayılır (yaş gruplarında sayfa tutulmaz). */
+export function diffRows(ref: Partial<Row>[], cur: Partial<Row>[]): string[] {
+  const full = (x: Partial<Row>) => ({ kod: "", ad: "", ust: "", yas: "", alan: "", kategori: "", aciklama: "", sayfa: null, aciklama_sayfasi: null, ...x }) as Row, a = new Map(ref.map((x) => [rowKey(full(x)), full(x)])), b = new Map(cur.map((x) => [rowKey(full(x)), full(x)])), out: string[] = [];
+  for (const [k, x] of a) { const y = b.get(k); if (!y) { out.push(`Sitede yok: ${rowName(x)}`); continue; } for (const c of ["ad", "ust", "alan", "kategori", "aciklama", "sayfa"] as const) if (!(c === "sayfa" && x.tur === "yas-grubu") && String(x[c] ?? "") !== String(y[c] ?? "")) out.push(`Farklı (${c}): ${rowName(x)}`); }
+  for (const [k, x] of b) if (!a.has(k)) out.push(`Belgede yok: ${rowName(x)}`); return out;
+}
