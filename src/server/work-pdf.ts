@@ -18,7 +18,7 @@ export async function workPdf(kind: string, row: any, profile: Profile, opt: { b
   const pdf = await Pdf.create(row.title), info = profile.show_info_on_pdf ? [profile.full_name, profile.school_name].filter(Boolean).join("  •  ") : "";
   if (kind === "tasarim") {
     const full = designScene(row.kind, designSchemas[row.kind as DesignKind].parse(row.data), row.title), scene: Scene = opt.bw ? toBlackWhite(full) : full;
-    const img = await sceneImages(pdf, scene, (p) => p.startsWith("g/") || p.startsWith(profile.id + "/"));
+    const img = await sceneImages(pdf, scene, (p) => p.startsWith("g/") || p.startsWith(profile.id + "/"), opt.big ? 2 : 1);
     if (opt.big && isA4(scene)) { pdf.poster(scene, img); if (scene.pages.length > 1) pdf.scene({ ...scene, pages: scene.pages.slice(1) }, img); } else pdf.scene(scene, img);
     return pdf.save();
   }

@@ -8,9 +8,10 @@ import { storySchema } from "@/lib/stories";
 import { addDays, mondayOf, today, type Result } from "@/lib/utils";
 import { premiumCizimler, resimli, TEMALAR, UCRETSIZ_CIZIM } from "@/scene/cizimler";
 import { BICIMLER, kur, type Istek } from "@/scene/duzen";
-import { designScene, designSchemas, type DesignKind } from "@/scene/schema";
+import { designScene, designSchemas, takvimIstekSema, type DesignKind } from "@/scene/schema";
 import { buildSheet, type SheetSpec } from "@/scene/sheets";
-import type { Scene } from "@/scene/types";
+import { kurTakvim, TAKVIM_SABLON } from "@/scene/takvim-sablon";
+import type { Scene, TakvimIstek } from "@/scene/types";
 import { activeViewer } from "../auth";
 import { getContentById, getDetails } from "../contents";
 import { getGame, labPage } from "../games";
@@ -32,11 +33,17 @@ export async function createPlan(type: PlanType, date?: string): Promise<Result<
 }
 const istekSema = z.object({ bicim: z.enum(BICIMLER.map((b) => b.k) as [string]), tema: z.enum(TEMALAR.map((t) => t.k) as [string]), baslik: z.string().trim().max(120), alt: z.string().trim().max(300), liste: z.array(z.string().trim().min(1).max(60)).max(120), no: z.number().int().min(0).max(40), tohum: z.number().int().min(0).max(1e6) });
 /** Yeni tasarım: hızlı kurucudan (istek), boş sayfadan (bos), hazır şablondan, kütüphane içeriğinden ya da laboratuvar sayfasından. Her durumda serbestçe düzenlenen sayfalar oluşur. */
-export async function createDesign(input: { kind: DesignKind; template?: string; bos?: { w: number; h: number }; istek?: Omit<Istek, "acik" | "ad">; contentId?: string; lab?: { slug: string; yas: string; no: number } }): Promise<Result<{ id: string }>> {
+export async function createDesign(input: { kind: DesignKind; template?: string; bos?: { w: number; h: number }; istek?: Omit<Istek, "acik" | "ad">; takvim?: TakvimIstek; contentId?: string; lab?: { slug: string; yas: string; no: number } }): Promise<Result<{ id: string }>> {
   const v = await activeViewer(); if (!v) return NO;
-  const p = z.object({ kind: z.enum(["calisma-kagidi", "kart", "pano", "etiket", "serbest"]), template: z.string().max(40).optional(), bos: z.object({ w: z.number().int().min(200).max(1200), h: z.number().int().min(200).max(1200) }).optional(), istek: istekSema.optional(), contentId: uuid.optional(), lab: z.object({ slug: z.string().max(100), yas: z.string().max(5), no: z.number().int().min(1).max(99) }).optional() }).safeParse(input); if (!p.success) return BAD;
+  const p = z.object({ kind: z.enum(["calisma-kagidi", "kart", "pano", "etiket", "serbest"]), template: z.string().max(40).optional(), bos: z.object({ w: z.number().int().min(200).max(1200), h: z.number().int().min(200).max(1200) }).optional(), istek: istekSema.optional(), takvim: takvimIstekSema.optional(), contentId: uuid.optional(), lab: z.object({ slug: z.string().max(100), yas: z.string().max(5), no: z.number().int().min(1).max(99) }).optional() }).safeParse(input); if (!p.success) return BAD;
   const { kind, template, bos, istek } = p.data, acik = v.premium ? () => true : (k: string) => UCRETSIZ_CIZIM.has(k), ekle = (scene: Scene, title: string, o: { kind?: DesignKind; content_id?: string } = {}) => insert("user_designs", { kind: "serbest", title: title.slice(0, 160), ...o, data: { scene: resimli(scene, acik) } });
   if (istek) { const ad = new Map((await cizimKatalogu()).map((c) => [c.key, c.ad])), sahne = kur({ ...istek, acik: v.premium ? undefined : acik, ad: (k) => ad.get(k) ?? "" }); if (!v.premium && premiumCizimler(sahne).length) return PREMIUM_CIZIM; return ekle(sahne, istek.baslik || sahne.bicim || "Tasarımım"); }
+  if (p.data.takvim) {
+    const q = p.data.takvim, t = TAKVIM_SABLON.find((x) => x.k === q.sablon); if (!t || q.fotolar.some((f) => [f.p, f.k].some((y) => y && !y.startsWith(v.profile.id + "/")))) return BAD;
+    if (t.premium && !v.premium) return { ok: false, error: "Bu takvim şablonu Premium üyelere açık. Ücretsiz şablonlardan birini seçin veya üyeliğinizi yükseltin." };
+    const ad = new Map((await cizimKatalogu()).map((c) => [c.key, c.ad])), sahne = kurTakvim(q, { acik: v.premium ? undefined : acik, ad: (k) => ad.get(k) ?? "" }); if (!v.premium && premiumCizimler(sahne).length) return PREMIUM_CIZIM;
+    return ekle(sahne, `${q.baslik ? q.baslik + " " : ""}${q.yil} Takvimi`);
+  }
   if (bos) return ekle({ ...bos, pages: [{ els: [] }] }, "Yeni tasarım");
   if (p.data.lab) { const { slug, yas, no } = p.data.lab, g = await getGame(slug), s = g?.status === "yayinda" ? await labPage(g, yas, no, v.premium) : null; return s ? ekle(buildSheet(s.sheet, g!.name), `${g!.name} (kopyam)`) : { ok: false, error: "Bu sayfa düzenlemeye açılamıyor." }; }
   if (p.data.contentId) {
@@ -104,10 +111,17 @@ function sniff(b: Uint8Array): "png" | "jpg" | null { return b[0] === 0x89 && b[
 export async function uploadImage(form: FormData): Promise<Result<{ path: string }>> {
   const v = await activeViewer(); if (!v) return NO; const f = form.get("file");
   if (!(f instanceof File) || !f.size) return { ok: false, error: "Bir görsel seçin." }; if (f.size > 3 * 1024 * 1024) return { ok: false, error: "Görsel en fazla 3 MB olabilir." };
-  if (!(await rateLimit(`yukle:${v.profile.id}`, 40, 3600))) return { ok: false, error: "Kısa sürede çok fazla görsel yüklediniz. Biraz sonra deneyin." };
+  if (!(await rateLimit(`yukle:${v.profile.id}`, 160, 3600))) return { ok: false, error: "Kısa sürede çok fazla görsel yüklediniz. Biraz sonra deneyin." };
   const b = new Uint8Array(await f.arrayBuffer()), ext = sniff(b); if (!ext) return { ok: false, error: "Yalnızca PNG veya JPG yükleyebilirsiniz." };
   const path = `${v.profile.id}/${crypto.randomUUID()}.${ext}`, { error } = await (await db()).storage.from("ogretmen-dosyalari").upload(path, b, { contentType: ext === "png" ? "image/png" : "image/jpeg" });
   return error ? { ok: false, error: trError(error) } : { ok: true, data: { path } };
+}
+/** Yüklenen fotoğrafı siler. Bir çalışmada duruyorsa önce hangisinde olduğunu söyler; zorla ile yine silinir. */
+export async function deleteImage(path: string, zorla = false): Promise<Result<{ kullanan: string[] }>> {
+  const v = await activeViewer(); if (!v) return NO; if (typeof path !== "string" || !/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(png|jpg)$/.test(path) || !path.startsWith(v.profile.id + "/")) return BAD;
+  const s = await db(); if (v.profile.logo_path === path) return { ok: false, error: "Bu görsel profilinizde okul logosu olarak duruyor. Önce logoyu değiştirin." };
+  if (!zorla) { const { data, error } = await s.from("user_designs").select("title,data"); if (error) return { ok: false, error: trError(error) }; const l = data.filter((d) => JSON.stringify(d.data).includes(path)).map((d) => d.title as string); if (l.length) return { ok: true, data: { kullanan: l } }; }
+  const { error } = await s.storage.from("ogretmen-dosyalari").remove([path]); return error ? { ok: false, error: trError(error) } : { ok: true, data: { kullanan: [] } };
 }
 export async function saveProfile(input: { full_name: string; school_name: string; default_age_group: string; show_info_on_pdf: boolean; logo_path?: string | null }): Promise<Result> {
   const v = await activeViewer(); if (!v) return NO;

@@ -2,11 +2,12 @@ import "server-only";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import fontkit from "@pdf-lib/fontkit";
-import { LineCapStyle, LineJoinStyle, PDFDocument, PDFName, TextRenderingMode, appendBezierCurve, clip, closePath, endPath, lineTo, moveTo, rectangle, setDashPattern, setGraphicsState, setLineCap, setLineJoin, setLineWidth, setStrokingRgbColor, setTextRenderingMode, PDFFont, PDFImage, PDFPage, concatTransformationMatrix, popGraphicsState, pushGraphicsState, rgb, type PDFOperator } from "pdf-lib";
+import { LineCapStyle, LineJoinStyle, PDFDocument, PDFName, TextRenderingMode, appendBezierCurve, clip, closePath, endPath, lineTo, moveTo, rectangle, setDashPattern, setGraphicsState, setLineCap, setLineJoin, setLineWidth, setStrokingRgbColor, setTextRenderingMode, PDFFont, PDFImage, PDFPage, PDFRawStream, concatTransformationMatrix, popGraphicsState, pushGraphicsState, rgb, type PDFOperator } from "pdf-lib";
 import { ART } from "@/scene/art";
 import type { CizimEl, El, ImageEl, Page, Scene, TextEl } from "@/scene/types";
 import { LINE, cleanText, elementPaths, textWidth, wrap, yaziParcalari, type Draw } from "@/scene/draw";
 import { cerceveYollari, desenYollari, katmanlar, sekilYolu } from "@/scene/sekiller";
+import { takvimParcalari } from "@/scene/takvim";
 import { YAZILAR, type YaziTipi } from "@/scene/yazilar";
 
 const FONT_DIR = join(process.cwd(), "src/assets/fonts");
@@ -47,9 +48,14 @@ export class Pdf {
   async image(bytes: Uint8Array): Promise<PDFImage> {
     return bytes[0] === 0x89 ? this.doc.embedPng(bytes) : this.doc.embedJpg(bytes);
   }
+  /** JPEG ve ayrı saydamlık katmanı: saydam resimler PNG'ye göre çok daha az yer tutar. */
+  async saydamImage(jpg: Uint8Array, alfa: Uint8Array): Promise<PDFImage> {
+    const im = await this.doc.embedJpg(jpg), c = this.doc.context; await im.embed(); const st = c.lookup(im.ref) as PDFRawStream;
+    st.dict.set(PDFName.of("SMask"), c.register(c.flateStream(alfa, { Type: "XObject", Subtype: "Image", Width: im.width, Height: im.height, ColorSpace: "DeviceGray", BitsPerComponent: 8 }))); return im;
+  }
   /** Sahnede kullanılan ek yazı tiplerini belgeye ekler; sahne basılmadan önce çağrılır. */
   async fontlar(s: Scene) {
-    const l = new Set(s.pages.flatMap((p) => p.els.flatMap((e) => (e.t === "text" && e.font ? [e.font] : []))));
+    const l = new Set(s.pages.flatMap((p) => p.els.flatMap((e) => ((e.t === "text" || e.t === "takvim") && e.font ? [e.font] : []))));
     for (const k of l) if (!this.fonts.has(k)) this.fonts.set(k, await this.doc.embedFont(await readFile(join(FONT_DIR, `${YAZILAR[k].dosya}.ttf`)), { subset: true }));
   }
   scene(s: Scene, images: Record<string, PDFImage> = {}) { for (const p of s.pages) this.sayfa(this.doc.addPage([s.w, s.h]), s, p, images); }
@@ -74,7 +80,7 @@ export class Pdf {
     if (e.golge) kat(color(e.golge), e.size * 0.05, e.size * 0.055); if (e.kontur) { hat(color(e.kontur), e.size * 0.2); kat(color(e.kontur)); } if (e.nokta) hat(renk, e.size * 0.028, e.size * 0.03); else kat(renk);
   }
   private resim(page: PDFPage, e: ImageEl | CizimEl, im: PDFImage) {
-    const dolu = e.doldur || e.maske, k = (dolu ? Math.max : Math.min)(e.w / im.width, e.h / im.height), w = im.width * k, h = im.height * k, o = e.flip ? ({ sol: "sag", sag: "sol", ust: "ust", alt: "alt" } as const)[e.odak ?? "ust"] : e.odak;
+    const dolu = e.doldur || e.maske, k = (dolu && !e.sigsin ? Math.max : Math.min)(e.w / im.width, e.h / im.height), w = im.width * k, h = im.height * k, o = e.flip ? ({ sol: "sag", sag: "sol", ust: "ust", alt: "alt" } as const)[e.odak ?? "ust"] : e.odak;
     page.pushOperators(pushGraphicsState()); if (dolu) page.pushOperators(...(e.maske ? kirp(sekilYolu(e.maske, e.w, e.h)) : [rectangle(0, -e.h, e.w, e.h), clip(), endPath()])); const odak = e.odak ? o : undefined;
     if (e.flip) page.pushOperators(concatTransformationMatrix(-1, 0, 0, 1, e.w, 0)); const x = odak === "sol" ? (e.flip ? e.w - w : 0) : odak === "sag" ? (e.flip ? 0 : e.w - w) : (e.w - w) / 2;
     page.drawImage(im, { x, y: odak === "ust" ? -h : odak === "alt" ? -e.h : -e.h + (e.h - h) / 2, width: w, height: h }); page.pushOperators(popGraphicsState());
@@ -85,7 +91,7 @@ export class Pdf {
     page.pushOperators(pushGraphicsState(), concatTransformationMatrix(cos, sin, -sin, cos, e.x + cx - cos * cx + sin * cy, H - e.y + cy - sin * cx - cos * cy));
     if (e.op) this.saydam(page, e.op);
     const im = e.t === "image" ? images[e.path] : e.t === "cizim" ? images[cizimAdi(e)] : undefined;
-    if (e.t === "text") this.yazi(page, e);
+    if (e.t === "text") this.yazi(page, e); else if (e.t === "takvim") for (const q of takvimParcalari(e)) this.el(page, 0, q, images);
     else if (e.t === "image" || e.t === "cizim") { if (im) this.resim(page, e, im); else if (e.t === "cizim" && Object.hasOwn(ART, e.key)) this.yollar(page, elementPaths({ ...e, t: "art", art: e.key, mode: e.mode === "cizgi" ? "boyama" : e.mode, tint: e.renk } as El)); }
     else { if (e.t === "art" && e.kes !== undefined) page.pushOperators(rectangle(0, -e.h, e.w, e.h), clip(), endPath()); this.yollar(page, elementPaths(e)); }
     page.pushOperators(popGraphicsState());

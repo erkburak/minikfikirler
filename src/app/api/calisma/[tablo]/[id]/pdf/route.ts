@@ -5,6 +5,7 @@ import { db } from "@/server/supabase";
 import { rateLimit } from "@/server/system";
 import { workPdf } from "@/server/work-pdf";
 import { slugify } from "@/lib/utils";
+export const maxDuration = 60;
 const T: Record<string, string> = { plan: "plans", tasarim: "user_designs", evrak: "teacher_documents", hikaye: "user_stories" };
 export async function GET(req: NextRequest, { params }: { params: Promise<{ tablo: string; id: string }> }) {
   const { tablo, id } = await params, q = req.nextUrl.searchParams, v = await activeViewer();

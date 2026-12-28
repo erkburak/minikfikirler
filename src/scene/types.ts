@@ -11,15 +11,21 @@ export type ShapeEl = Base & { t: "shape"; shape: ShapeKind; fill?: string; stro
 export type PathEl = Base & { t: "path"; d: string; vw: number; vh: number; fill?: string; stroke?: string; sw?: number; dash?: number };
 export const MASKELER = ["yuvarlak", "daire", "kalp", "yildiz", "bulut", "cicek", "altigen", "kemer", "dalga", "rozet"] as const;
 /** doldur: kutuyu boşluksuz kaplar, taşan kısım kırpılır; odak: kırparken korunacak yan. */
-type Cerceveli = { maske?: (typeof MASKELER)[number]; doldur?: boolean; odak?: "sol" | "sag" | "ust" | "alt"; flip?: boolean };
+type Cerceveli = { maske?: (typeof MASKELER)[number]; doldur?: boolean; /** Maskenin içinde kırpılmadan, tamamı görünerek durur (arka planı silinmiş fotoğraf). */ sigsin?: boolean; odak?: "sol" | "sag" | "ust" | "alt"; flip?: boolean };
 export type ImageEl = Base & Cerceveli & { t: "image"; path: string };
 /** Sitenin resimli çizimi. Yayında çizim yoksa elle çizilmiş vektör hâli basılır. */
 export type CizimEl = Base & Cerceveli & { t: "cizim"; key: string; mode?: "cizgi" | "golge"; renk?: string };
-export type El = TextEl | ArtEl | ShapeEl | PathEl | ImageEl | CizimEl;
+export const TAKVIM_STILLERI = ["sade", "kutu", "yuvarlak", "renkli", "cizgili", "mini"] as const;
+/** Bir ayın takvimi. Tek parça durur; günler ve işaretler ölçüsüne göre her seferinde yeniden dizilir. */
+export type TakvimEl = Base & { t: "takvim"; yil: number; ay: number; stil: (typeof TAKVIM_STILLERI)[number]; vurgu: string; koyu: string; dolgu: string; /** Arkasındaki yuvarlak köşeli zemin */ panel?: string; /** Ay adı üstte yazsın */ ad?: boolean; font?: YaziTipi; tatil?: boolean; ozel?: boolean; /** Öğretmenin eklediği günler (doğum günü gibi) */ notlar?: { g: number; ad: string }[] };
+export type El = TextEl | ArtEl | ShapeEl | PathEl | ImageEl | CizimEl | TakvimEl;
 export type Desen = "puan" | "iripuan" | "cizgili" | "capraz" | "kareli" | "yildiz" | "kalp" | "cicek" | "konfeti" | "dalga" | "zikzak" | "bulut" | "tepe" | "isin" | "defter" | "kareli-defter";
 export type Cerceve = "duz" | "cift" | "kesik" | "kalin" | "dalgali" | "fisto" | "boncuk" | "renkli" | "flama" | "kose" | "yildiz";
 export type Page = { bg?: string; desen?: { k: Desen; c: string; b?: number }; cerceve?: { k: Cerceve; c: string }; els: El[] };
-export type Scene = { w: number; h: number; /** Tasarımın biçim adı: Davetiye, Afiş... */ bicim?: string; pages: Page[] };
+/** Takvim tasarımının kurulduğu bilgiler; şablon sonradan aynı fotoğraflarla değiştirilebilsin diye saklanır. */
+export type TakvimFoto = { p: string; w: number; h: number; /** Arka planı silinmiş hâli */ k?: string; kw?: number; kh?: number; ad?: string };
+export type TakvimIstek = { sablon: string; yil: number; baslik: string; alt: string; fotolar: TakvimFoto[]; dogum: { ad: string; g: number; ay: number }[]; tatil: boolean; ozel: boolean };
+export type Scene = { w: number; h: number; /** Tasarımın biçim adı: Davetiye, Afiş... */ bicim?: string; takvim?: TakvimIstek; pages: Page[] };
 /** Sayfayı kaplayan arka plan resmi bu kimlikle, her zaman ilk sırada durur. */
 export const ZEMIN = "zemin";
 

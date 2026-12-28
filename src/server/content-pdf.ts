@@ -41,7 +41,7 @@ export async function labPdf(g: GameRow, yas: string, sheet: SheetSpec, bw: bool
 }
 export async function contentPdf(c: Content, body: ContentBody, sheet: SheetSpec | null, bw: boolean, maarif: Approved | null = null, big = false) {
   const pdf = await Pdf.create(c.title);
-  if (sheet) { const s = bw ? toBlackWhite(buildSheet(sheet, c.title)) : buildSheet(sheet, c.title); const img = await sceneImages(pdf, s, (p) => p.startsWith("g/")); if (big) { pdf.poster(s, img); if (s.pages.length > 1) pdf.scene({ ...s, pages: s.pages.slice(1) }, img); return pdf.save(); } pdf.scene(s, img); }
+  if (sheet) { const s = bw ? toBlackWhite(buildSheet(sheet, c.title)) : buildSheet(sheet, c.title); const img = await sceneImages(pdf, s, (p) => p.startsWith("g/"), big ? 2 : 1); if (big) { pdf.poster(s, img); if (s.pages.length > 1) pdf.scene({ ...s, pages: s.pages.slice(1) }, img); return pdf.save(); } pdf.scene(s, img); }
   const f = new Flow(pdf, { footer: `minikfikirler.com  •  Sınıf içi kullanım içindir${c.is_demo ? "  •  Örnek içerik" : ""}` });
   f.title(sheet ? `Öğretmen yönergesi: ${c.title}` : c.title, [c.age_groups.map((a) => AGES[a]).join(", "), c.skill_area, c.duration_min && `${c.duration_min} dakika`].filter(Boolean).join("  •  "));
   if (c.summary) f.text(c.summary, { color: "#55526A" });
@@ -55,6 +55,8 @@ export async function contentPdf(c: Content, body: ContentBody, sheet: SheetSpec
   f.gap(10); f.text(c.license_note, { size: 8.5, color: "#8A8796" }); f.finish();
   return pdf.save();
 }
-export const pdfResponse = (bytes: Uint8Array, name: string, inline: boolean) => new Response(bytes as BodyInit, { headers: { "Content-Type": "application/pdf", "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="${name.replace(/[^a-z0-9-]/g, "")}.pdf"`, "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" } });
+/** Barındırma tek parça yanıtı 4,5 MB ile sınırlar; büyük belgeler parça parça gönderilir. */
+const akis = (b: Uint8Array) => { let i = 0; return new ReadableStream<Uint8Array>({ pull(c) { if (i >= b.length) return c.close(); c.enqueue(b.subarray(i, (i += 262_144))); } }); };
+export const pdfResponse = (bytes: Uint8Array, name: string, inline: boolean) => new Response((bytes.length > 3_500_000 ? akis(bytes) : bytes) as BodyInit, { headers: { "Content-Type": "application/pdf", "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="${name.replace(/[^a-z0-9-]/g, "")}.pdf"`, "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" } });
 /** Tarayıcıda açılan indirme bağlantılarında JSON yerine anlaşılır sayfa döner. */
 export const pdfError = (status: number, title: string, text: string, link: [string, string]) => new Response(`<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title><body style="font-family:system-ui;background:#fffbf3;color:#2f2e41;display:grid;place-items:center;min-height:90vh;text-align:center;padding:24px"><div><h1>${title}</h1><p>${text}</p><p><a style="display:inline-block;background:#c4502b;color:#fff;padding:12px 20px;border-radius:12px;font-weight:700;text-decoration:none" href="${link[1]}">${link[0]}</a></p></div></body></html>`, { status, headers: { "Content-Type": "text/html; charset=utf-8" } });

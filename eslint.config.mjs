@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Değiştirilmeden kullanılan dış kitaplık (arka plan silme)
+    "public/arka-plan/**",
   ]),
 ]);
 

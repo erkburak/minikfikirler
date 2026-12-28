@@ -3,13 +3,14 @@ import { cizimUrl } from "@/games/varlik";
 import type { CizimEl, El, ImageEl, Scene, TextEl } from "./types";
 import { elementPaths, yaziParcalari, type Draw } from "./draw";
 import { cerceveYollari, desenYollari, katmanlar, sekilYolu } from "./sekiller";
+import { takvimParcalari } from "./takvim";
 import { yaziAilesi } from "./yazilar";
 
 export const cizimAdresi = (e: CizimEl) => cizimUrl(e.key, { golge: e.mode === "golge", cizgi: e.mode === "cizgi", renk: e.renk });
 const ODAK = { sol: "xMinYMid", sag: "xMaxYMid", ust: "xMidYMin", alt: "xMidYMax" } as const;
 function Resim({ e, u }: { e: ImageEl | CizimEl; u?: string }) {
   const id = useId(); if (!u) return <rect width={e.w} height={e.h} fill="#EEE8DF" rx={6} />;
-  const im = <image href={u} width={e.w} height={e.h} preserveAspectRatio={`${e.odak ? ODAK[e.odak] : "xMidYMid"} ${e.doldur || e.maske ? "slice" : "meet"}`} transform={e.flip ? `translate(${e.w} 0) scale(-1 1)` : undefined} />;
+  const im = <image href={u} width={e.w} height={e.h} preserveAspectRatio={`${e.odak ? ODAK[e.odak] : "xMidYMid"} ${(e.doldur || e.maske) && !e.sigsin ? "slice" : "meet"}`} transform={e.flip ? `translate(${e.w} 0) scale(-1 1)` : undefined} />;
   return e.maske ? <><clipPath id={id}><path d={sekilYolu(e.maske, e.w, e.h)} /></clipPath><g clipPath={`url(#${id})`}>{im}</g></> : im;
 }
 function Yazi({ e }: { e: TextEl }) {
@@ -21,7 +22,7 @@ function Yazi({ e }: { e: TextEl }) {
 const Yollar = ({ l }: { l: Draw[] }) => l.map((p, i) => <path key={i} d={p.d} fill={p.fill ?? "none"} stroke={p.stroke} strokeWidth={p.stroke ? p.sw : undefined} strokeDasharray={p.dash ? `${p.dash} ${p.dash}` : undefined} strokeLinecap="round" strokeLinejoin="round" opacity={p.op} transform={p.sx === 1 && p.sy === 1 && !p.dx && !p.dy ? undefined : `translate(${p.dx ?? 0} ${p.dy ?? 0}) scale(${p.sx} ${p.sy})`} />);
 export function ElView({ e, imageUrl }: { e: El; imageUrl?: (path: string) => string | undefined }) {
   return <g transform={`translate(${e.x} ${e.y})` + (e.rot ? ` rotate(${e.rot} ${e.w / 2} ${e.h / 2})` : "")} opacity={e.op}>
-    {e.t === "text" ? <Yazi e={e} /> : e.t === "image" ? <Resim e={e} u={imageUrl?.(e.path)} /> : e.t === "cizim" ? <Resim e={e} u={cizimAdresi(e)} /> : e.t === "art" && e.kes !== undefined ? <svg width={e.w} height={e.h} overflow="hidden"><Yollar l={elementPaths(e)} /></svg> : <Yollar l={elementPaths(e)} />}</g>;
+    {e.t === "text" ? <Yazi e={e} /> : e.t === "image" ? <Resim e={e} u={imageUrl?.(e.path)} /> : e.t === "cizim" ? <Resim e={e} u={cizimAdresi(e)} /> : e.t === "takvim" ? takvimParcalari(e).map((q) => <ElView key={q.id} e={q} />) : e.t === "art" && e.kes !== undefined ? <svg width={e.w} height={e.h} overflow="hidden"><Yollar l={elementPaths(e)} /></svg> : <Yollar l={elementPaths(e)} />}</g>;
 }
 /** Sayfanın zemini: renk, desen, arka plan resmi ve çerçeve. */
 export function Zemin({ scene, page, imageUrl }: { scene: Scene; page: number; imageUrl?: (p: string) => string | undefined }) {

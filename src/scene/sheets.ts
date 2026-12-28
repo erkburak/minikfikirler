@@ -360,6 +360,7 @@ export function toBlackWhite(s: Scene): Scene {
     if (e.t === "text") return { ...e, color: "#222222", ...(e.kontur ? { kontur: "#FFFFFF" } : {}), golge: undefined };
     if (e.t === "shape") return { ...e, fill: e.fill === INK ? INK : /^#fff(fff)?$/i.test(e.fill ?? "") ? "#FFFFFF" : undefined, stroke: e.stroke ? (e.stroke === INK ? INK : "#777777") : e.fill === INK || /^#fff(fff)?$/i.test(e.fill ?? "") ? undefined : "#444444", sw: Math.min(e.sw ?? 1.2, 2) };
     if (e.t === "path") return { ...e, stroke: "#333333", fill: undefined };
+    if (e.t === "takvim") return { ...e, vurgu: "#444444", koyu: "#222222", dolgu: "#FFFFFF", panel: e.panel && "#FFFFFF" };
     return e;
   }) })) };
 }

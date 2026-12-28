@@ -11,12 +11,12 @@ export type Istek = { bicim: string; tema: string; baslik: string; alt: string; 
 export type Bicim = { k: string; ad: string; ne: string; w: number; h: number; tema: string; baslik: string; alt?: string; altAd?: string; liste?: string[]; listeAd?: string; duzen: ((k: K) => Page[])[] };
 
 /** Bir tasarımın kurulduğu bağlam: ölçü, renk, yazı tipi ve sırayla verilen çizimler */
-class K {
+export class K {
   private i = 0; private c = 0; readonly p: Palet; readonly t: Tema; readonly r: () => number; readonly f: YaziTipi; readonly f2: YaziTipi | undefined; private l: string[];
-  constructor(readonly w: number, readonly h: number, readonly q: Istek, L: number) {
-    this.t = TEMALAR.find((x) => x.k === q.tema) ?? TEMALAR[0]; this.p = PALETLER[(this.t.palet + Math.floor(q.no / L) * 3) % PALETLER.length]; this.r = rng(q.tohum * 131 + q.no * 17 + 5);
-    const F: [YaziTipi, YaziTipi | undefined][] = [["tombul", undefined], ["neseli", "okul"], ["afis", undefined], ["firca", "elyazisi"], ["suslu", undefined]]; [this.f, this.f2] = F[(q.no + q.tohum) % F.length];
-    const ok = q.acik ?? (() => true); this.l = shuffle([...new Set(this.t.cizim)].filter(ok), this.r); const g = this.l.filter((x) => x !== this.t.kahraman); if (g.length > 3) this.l = g; for (const x of ["yildiz", "kelebek", "cicek", "gunes", "kedi", "balon", "elma"]) if (this.l.length < 6 && !this.l.includes(x)) this.l.push(x);
+  constructor(readonly w: number, readonly h: number, readonly q: Istek, L: number, o: { palet?: number; font?: [YaziTipi, YaziTipi | undefined]; /** Yalnızca temanın kendi çizimleri */ dar?: boolean } = {}) {
+    this.t = TEMALAR.find((x) => x.k === q.tema) ?? TEMALAR[0]; this.p = PALETLER[o.palet ?? (this.t.palet + Math.floor(q.no / L) * 3) % PALETLER.length]; this.r = rng(q.tohum * 131 + q.no * 17 + 5);
+    const F: [YaziTipi, YaziTipi | undefined][] = [["tombul", undefined], ["neseli", "okul"], ["afis", undefined], ["firca", "elyazisi"], ["suslu", undefined]]; [this.f, this.f2] = o.font ?? F[(q.no + q.tohum) % F.length];
+    const ok = q.acik ?? (() => true); this.l = shuffle([...new Set(this.t.cizim)].filter(ok), this.r); const g = this.l.filter((x) => x !== this.t.kahraman); if (g.length > 3) this.l = g; for (const x of ["yildiz", "kelebek", "cicek", "gunes", "kedi", "balon", "elma"]) if (this.l.length < (o.dar ? 3 : 6) && !this.l.includes(x)) this.l.push(x);
   }
   ad = (k: string) => this.q.ad?.(k) ?? ART[k]?.name ?? k;
   ok = (k: string) => !this.q.acik || this.q.acik(k);
