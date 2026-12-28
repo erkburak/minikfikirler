@@ -28,6 +28,10 @@ describe("boyalı gelen çizim", () => {
   const px = async (b: Uint8Array | Buffer, x: number, y: number) => { const { data, info } = await sharp(b).toColourspace("srgb").raw().toBuffer({ resolveWithObject: true }), i = (y * info.width + x) * info.channels; return [...data.subarray(i, i + 3)]; };
   it("siyah kontura indirgenir, içi beyaz kalır", async () => { const b = await toLine(await png(cake)); expect(await px(b, 500, 600)).toEqual([255, 255, 255]); expect(await px(b, 512, 260)).toEqual([255, 255, 255]); expect((await px(b, 200, 600))[0]).toBeLessThan(40); });
   it("soluk çizgi bütünüyle silinmez", async () => { const { data } = await sharp(await toLine(await png('<g stroke="#b5b5b5">' + circles() + "</g>"))).greyscale().raw().toBuffer({ resolveWithObject: true }); expect(data.some((v) => v < 230)).toBe(true); });
+  it("bitişik çizilen kapaklar atılmaz, ortadan bölünür", async () => {
+    const kare = (x: number, y: number, c: string) => `<rect x="${x}" y="${y}" width="512" height="512" fill="${c}" stroke="none"/>`, p = await splitGrid(await png(kare(0, 0, "#e88") + kare(512, 0, "#8e8") + kare(0, 512, "#88e") + kare(512, 512, "#ee8")), 4, "renkli"); expect(p.every(Boolean)).toBe(true);
+    const m = await sharp(p[0]!).metadata(); expect([m.width, m.height]).toEqual([1200, 900]); const a = await px(p[0]!, 600, 450), b = await px(p[1]!, 600, 450); expect(a[0]).toBeGreaterThan(a[1] + 50); expect(b[1]).toBeGreaterThan(b[0] + 50);
+  });
   it("dörtlü kapak renkli kalır ve 4:3 kesilir", async () => { const p = await splitGrid(await png(circles().replaceAll("<circle", '<circle fill="#bfe3c8"')), 4, "renkli"); expect(p.every(Boolean)).toBe(true); const m = await sharp(p[0]!).metadata(); expect([m.width, m.height]).toEqual([1200, 900]); const c = await px(p[0]!, 600, 450); expect(c[1] - c[0]).toBeGreaterThan(20); });
   it("konu adından renge ve yazıya iten sözcükler ayıklanır", () => { expect(drawName("Mumları yanan renkli pasta")).toBe("Mumları yanan pasta"); expect(drawName("mutlu yüz çizimi")).toBe("mutlu yüz"); expect(drawName("renkli")).toBe("renkli"); expect(gridPrompt(["kedi"])).toContain("hiçbir yazı"); });
 });

@@ -32,7 +32,7 @@ export async function splitGrid(bytes: Uint8Array, n: number, style: Style = "ci
   for (const x of xs) for (let k = -2; k <= 2; k++) for (let y = 0; y < H; y++) wipe(x + k, y); for (const y of ys) for (let k = -2; k <= 2; k++) for (let x = 0; x < W; x++) wipe(x, y + k);
   const src = await sharp(data, { raw: { width: W, height: H, channels: ch } }).png().toBuffer();
   // Ortaya en yakın, mürekkepsiz şerit
-  const gutter = (count: (p: number) => number, size: number) => { const mid = size >> 1, span = Math.round(size * 0.12), w = Math.max(3, Math.round(size * 0.008)); for (let d = 0; d <= span; d++) for (const p of d ? [mid - d, mid + d] : [mid]) { let ok = true; for (let i = -w; i <= w && ok; i++) if (count(p + i) > 0) ok = false; if (ok) return p; } return null; };
+  const gutter = (count: (p: number) => number, size: number) => { const mid = size >> 1, span = Math.round(size * 0.12), w = Math.max(3, Math.round(size * 0.008)); for (let d = 0; d <= span; d++) for (const p of d ? [mid - d, mid + d] : [mid]) { let ok = true; for (let i = -w; i <= w && ok; i++) if (count(p + i) > 0) ok = false; if (ok) return p; } /* Renkli kapak kareyi doldurur, arada boşluk kalmayabilir: ortadan bölünür, uygunluğuna çizim kontrolü bakar. */ return line ? null : mid; };
   const y = gutter((p) => row(p, 0, W), H); if (y === null) return none; const out: (Buffer | null)[] = [];
   for (let i = 0; i < n; i++) {
     const [y0, y1] = i < 2 ? [0, y] : [y, H], x = gutter((p) => col(p, y0, y1), W); if (x === null) { out.push(null); continue; } let [a, b, t, e] = [i % 2 ? x : 0, i % 2 ? W : x, y0, y1];
@@ -41,7 +41,9 @@ export async function splitGrid(bytes: Uint8Array, n: number, style: Style = "ci
     for (let k = lim(e - t); k >= 0; k--) if (long(row(t + k, a, b), b - a)) { t += k + 2; break; } for (let k = lim(e - t); k >= 0; k--) if (long(row(e - 1 - k, a, b), b - a)) { e -= k + 3; break; }
     for (let k = lim(b - a); k >= 0; k--) if (long(col(a + k, t, e), e - t)) { a += k + 2; break; } for (let k = lim(b - a); k >= 0; k--) if (long(col(b - 1 - k, t, e), e - t)) { b -= k + 3; break; }
     let l = b, r = a, u = e, d = t, sum = 0; for (let yy = t; yy < e; yy++) for (let xx = a; xx < b; xx++) if (ink(xx, yy)) { sum++; if (xx < l) l = xx; if (xx > r) r = xx; if (yy < u) u = yy; if (yy > d) d = yy; }
-    if (sum < (b - a) * (e - t) * 0.004 || r - l < W * 0.08 || d - u < H * 0.08 || l <= 1 || u <= 1 || r >= W - 2 || d >= H - 2) { out.push(null); continue; }
+    if (sum < (b - a) * (e - t) * 0.004 || r - l < W * 0.08 || d - u < H * 0.08) { out.push(null); continue; }
+    if (full && (l <= a + 1 || u <= t + 1 || r >= b - 2 || d >= e - 2)) { out.push(await sharp(await sharp(full).extract({ left: a, top: t, width: b - a, height: e - t }).png().toBuffer()).resize(1200, 900, { fit: "cover", kernel: "lanczos3" }).png().toBuffer()); continue; }
+    if (l <= 1 || u <= 1 || r >= W - 2 || d >= H - 2) { out.push(null); continue; }
     if (full) { const w = r - l + 1, h = d - u + 1, H2 = Math.round(Math.max(h * 1.12, w * 0.84)), W2 = Math.round((H2 * 4) / 3), px = Math.floor((W2 - w) / 2), py = Math.floor((H2 - h) / 2), cut = await sharp(full).extract({ left: l, top: u, width: w, height: h }).extend({ left: px, right: W2 - w - px, top: py, bottom: H2 - h - py, background: "#ffffff" }).png().toBuffer(); out.push(await sharp(cut).resize(1200, 900, { kernel: "lanczos3" }).png().toBuffer()); continue; }
     const w = r - l + 1, h = d - u + 1, s = Math.round(Math.max(w, h) * 1.12), px = Math.round((s - w) / 2), py = Math.round((s - h) / 2);
     const cut = await sharp(src).extract({ left: l, top: u, width: w, height: h }).extend({ left: px, right: s - w - px, top: py, bottom: s - h - py, background: "#ffffff" }).png().toBuffer();
