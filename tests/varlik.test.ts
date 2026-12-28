@@ -10,6 +10,10 @@ import { boya, CIZIMLER, cizimYonergesi, eksikIsler, golgele, ISLER, kenarSil, k
 const svg = (w: number, h: number, ic: string, zemin = "#FC03F9") => sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="${zemin}"/>${ic}</svg>`)).png().toBuffer(), is = (o: Partial<CizimIsi> = {}): CizimIsi => ({ tur: "kesme", oran: "1:1", duzen: [2, 2], parcalar: ["a", "b", "c", "d"].map((key) => ({ key, ad: key, konu: key })), ...o });
 const raw = async (b: Buffer) => { const { data, info } = await sharp(b).ensureAlpha().raw().toBuffer({ resolveWithObject: true }); return { data, w: info.width, h: info.height }; };
 describe("oyun çizimlerinin kesilmesi", () => {
+  it("modelin eklediği çerçeve çizgileri ve mor lekeler çizime girmez", async () => {
+    const im = await svg(1024, 1024, '<path d="M4 4H1020V1020H4ZM512 0V500M0 512H300M340 512H420" fill="none" stroke="#fff" stroke-width="4"/><rect x="180" y="200" width="150" height="100" fill="#2E7D32"/><ellipse cx="256" cy="420" rx="14" ry="10" fill="#8A2BA0"/><circle cx="768" cy="256" r="120" fill="#F9A825"/><circle cx="768" cy="440" r="14" fill="#3F7FD0"/>'), [a, b2] = await kes(im, is());
+    const k = await raw(a!); expect(k.w).toBe(640); expect(Math.abs(k.w / k.h - 1.47)).toBeLessThan(0.08); const m = await raw(b2!); expect(m.h).toBe(640); expect(m.w).toBeLessThan(500); // mavi damla kalır
+  });
   it("zeminin kenara vuran pembe yansıması silinir, dış çizgi ve mor çizim bozulmaz", async () => {
     // Pembe yansımalı krem daire (dışında ince koyu çizgi), aynı yansımayla mor daire
     const isikli = (x: number, renk: string, kenar: string) => `<circle cx="${x}" cy="256" r="170" fill="#2a1a18"/><circle cx="${x}" cy="256" r="165" fill="${kenar}"/><circle cx="${x}" cy="256" r="158" fill="${renk}"/>`, im = await svg(1024, 1024, isikli(256, "#F2E3C4", "#F4B4D2") + isikli(768, "#8656B0", "#9A48BE"));
