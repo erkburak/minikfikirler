@@ -6,16 +6,19 @@ import { emptyPlan, planSchemas, PLAN_NAMES, type PlanType } from "@/lib/plans";
 import { customSchema } from "@/games/custom";
 import { storySchema } from "@/lib/stories";
 import { addDays, mondayOf, today, type Result } from "@/lib/utils";
-import { cardsSchema, designSchemas, labelsSchema, type DesignKind } from "@/scene/schema";
+import { premiumCizimler, resimli, TEMALAR, UCRETSIZ_CIZIM } from "@/scene/cizimler";
+import { BICIMLER, kur, type Istek } from "@/scene/duzen";
+import { designScene, designSchemas, type DesignKind } from "@/scene/schema";
 import { buildSheet, type SheetSpec } from "@/scene/sheets";
-import { SIZES, type Scene } from "@/scene/types";
+import type { Scene } from "@/scene/types";
 import { activeViewer } from "../auth";
 import { getContentById, getDetails } from "../contents";
 import { getGame, labPage } from "../games";
+import { cizimKatalogu } from "../oyun-varlik";
 import { db, trError } from "../supabase";
 import { rateLimit } from "../system";
 
-const NO = { ok: false as const, error: "Oturumunuz kapanmış. Tekrar giriş yapın." }, BAD = { ok: false as const, error: "Bazı bilgiler geçersiz. Kontrol edip tekrar deneyin." };
+const NO = { ok: false as const, error: "Oturumunuz kapanmış. Tekrar giriş yapın." }, BAD = { ok: false as const, error: "Bazı bilgiler geçersiz. Kontrol edip tekrar deneyin." }, PREMIUM_CIZIM = { ok: false as const, error: "Bu tasarımda Premium üyelere açık çizimler var. Onları ücretsiz çizimlerle değiştirin veya üyeliğinizi yükseltin." };
 const tables = z.enum(["plans", "user_designs", "teacher_documents", "user_stories", "user_games"]), uuid = z.uuid(), title = z.string().trim().min(1).max(160);
 export type WorkTable = z.infer<typeof tables>;
 async function insert(table: WorkTable, row: object): Promise<Result<{ id: string }>> {
@@ -27,23 +30,21 @@ export async function createPlan(type: PlanType, date?: string): Promise<Result<
   const d = z.iso.date().safeParse(date).data ?? today(), when = type === "haftalik" ? mondayOf(date ? d : addDays(d, 2)) : type === "aylik" ? d.slice(0, 8) + "01" : d;
   return insert("plans", { type, title: PLAN_NAMES[type], plan_date: when, age_group: v.profile.default_age_group, data: emptyPlan(type) });
 }
-export async function createDesign(input: { kind: DesignKind; template?: string; size?: "A4" | "A5"; landscape?: boolean; contentId?: string; lab?: { slug: string; yas: string; no: number } }): Promise<Result<{ id: string }>> {
+const istekSema = z.object({ bicim: z.enum(BICIMLER.map((b) => b.k) as [string]), tema: z.enum(TEMALAR.map((t) => t.k) as [string]), baslik: z.string().trim().max(120), alt: z.string().trim().max(300), liste: z.array(z.string().trim().min(1).max(60)).max(120), no: z.number().int().min(0).max(40), tohum: z.number().int().min(0).max(1e6) });
+/** Yeni tasarım: hızlı kurucudan (istek), boş sayfadan (bos), hazır şablondan, kütüphane içeriğinden ya da laboratuvar sayfasından. Her durumda serbestçe düzenlenen sayfalar oluşur. */
+export async function createDesign(input: { kind: DesignKind; template?: string; bos?: { w: number; h: number }; istek?: Omit<Istek, "acik" | "ad">; contentId?: string; lab?: { slug: string; yas: string; no: number } }): Promise<Result<{ id: string }>> {
   const v = await activeViewer(); if (!v) return NO;
-  const p = z.object({ kind: z.enum(["calisma-kagidi", "kart", "pano", "etiket"]), template: z.string().max(40).optional(), size: z.enum(["A4", "A5"]).default("A4"), landscape: z.boolean().default(false), contentId: uuid.optional(), lab: z.object({ slug: z.string().max(100), yas: z.string().max(5), no: z.number().int().min(1).max(99) }).optional() }).safeParse(input); if (!p.success) return BAD;
-  const { kind, template, size, landscape } = p.data;
-  const copy = (g: SheetSpec, base: { title: string; content_id?: string }, name: string, pano = false) => g.g === "kart" ? insert("user_designs", { ...base, kind: "kart", data: cardsSchema.parse({ per: g.per ?? 4, mode: g.mode ?? "renkli", cards: g.cards }) }) : g.g === "etiket" ? insert("user_designs", { ...base, kind: "etiket", data: labelsSchema.parse(g) }) : insert("user_designs", { ...base, kind: pano ? "pano" : "calisma-kagidi", data: { scene: buildSheet(g, name) } });
-  if (p.data.lab) { const { slug, yas, no } = p.data.lab, g = await getGame(slug), s = g?.status === "yayinda" ? await labPage(g, yas, no, v.premium) : null; return s ? copy(s.sheet, { title: `${g!.name} (kopyam)`.slice(0, 160) }, g!.name) : { ok: false, error: "Bu sayfa düzenlemeye açılamıyor." }; }
+  const p = z.object({ kind: z.enum(["calisma-kagidi", "kart", "pano", "etiket", "serbest"]), template: z.string().max(40).optional(), bos: z.object({ w: z.number().int().min(200).max(1200), h: z.number().int().min(200).max(1200) }).optional(), istek: istekSema.optional(), contentId: uuid.optional(), lab: z.object({ slug: z.string().max(100), yas: z.string().max(5), no: z.number().int().min(1).max(99) }).optional() }).safeParse(input); if (!p.success) return BAD;
+  const { kind, template, bos, istek } = p.data, acik = v.premium ? () => true : (k: string) => UCRETSIZ_CIZIM.has(k), ekle = (scene: Scene, title: string, o: { kind?: DesignKind; content_id?: string } = {}) => insert("user_designs", { kind: "serbest", title: title.slice(0, 160), ...o, data: { scene: resimli(scene, acik) } });
+  if (istek) { const ad = new Map((await cizimKatalogu()).map((c) => [c.key, c.ad])), sahne = kur({ ...istek, acik: v.premium ? undefined : acik, ad: (k) => ad.get(k) ?? "" }); if (!v.premium && premiumCizimler(sahne).length) return PREMIUM_CIZIM; return ekle(sahne, istek.baslik || sahne.bicim || "Tasarımım"); }
+  if (bos) return ekle({ ...bos, pages: [{ els: [] }] }, "Yeni tasarım");
+  if (p.data.lab) { const { slug, yas, no } = p.data.lab, g = await getGame(slug), s = g?.status === "yayinda" ? await labPage(g, yas, no, v.premium) : null; return s ? ekle(buildSheet(s.sheet, g!.name), `${g!.name} (kopyam)`) : { ok: false, error: "Bu sayfa düzenlemeye açılamıyor." }; }
   if (p.data.contentId) {
     const c = await getContentById(p.data.contentId), d = c && (await getDetails(c.id)); if (!d?.sheet) return { ok: false, error: "Bu içerik düzenlemeye açılamıyor." };
-    return copy(d.sheet, { title: `${c!.title} (kopyam)`.slice(0, 160), content_id: c!.id }, c!.title, c!.material_type === "pano");
+    return ekle(buildSheet(d.sheet, c!.title), `${c!.title} (kopyam)`, { content_id: c!.id });
   }
-  if (kind === "kart") { const s = CARD_SETS.find((x) => x.id === template) ?? { ad: "Kart setim", cards: [{ art: "yildiz", ad: "Yeni kart" }] }; return insert("user_designs", { kind, title: s.ad, data: { per: 4, mode: "renkli", cards: s.cards } }); }
-  if (kind === "etiket") { const t = LABEL_TEMPLATES.find((x) => x.id === template) ?? LABEL_TEMPLATES[0]; return insert("user_designs", { kind, title: t.ad, data: t.data }); }
-  let scene: Scene, name = kind === "pano" ? "Yeni pano" : "Yeni çalışma kâğıdı";
-  const t = kind === "pano" ? BOARD_TEMPLATES.find((x) => x.id === template) : SHEET_TEMPLATES.find((x) => x.id === template);
-  if (t) { scene = buildSheet(t.spec, t.ad, "note" in t ? String(t.note) : ""); name = t.ad; }
-  else { const [a, b] = SIZES[size]; scene = { w: landscape ? b : a, h: landscape ? a : b, pages: [{ els: [] }] }; }
-  return insert("user_designs", { kind, title: name, data: { scene } });
+  const t = kind === "kart" ? CARD_SETS.find((x) => x.id === template) : kind === "etiket" ? LABEL_TEMPLATES.find((x) => x.id === template) : (kind === "pano" ? BOARD_TEMPLATES : SHEET_TEMPLATES).find((x) => x.id === template); if (!t) return BAD;
+  return ekle("cards" in t ? buildSheet({ g: "kart", per: 4, mode: "renkli", cards: t.cards } as SheetSpec, t.ad) : "data" in t ? designScene("etiket", t.data, t.ad) : buildSheet(t.spec, t.ad, "note" in t ? String(t.note) : ""), t.ad);
 }
 export async function createDocument(template: string): Promise<Result<{ id: string }>> {
   const v = await activeViewer(); if (!v) return NO; const t = DOCUMENTS.find((d) => d.slug === template); if (!t) return BAD;
@@ -62,15 +63,17 @@ export async function createPlanFrom(input: { type: "gunluk" | "haftalik"; title
 }
 const docData = z.record(z.string().max(30), z.union([z.string().max(6000), z.array(z.array(z.string().max(500)).max(8)).max(60)]));
 export async function saveWork(input: { table: WorkTable; id: string; title: string; data: unknown; plan_date?: string; age_group?: string | null }): Promise<Result> {
-  if (!(await activeViewer())) return NO;
+  const v = await activeViewer(); if (!v) return NO;
   const b = z.object({ table: tables, id: uuid, title: z.string().trim().min(1, "Başlık boş olamaz.").max(160, "Başlık çok uzun."), plan_date: z.iso.date("Geçerli bir tarih seçin.").optional(), age_group: z.enum(["36-48", "48-60", "60-72"]).nullish() }).safeParse(input);
   if (!b.success) return { ok: false, error: b.error.issues[0].message };
   const s = await db(), { table, id } = b.data;
-  const cols = table === "plans" ? "type" : table === "user_designs" ? "kind" : table === "teacher_documents" ? "template" : "id";
+  const cols = table === "plans" ? "type" : table === "user_designs" ? "kind,data" : table === "teacher_documents" ? "template" : "id";
   const { data: row, error: e1 } = await s.from(table).select(cols).eq("id", id).maybeSingle(); if (e1) return { ok: false, error: trError(e1) }; if (!row) return { ok: false, error: "Bu çalışma silinmiş." };
-  const r = row as unknown as Record<string, string>, schema = table === "plans" ? planSchemas[r.type as PlanType] : table === "user_designs" ? designSchemas[r.kind as DesignKind] : table === "teacher_documents" ? docData : table === "user_games" ? customSchema : storySchema;
+  const r = row as unknown as Record<string, string>, schema = table === "plans" ? planSchemas[r.type as PlanType] : table === "user_designs" ? designSchemas.serbest : table === "teacher_documents" ? docData : table === "user_games" ? customSchema : storySchema;
   const d = schema.safeParse(input.data); if (!d.success) { console.error("[kaydet]", table, d.error.issues[0]); return { ok: false, error: d.error.issues[0].code === "too_big" ? "Metin çok uzun. Bir bölümü kısaltın." : BAD.error }; }
-  const { error } = await s.from(table).update({ title: b.data.title, data: d.data, ...(table === "plans" ? { plan_date: b.data.plan_date, age_group: b.data.age_group ?? null } : table === "user_games" ? { age_group: b.data.age_group ?? null } : {}) }).eq("id", id);
+  // Ücretsiz üye tasarımına yeni Premium çizim ekleyemez; üyeliği sürerken eklenmiş olanlar kalır.
+  if (table === "user_designs" && !v.premium) { const eski = (row as unknown as { data: { scene?: Scene } }).data.scene, var1 = new Set(eski ? premiumCizimler(eski) : []); if (premiumCizimler((d.data as { scene: Scene }).scene).some((k) => !var1.has(k))) return PREMIUM_CIZIM; }
+  const { error } = await s.from(table).update({ title: b.data.title, data: d.data, ...(table === "user_designs" ? { kind: "serbest" } : {}), ...(table === "plans" ? { plan_date: b.data.plan_date, age_group: b.data.age_group ?? null } : table === "user_games" ? { age_group: b.data.age_group ?? null } : {}) }).eq("id", id);
   return error ? { ok: false, error: trError(error) } : { ok: true, data: undefined };
 }
 export async function duplicateWork(table: WorkTable, id: string): Promise<Result<{ id: string }>> {

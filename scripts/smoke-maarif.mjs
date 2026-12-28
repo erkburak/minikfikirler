@@ -1,6 +1,7 @@
 // Müfredat akışını çalışan yerel sunucuda uçtan uca dener: doğrula → etkinleştir → eşleştir → onayla → öğretmende ve PDF'te gör → yeni sürüm.
+import { hedef } from "./smoke-hedef.mjs";
 import { readFileSync } from "node:fs";
-const APP = "http://localhost:3100", API = "http://127.0.0.1:54329", pass = readFileSync(new URL("./dev-local.mjs", import.meta.url), "utf8").match(/yerel-deneme-\d/)[0], bad = []; let n = 0;
+const { APP, API } = hedef(), pass = readFileSync(new URL("./dev-local.mjs", import.meta.url), "utf8").match(/yerel-deneme-\d/)[0], bad = []; let n = 0;
 const ok = (c, m) => { n++; if (!c) bad.push(m); };
 const login = async (u) => { const r = await fetch(`${API}/auth/v1/token?grant_type=password`, { method: "POST", body: JSON.stringify({ email: `${u}@yerel.test`, password: pass }) }), s = await r.json(), v = "base64-" + Buffer.from(JSON.stringify(s)).toString("base64url"); return { id: s.user.id, token: s.access_token, cookie: v.match(/.{1,3180}/g).map((c, i, a) => `sb-127-auth-token${a.length > 1 ? "." + i : ""}=${c}`).join("; ") }; };
 const api = async (u, p, o = {}) => { const k = u?.token ?? "sb_secret_yerel", r = await fetch(`${API}/rest/v1/${p}`, { ...o, headers: { apikey: u ? "sb_publishable_yerel" : k, authorization: `Bearer ${k}`, "content-type": "application/json", prefer: "return=representation" } }), j = await r.json().catch(() => null); if (!r.ok) throw new Error(`${p.split("?")[0]}: ${JSON.stringify(j)}`); return j; };

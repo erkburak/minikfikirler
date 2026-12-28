@@ -20,7 +20,7 @@ const nextConfig: NextConfig = {
   experimental: { serverActions: { bodySizeLimit: "4mb" } },
   serverExternalPackages: ["unpdf"],
   turbopack: { root: import.meta.dirname, rules: { "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" } } },
-  async redirects() { return [{ source: "/etkinlikler/okul-oncesi-etkinlikleri", destination: "/okul-oncesi-etkinlikleri", permanent: true }]; },
+  async redirects() { return [{ source: "/etkinlikler/okul-oncesi-etkinlikleri", destination: "/okul-oncesi-etkinlikleri", permanent: true }, { source: "/panel/bildirimler", destination: "/panel", permanent: false }]; },
   async headers() {
     return [{ source: "/(.*)", headers: [
       { key: "Content-Security-Policy", value: csp }, { key: "X-Content-Type-Options", value: "nosniff" },

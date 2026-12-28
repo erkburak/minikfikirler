@@ -13,5 +13,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ tabl
   if (!(await rateLimit(`pdf:${v.profile.id}`, 60, 3600))) return pdfError(429, "Kısa bir ara verelim", "Bir saatte çok sayıda PDF hazırladınız. Biraz sonra tekrar deneyin.", ["Panelime dön", "/panel"]);
   const { data } = await (await db()).from(T[tablo]).select("*").eq("id", id).maybeSingle();
   if (!data) return pdfError(404, "Çalışma bulunamadı", "Bu çalışma silinmiş olabilir.", ["Panelime dön", "/panel"]);
+  if (q.has("buyuk") && !v.premium) return pdfError(403, "Büyük boy pano Premium üyelere açık", "Tasarımınızı A4 olarak ücretsiz indirebilirsiniz. Dört sayfaya bölünen büyük boy çıktı Premium üyelikle açılır.", ["Premium’u incele", "/panel/uyelik"]);
   return pdfResponse(await workPdf(tablo, data, v.profile, { bw: q.has("sb"), big: q.has("buyuk") }), slugify(data.title) || tablo, q.has("ac"));
 }

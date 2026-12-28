@@ -57,12 +57,22 @@ http://localhost:3100 adresini açın. Bu komut Docker istemez: gerçek migratio
 | `npm run smoke:lab` | `dev:yerel` açıkken Kavram ve Dikkat Laboratuvarı'nı yoklar (`smoke` ile aynı anda çalıştırmayın) |
 | `npm run seed:build` | `src/content` içindeki kaynaktan `supabase/seed.sql` üretir |
 
+`smoke` testleri veri yazar; günlük çalıştığınız `.local-db` üzerinde değil, ayrı bir sunucuda çalıştırın. Hedef verilmezse durur:
+
+```powershell
+$env:LOCAL_DB_DIR=".test-db"; $env:APP_PORT="3210"; $env:API_PORT="54341"; npm run dev:yerel
+```
+
+Aynı `APP_PORT` ve `API_PORT` değerleriyle ikinci bir terminalde `npm run smoke` çalıştırın.
+
 ## Mimari
 
 - `src/app/(site)` herkese açık sayfalar ve öğretmen alanı (`/panel`), `src/app/yonetim` ayrı yönetim paneli, `src/app/api` PDF, dosya, ödeme bildirimi ve zamanlanmış görev.
 - `src/scene` sayfa modeli. Aynı veri ekranda SVG, çıktıda PDF olur; bu yüzden ön izleme ile baskı aynıdır. Çizimler bu proje için kodla üretilmiştir.
 - `src/games/engine.ts` hazır oyunların turları, `custom.ts` öğretmenin hazırladığı oyunlar, `player.tsx` sınıf modu. `catalog.ts` yalnızca ilk kurulum verisidir; yayındaki oyunlar `interactive_games` tablosundan gelir ve `/yonetim/oyunlar` ekranından yönetilir.
 - Sınıf panosu ve yazdırılabilir materyaller ayrı tablo değildir; `contents` kayıtlarıdır. Sayfaları `src/scene/sheets.ts` üretir, şablonlar `src/content/design-templates.ts` içindedir. Yönetici `/yonetim/icerikler` ekranında bir şablondan, Tasarla'daki çalışmasından veya PDF yükleyerek yeni materyal ekler.
+- Tasarla stüdyosu `src/components/tasarim` altındadır: `studyo.tsx` düzenleyici, `baslangic.tsx` hızlı kurucu, `islem.ts` taşıma, hizalama ve boy hesapları. Hazır düzenler ve temalar `src/scene/duzen.ts` ile `src/scene/cizimler.ts` içindedir. Yeni yazı tipi eklerken `yazilar.ts`, `globals.css` ve `node scripts/font-widths.mjs` birlikte güncellenir. Tasarımlar `user_designs` tablosunda `serbest` türüyle tutulur; ekranda SVG, çıktıda PDF aynı sahneden çizilir.
+- Ücretsiz ve Premium ayrımı: hazır oyunların tümü Premium'dur, laboratuvar etkinliklerinin yalnızca ilk örnek sayfası ücretsizdir (`sayfaAcik`). Tasarla'da ücretsiz çizimler `UCRETSIZ_CIZIM` listesindedir ve kaydederken sunucuda denetlenir. Sayı sınırları `ucretsiz_limitler` ayarındadır.
 - `npx vitest run tests/atolye.test.ts` baskı denetimini yapar ve örnek çıktıları `tmp/atolye-*.pdf` olarak yazar.
 - `src/server` yalnızca sunucuda çalışan kod. `ai/providers.ts` ve `payments/` yeni sağlayıcı eklenecek yerlerdir.
 

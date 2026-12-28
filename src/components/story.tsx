@@ -8,7 +8,7 @@ import { ENDINGS, LENGTHS, PAGES, type StoryData } from "@/lib/stories";
 import { AGES } from "@/lib/utils";
 import { AiNote } from "./ai-tools";
 import { Modal, useAction } from "./client";
-import { ArtPicker } from "./designer";
+import { ArtPicker } from "./art-picker";
 import { ArtSvg } from "./ui";
 import { EditorBar, useAutosave } from "./work";
 

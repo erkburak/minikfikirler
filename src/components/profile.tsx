@@ -3,11 +3,10 @@
 import { useRef, useState } from "react";
 import { startCheckout } from "@/server/actions/payment";
 import { updatePassword } from "@/server/actions/auth";
-import { readNotifications, saveProfile, uploadImage } from "@/server/actions/work";
+import { saveProfile, uploadImage } from "@/server/actions/work";
 import type { Profile } from "@/server/auth";
 import { AGES, fmtTL } from "@/lib/utils";
 import { useAction } from "./client";
-export function MarkRead() { const [run, busy] = useAction(); return <button type="button" className="btn btn-2" disabled={busy} onClick={() => run(readNotifications)}>Tümünü okundu say</button>; }
 export function ProfileForm({ p }: { p: Profile }) {
   const [f, setF] = useState({ full_name: p.full_name, school_name: p.school_name, default_age_group: p.default_age_group ?? "", show_info_on_pdf: p.show_info_on_pdf, logo_path: p.logo_path }), [run, busy] = useAction(), file = useRef<HTMLInputElement>(null), up = (x: object) => setF((o) => ({ ...o, ...x }));
   return <form className="card space-y-4 p-6" onSubmit={(e) => { e.preventDefault(); run(() => saveProfile(f), { ok: "Profiliniz kaydedildi." }); }}><h2 className="text-xl">Profil bilgilerim</h2><label className="block"><span className="label">Ad soyad</span><input className="input" required minLength={2} maxLength={120} autoComplete="name" value={f.full_name} onChange={(e) => up({ full_name: e.target.value })} /></label><div><span className="label">E-posta</span><p>{p.email}</p></div><label className="block"><span className="label">Okul (isteğe bağlı)</span><input className="input" maxLength={160} value={f.school_name} onChange={(e) => up({ school_name: e.target.value })} /></label><label className="block"><span className="label">Çalıştığım yaş grubu</span><select className="input" value={f.default_age_group} onChange={(e) => up({ default_age_group: e.target.value })}><option value="">Seçilmedi</option>{Object.entries(AGES).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>

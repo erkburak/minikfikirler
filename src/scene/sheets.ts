@@ -1,5 +1,5 @@
 import { ART, artsIn, type ArtMode } from "./art.ts";
-import type { El, Page, Scene, ShapeKind } from "./types.ts";
+import { ZEMIN, type El, type Page, type Scene, type ShapeKind } from "./types.ts";
 import { textWidth, wrap } from "./draw.ts";
 import type { Pic, Round } from "../games/engine.ts";
 
@@ -354,9 +354,10 @@ export function renkGerek(spec: SheetSpec): boolean {
   });
 }
 export function toBlackWhite(s: Scene): Scene {
-  return { ...s, pages: s.pages.map((p) => ({ els: p.els.map((e): El => {
+  return { ...s, pages: s.pages.map((p) => ({ ...(p.cerceve ? { cerceve: { ...p.cerceve, c: "#444444" } } : {}), ...(p.desen && /defter/.test(p.desen.k) ? { desen: { ...p.desen, c: "#BBBBBB" } } : {}), els: p.els.filter((e) => e.id !== ZEMIN && !(e.t === "cizim" && e.key.startsWith("zemin-"))).map((e): El => {
+    if (e.t === "cizim") return e.mode === "golge" ? e : { ...e, mode: "cizgi", renk: undefined };
     if (e.t === "art") return e.mode === "golge" ? { ...e, tint: "#9A9A9A" } : { ...e, mode: "boyama", tint: undefined };
-    if (e.t === "text") return { ...e, color: "#222222" };
+    if (e.t === "text") return { ...e, color: "#222222", ...(e.kontur ? { kontur: "#FFFFFF" } : {}), golge: undefined };
     if (e.t === "shape") return { ...e, fill: e.fill === INK ? INK : /^#fff(fff)?$/i.test(e.fill ?? "") ? "#FFFFFF" : undefined, stroke: e.stroke ? (e.stroke === INK ? INK : "#777777") : e.fill === INK || /^#fff(fff)?$/i.test(e.fill ?? "") ? undefined : "#444444", sw: Math.min(e.sw ?? 1.2, 2) };
     if (e.t === "path") return { ...e, stroke: "#333333", fill: undefined };
     return e;

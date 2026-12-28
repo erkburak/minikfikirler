@@ -1,5 +1,6 @@
 export const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(" ");
 export const siteUrl = () => (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+export const waHref = (no: string, metin = "Merhaba, minikfikirler.com hakkında bilgi almak istiyorum.") => (no ? `https://wa.me/${no}?text=${encodeURIComponent(metin)}` : "");
 export const fold = (s: string) => s.toLocaleLowerCase("tr").replace(/[ıçğöşüâîû]/g, (c) => "icgosuaiu"["ıçğöşüâîû".indexOf(c)]);
 export const slugify = (s: string) => fold(s).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
 export const fmtDate = (d: string | Date, o: Intl.DateTimeFormatOptions = { day: "numeric", month: "long", year: "numeric" }) => new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", ...o }).format(new Date(d));

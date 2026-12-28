@@ -6,7 +6,8 @@ import { ANLATALIM, BASKA, BIR_DAHA, BITIS, DINLEYIN, evet, okunus, OVGU, ozet, 
 import { providerKey } from "./ai/run";
 import { SESLENDIRME, type SesAyar } from "./ai/ses";
 import { CIZIMLER } from "./oyun-cizim";
-import { db, must, service } from "./supabase";
+import { cizimListesi } from "@/scene/cizimler";
+import { anon, db, must, service } from "./supabase";
 import { getSecret, getSettings } from "./system";
 
 export const KOVA = "oyun-varliklari";
@@ -22,6 +23,8 @@ export const sesAyari = async (): Promise<SesAyar> => ({ ...SES_VARSAYILAN, ...(
 export const sesAnahtari = async (saglayici: string) => (saglayici === "gemini" ? providerKey("gemini") : getSecret(SESLENDIRME[saglayici]?.gizli ?? "-"));
 /** Kayıtlar 1000'erli sayfalarla okunur; ses kaydı sayısı bunu aşabilir. */
 export const varliklar = cache(async (kind: Varlik["kind"]): Promise<Varlik[]> => { const s = await db(), l: Varlik[] = []; for (let i = 0; ; i += 1000) { const r = must(await s.from("game_assets").select("id,kind,key,title,path,status,model,voice,created_at").eq("kind", kind).neq("status", "arsiv").order("created_at", { ascending: false }).order("id").range(i, i + 999)) as Varlik[]; l.push(...r); if (r.length < 1000) return l; } });
+/** Tasarla'daki çizimler: yayındakiler ile elle çizilmiş yedekler, grupları ve ücretsiz olup olmadıklarıyla. */
+export const cizimKatalogu = cache(async () => { const { data, error } = await anon().from("game_assets").select("key,title").eq("kind", "cizim").eq("status", "yayinda").order("key").limit(1000); if (error) console.error("[çizim kataloğu]", error.message); return cizimListesi((data ?? []) as { key: string; title: string }[]); });
 export async function harcanan() { const [{ data }, set] = await Promise.all([(await db()).rpc("game_assets_spent"), getSettings()]); return { usd: Number(data ?? 0), kur: set.ai_limitler.kur }; }
 export async function durum() {
   const [c, s, h, ayar] = await Promise.all([varliklar("cizim"), varliklar("ses"), harcanan(), sesAyari()]), ck = new Set(c.map((x) => x.key)), sk = new Set(s.map((x) => x.key)), eksikSoz = [...SOZLER, ...SAYI_SESLERI].filter((x) => !sk.has(x.key)), P = SESLENDIRME[ayar.saglayici];

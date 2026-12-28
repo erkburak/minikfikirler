@@ -9,8 +9,8 @@ export function ozet(s: string) {
 export const RENKLER = new Set(["#E5484D", "#3F7FD0", "#F9CF3A", "#4CA65A", "#F28B36", "#8656B0", "#F28FB0"]);
 const KOK = "/api/oyun-varlik";
 /** yedek: kendi çizimi olmayan anahtarlar (sahne, karakter) için gösterilecek çizim. */
-export function cizimUrl(key: string, o: { golge?: boolean; renk?: string; yedek?: string } = {}) {
-  const q = [o.golge && "g=1", o.renk && `r=${o.renk.replace("#", "").toLowerCase()}`, o.yedek && o.yedek !== key && `y=${o.yedek}`].filter(Boolean).join("&"); return `${KOK}/cizim/${key}${q && `?${q}`}`;
+export function cizimUrl(key: string, o: { golge?: boolean; /** Boyama sayfası: yalnızca siyah çizgi */ cizgi?: boolean; renk?: string; yedek?: string } = {}) {
+  const q = [o.golge && "g=1", o.cizgi && "c=1", o.renk && `r=${o.renk.replace("#", "").toLowerCase()}`, o.yedek && o.yedek !== key && `y=${o.yedek}`].filter(Boolean).join("&"); return `${KOK}/cizim/${key}${q && `?${q}`}`;
 }
 export const sesUrl = (metin: string) => `${KOK}/ses/${ozet(metin)}`;
 export const efektUrl = (art: string) => `${KOK}/ses/efekt-${art}`;

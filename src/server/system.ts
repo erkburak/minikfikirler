@@ -5,7 +5,7 @@ import { headers } from "next/headers";
 import { db, service } from "./supabase";
 
 export type Settings = {
-  site: { ad: string; aciklama: string; iletisim: string; instagram: string; youtube: string; facebook: string; logo?: string; favicon?: string };
+  site: { ad: string; aciklama: string; iletisim: string; instagram: string; youtube: string; facebook: string; /** Ülke koduyla, yalnızca rakam. Boşsa destek düğmesi görünmez. */ whatsapp: string; logo?: string; favicon?: string };
   seo: { baslik: string; aciklama: string }; anasayfa: { baslik: string; metin: string }; bakim: { acik: boolean; mesaj: string };
   odeme: { saglayici: string; test: boolean }; ucretsiz_limitler: Record<string, number>;
   vitrin: { ornek_goster: boolean };
@@ -13,7 +13,7 @@ export type Settings = {
   eposta: { sunucu: string; port: number; kullanici: string; gonderen: string };
 };
 const DEF: Settings = {
-  site: { ad: "minikfikirler.com", aciklama: "Okul öncesi öğretmenleri için dijital çalışma alanı.", iletisim: "", instagram: "", youtube: "", facebook: "" },
+  site: { ad: "minikfikirler.com", aciklama: "Okul öncesi öğretmenleri için dijital çalışma alanı.", iletisim: "", instagram: "", youtube: "", facebook: "", whatsapp: "905382020127" },
   seo: { baslik: "Okul Öncesi Öğretmenleri İçin Dijital Çalışma Alanı", aciklama: "Plan, etkinlik, tasarım ve interaktif oyunlar tek yerde." },
   anasayfa: { baslik: "Sınıfınız için ihtiyacınız olan her şey, tek yerde", metin: "Planınızı hazırlayın, etkinliğinizi bulun, kendi materyalinizi tasarlayın ve akıllı tahtada çocuklarla oynayın." },
   bakim: { acik: false, mesaj: "" }, odeme: { saglayici: "", test: true }, ucretsiz_limitler: {},

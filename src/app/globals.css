@@ -8,6 +8,15 @@
   --shadow-paper: 0 1px 2px rgb(80 55 20 / 0.05), 0 6px 20px -8px rgb(80 55 20 / 0.12);
   --shadow-lift: 0 2px 4px rgb(80 55 20 / 0.06), 0 16px 32px -12px rgb(80 55 20 / 0.2);
 }
+/* Tasarla yazı tipleri: yalnızca kullanıldıkları sayfada indirilir */
+@font-face { font-family: "mf-tombul"; src: url("../assets/fonts/Baloo2-ExtraBold.ttf") format("truetype"); font-display: block; }
+@font-face { font-family: "mf-neseli"; src: url("../assets/fonts/Grandstander-ExtraBold.ttf") format("truetype"); font-display: block; }
+@font-face { font-family: "mf-afis"; src: url("../assets/fonts/LuckiestGuy-Regular.ttf") format("truetype"); font-display: block; }
+@font-face { font-family: "mf-okul"; src: url("../assets/fonts/Mali-SemiBold.ttf") format("truetype"); font-display: block; }
+@font-face { font-family: "mf-elyazisi"; src: url("../assets/fonts/PatrickHand-Regular.ttf") format("truetype"); font-display: block; }
+@font-face { font-family: "mf-firca"; src: url("../assets/fonts/CaveatBrush-Regular.ttf") format("truetype"); font-display: block; }
+@font-face { font-family: "mf-ince"; src: url("../assets/fonts/AmaticSC-Bold.ttf") format("truetype"); font-display: block; }
+@font-face { font-family: "mf-suslu"; src: url("../assets/fonts/Pacifico-Regular.ttf") format("truetype"); font-display: block; }
 :root { color-scheme: light; }
 html { scroll-behavior: smooth; }
 body { background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }

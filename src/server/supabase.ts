@@ -32,7 +32,7 @@ export function must<T>(r: { data: T; error: { message: string } | null }): NonN
 export function trError(e: unknown): string {
   const m = e && typeof e === "object" && "message" in e ? String((e as { message: unknown }).message) : String(e);
   const h = e && typeof e === "object" && "hint" in e ? String((e as { hint: unknown }).hint ?? "") : "";
-  if (m.includes("UCRETSIZ_LIMIT")) return `Ücretsiz üyelikte en fazla ${h || "birkaç"} kayıt oluşturabilirsiniz. Eski kayıtlardan birini silebilir veya Premium'a geçebilirsiniz.`;
+  if (m.includes("UCRETSIZ_LIMIT")) return h === "0" ? "Bu özellik Premium üyelere açık." : `Ücretsiz üyelikte en fazla ${h || "birkaç"} kayıt oluşturabilirsiniz. Eski kayıtlardan birini silebilir veya Premium'a geçebilirsiniz.`;
   if (m.includes("OYUN_BOLUMU_DEGISMEZ")) return "Akıllı tahta oyunları ile laboratuvar etkinlikleri birbirine taşınamaz.";
   if (m.includes("KENDI_YETKINIZI")) return "Kendi yönetici yetkinizi kaldıramazsınız.";
   if (/YETKISIZ|row-level|permission denied/.test(m)) return "Bu işlem için yetkiniz yok.";

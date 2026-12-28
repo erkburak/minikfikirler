@@ -9,7 +9,7 @@ import { ART } from "@/scene/art";
 import { activeViewer } from "../auth";
 import { everyGame, getGame } from "../games";
 import { db, must, trError } from "../supabase";
-import { rateLimit } from "../system";
+import { getSettings, rateLimit } from "../system";
 
 const NO = { ok: false as const, error: "Devam etmek için giriş yapın." }, YOK = { ok: false as const, error: "Bu işlem için yetkiniz yok." }, uuid = z.uuid(), kinds = z.enum(Object.keys(CUSTOM_KINDS) as [CustomKind]), ok = { ok: true as const, data: undefined };
 const err = (error: string) => ({ ok: false as const, error }), issue = (e: z.ZodError) => err(e.issues[0].message);
@@ -37,7 +37,7 @@ export async function addGameToPlan(input: { slug: string; planId: string | null
 
 // ───── Öğretmenin kendi oyunları ─────
 export async function createGame(kind: CustomKind): Promise<Result<{ id: string }>> {
-  const v = await activeViewer(); if (!v) return NO; if (!kinds.safeParse(kind).success) return err("Oyun türü seçin.");
+  const v = await activeViewer(); if (!v) return NO; if (!v.premium && !(await getSettings()).ucretsiz_limitler.user_games) return err("Kendi oyununuzu hazırlamak Premium üyelere açık."); if (!kinds.safeParse(kind).success) return err("Oyun türü seçin.");
   const { data, error } = await (await db()).from("user_games").insert({ kind, title: `${CUSTOM_KINDS[kind].ad} oyunum`, age_group: v.profile.default_age_group, data: emptyCustom(kind) }).select("id").single(); return error ? err(trError(error)) : { ok: true, data };
 }
 /** Dosya türü uzantıdan değil ilk baytlardan anlaşılır. */

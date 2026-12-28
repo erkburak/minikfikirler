@@ -2,9 +2,12 @@ import "server-only";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import fontkit from "@pdf-lib/fontkit";
-import { LineCapStyle, PDFDocument, clip, endPath, rectangle, PDFFont, PDFImage, PDFPage, concatTransformationMatrix, popGraphicsState, pushGraphicsState, rgb } from "pdf-lib";
-import type { El, Scene } from "@/scene/types";
-import { LINE, cleanText, elementPaths, textLines, textWidth, wrap } from "@/scene/draw";
+import { LineCapStyle, LineJoinStyle, PDFDocument, PDFName, TextRenderingMode, appendBezierCurve, clip, closePath, endPath, lineTo, moveTo, rectangle, setDashPattern, setGraphicsState, setLineCap, setLineJoin, setLineWidth, setStrokingRgbColor, setTextRenderingMode, PDFFont, PDFImage, PDFPage, concatTransformationMatrix, popGraphicsState, pushGraphicsState, rgb, type PDFOperator } from "pdf-lib";
+import { ART } from "@/scene/art";
+import type { CizimEl, El, ImageEl, Page, Scene, TextEl } from "@/scene/types";
+import { LINE, cleanText, elementPaths, textWidth, wrap, yaziParcalari, type Draw } from "@/scene/draw";
+import { cerceveYollari, desenYollari, katmanlar, sekilYolu } from "@/scene/sekiller";
+import { YAZILAR, type YaziTipi } from "@/scene/yazilar";
 
 const FONT_DIR = join(process.cwd(), "src/assets/fonts");
 let fontCache: Promise<[Buffer, Buffer]> | null = null;
@@ -17,7 +20,21 @@ const color = (hex = "#2F2E41") => {
   return Number.isFinite(v) && h.length === 6 ? rgb(((v >> 16) & 255) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255) : rgb(0.18, 0.18, 0.25);
 };
 
+/** Resimli çizimin görsel sözlüğündeki adı */
+export const cizimAdi = (e: CizimEl) => `cizim:${e.key}:${e.mode ?? ""}:${e.renk ?? ""}`;
+/** Şekil yolunu (yalnızca M, L, Q, C, Z) kırpma işlemine çevirir; y ekseni PDF'te yukarı bakar. */
+function kirp(d: string): PDFOperator[] {
+  const o: PDFOperator[] = []; let x = 0, y = 0;
+  for (const [, c, a] of d.matchAll(/([MLQCZ])([^MLQCZ]*)/g)) {
+    const v = (a.match(/-?\d+(\.\d+)?/g) ?? []).map((s, i) => (i % 2 ? -Number(s) : Number(s)));
+    if (c === "M") o.push(moveTo(v[0], v[1])); else if (c === "L") o.push(lineTo(v[0], v[1])); else if (c === "C") o.push(appendBezierCurve(v[0], v[1], v[2], v[3], v[4], v[5]));
+    else if (c === "Q") o.push(appendBezierCurve(x + ((v[0] - x) * 2) / 3, y + ((v[1] - y) * 2) / 3, v[2] + ((v[0] - v[2]) * 2) / 3, v[3] + ((v[1] - v[3]) * 2) / 3, v[2], v[3])); else o.push(closePath());
+    if (v.length) [x, y] = v.slice(-2);
+  }
+  return [...o, clip(), endPath()];
+}
 export class Pdf {
+  private fonts = new Map<YaziTipi, PDFFont>();
   private constructor(readonly doc: PDFDocument, readonly n: PDFFont, readonly b: PDFFont) {}
   static async create(title: string) {
     const doc = await PDFDocument.create();
@@ -30,31 +47,47 @@ export class Pdf {
   async image(bytes: Uint8Array): Promise<PDFImage> {
     return bytes[0] === 0x89 ? this.doc.embedPng(bytes) : this.doc.embedJpg(bytes);
   }
-  scene(s: Scene, images: Record<string, PDFImage> = {}) {
-    for (const p of s.pages) {
-      const page = this.doc.addPage([s.w, s.h]);
-      if (p.bg && p.bg.toLowerCase() !== "#ffffff") page.drawRectangle({ x: 0, y: 0, width: s.w, height: s.h, color: color(p.bg) });
-      for (const e of p.els) this.el(page, s.h, e, images);
+  /** Sahnede kullanılan ek yazı tiplerini belgeye ekler; sahne basılmadan önce çağrılır. */
+  async fontlar(s: Scene) {
+    const l = new Set(s.pages.flatMap((p) => p.els.flatMap((e) => (e.t === "text" && e.font ? [e.font] : []))));
+    for (const k of l) if (!this.fonts.has(k)) this.fonts.set(k, await this.doc.embedFont(await readFile(join(FONT_DIR, `${YAZILAR[k].dosya}.ttf`)), { subset: true }));
+  }
+  scene(s: Scene, images: Record<string, PDFImage> = {}) { for (const p of s.pages) this.sayfa(this.doc.addPage([s.w, s.h]), s, p, images); }
+  private sayfa(page: PDFPage, s: Scene, p: Page, images: Record<string, PDFImage>) {
+    const [alt, ust] = katmanlar(p); if (p.bg && p.bg.toLowerCase() !== "#ffffff") page.drawRectangle({ x: 0, y: 0, width: s.w, height: s.h, color: color(p.bg) });
+    const yol = (l: Draw[]) => { if (l.length) { page.pushOperators(pushGraphicsState(), concatTransformationMatrix(1, 0, 0, 1, 0, s.h)); this.yollar(page, l); page.pushOperators(popGraphicsState()); } };
+    yol(desenYollari(p, s.w, s.h)); for (const e of alt) this.el(page, s.h, e, images); yol(cerceveYollari(p, s.w, s.h)); for (const e of ust) this.el(page, s.h, e, images);
+  }
+  private saydam(page: PDFPage, op: number) { const k = PDFName.of(`mfSaydam${Math.round(op * 100)}`); page.node.setExtGState(k, this.doc.context.obj({ Type: "ExtGState", ca: op, CA: op })); page.pushOperators(setGraphicsState(k)); }
+  private yollar(page: PDFPage, l: Draw[]) {
+    for (const q of l) {
+      if (!q.fill && !q.stroke) continue;
+      page.pushOperators(pushGraphicsState(), setLineJoin(LineJoinStyle.Round), concatTransformationMatrix(q.sx, 0, 0, q.sy, q.dx ?? 0, -(q.dy ?? 0))); if (q.op) this.saydam(page, q.op);
+      page.drawSvgPath(q.d, { x: 0, y: 0, color: q.fill ? color(q.fill) : undefined, borderColor: q.stroke ? color(q.stroke) : undefined, borderWidth: q.stroke ? q.sw ?? 1 : 0, borderDashArray: q.dash ? [q.dash, q.dash] : undefined, borderLineCap: LineCapStyle.Round });
+      page.pushOperators(popGraphicsState());
     }
+  }
+  private yazi(page: PDFPage, e: TextEl) {
+    const font = (e.font && this.fonts.get(e.font)) || (e.bold ? this.b : this.n), l = yaziParcalari(e), renk = color(e.color);
+    const kat = (c: ReturnType<typeof color>, dx = 0, dy = 0) => { for (const q of l) { const a = (-q.r * Math.PI) / 180; page.pushOperators(pushGraphicsState(), concatTransformationMatrix(Math.cos(a), Math.sin(a), -Math.sin(a), Math.cos(a), q.x + dx, -(q.y + dy))); page.drawText(q.s, { x: q.dx, y: 0, size: e.size, font, color: c }); page.pushOperators(popGraphicsState()); } };
+    const hat = (c: ReturnType<typeof color>, w: number, dash?: number) => { page.pushOperators(pushGraphicsState(), setTextRenderingMode(TextRenderingMode.Outline), setLineJoin(LineJoinStyle.Round), setLineWidth(w), setStrokingRgbColor(c.red, c.green, c.blue)); if (dash) page.pushOperators(setDashPattern([dash, dash * 2], 0), setLineCap(LineCapStyle.Round)); kat(c); page.pushOperators(popGraphicsState()); };
+    if (e.golge) kat(color(e.golge), e.size * 0.05, e.size * 0.055); if (e.kontur) { hat(color(e.kontur), e.size * 0.2); kat(color(e.kontur)); } if (e.nokta) hat(renk, e.size * 0.028, e.size * 0.03); else kat(renk);
+  }
+  private resim(page: PDFPage, e: ImageEl | CizimEl, im: PDFImage) {
+    const dolu = e.doldur || e.maske, k = (dolu ? Math.max : Math.min)(e.w / im.width, e.h / im.height), w = im.width * k, h = im.height * k, o = e.flip ? ({ sol: "sag", sag: "sol", ust: "ust", alt: "alt" } as const)[e.odak ?? "ust"] : e.odak;
+    page.pushOperators(pushGraphicsState()); if (dolu) page.pushOperators(...(e.maske ? kirp(sekilYolu(e.maske, e.w, e.h)) : [rectangle(0, -e.h, e.w, e.h), clip(), endPath()])); const odak = e.odak ? o : undefined;
+    if (e.flip) page.pushOperators(concatTransformationMatrix(-1, 0, 0, 1, e.w, 0)); const x = odak === "sol" ? (e.flip ? e.w - w : 0) : odak === "sag" ? (e.flip ? 0 : e.w - w) : (e.w - w) / 2;
+    page.drawImage(im, { x, y: odak === "ust" ? -h : odak === "alt" ? -e.h : -e.h + (e.h - h) / 2, width: w, height: h }); page.pushOperators(popGraphicsState());
   }
   private el(page: PDFPage, H: number, e: El, images: Record<string, PDFImage>) {
     // Yerel koordinat: orijin öğenin sol üstü, y aşağı → PDF: y yukarı.
     const a = (-(e.rot ?? 0) * Math.PI) / 180, cos = Math.cos(a), sin = Math.sin(a), cx = e.w / 2, cy = -e.h / 2;
     page.pushOperators(pushGraphicsState(), concatTransformationMatrix(cos, sin, -sin, cos, e.x + cx - cos * cx + sin * cy, H - e.y + cy - sin * cx - cos * cy));
-    if (e.t === "text") {
-      for (const l of textLines(e)) if (l.s) page.drawText(l.s, { x: l.x, y: -l.y, size: e.size, font: e.bold ? this.b : this.n, color: color(e.color) });
-    } else if (e.t === "image") {
-      const im = images[e.path];
-      if (im) { const k = Math.min(e.w / im.width, e.h / im.height), w = im.width * k, h = im.height * k; page.drawImage(im, { x: (e.w - w) / 2, y: -e.h + (e.h - h) / 2, width: w, height: h }); }
-    } else {
-      if (e.t === "art" && e.kes !== undefined) page.pushOperators(rectangle(0, -e.h, e.w, e.h), clip(), endPath());
-      for (const q of elementPaths(e)) {
-        if (!q.fill && !q.stroke) continue;
-        page.pushOperators(pushGraphicsState(), concatTransformationMatrix(q.sx, 0, 0, q.sy, q.dx ?? 0, -(q.dy ?? 0)));
-        page.drawSvgPath(q.d, { x: 0, y: 0, color: q.fill ? color(q.fill) : undefined, borderColor: q.stroke ? color(q.stroke) : undefined, borderWidth: q.stroke ? q.sw ?? 1 : 0, borderDashArray: q.dash ? [q.dash, q.dash] : undefined, borderLineCap: LineCapStyle.Round });
-        page.pushOperators(popGraphicsState());
-      }
-    }
+    if (e.op) this.saydam(page, e.op);
+    const im = e.t === "image" ? images[e.path] : e.t === "cizim" ? images[cizimAdi(e)] : undefined;
+    if (e.t === "text") this.yazi(page, e);
+    else if (e.t === "image" || e.t === "cizim") { if (im) this.resim(page, e, im); else if (e.t === "cizim" && Object.hasOwn(ART, e.key)) this.yollar(page, elementPaths({ ...e, t: "art", art: e.key, mode: e.mode === "cizgi" ? "boyama" : e.mode, tint: e.renk } as El)); }
+    else { if (e.t === "art" && e.kes !== undefined) page.pushOperators(rectangle(0, -e.h, e.w, e.h), clip(), endPath()); this.yollar(page, elementPaths(e)); }
     page.pushOperators(popGraphicsState());
   }
   /** Büyük boy pano: ilk sayfa, kenar boşluklu dört A4'e bölünür. Kesim çizgilerinden kesilip birleştirilir. */
@@ -64,8 +97,7 @@ export class Pdf {
       const c = i % 2, r = Math.floor(i / 2), page = this.doc.addPage([s.w, s.h]);
       // Sayfa koordinatı: sahnenin sol altı, bu parçanın penceresine göre kaydırılır.
       page.pushOperators(pushGraphicsState(), rectangle(M, M, cw, ch), clip(), endPath(), concatTransformationMatrix(k, 0, 0, k, M + ox - c * cw, M + oy - (1 - r) * ch));
-      if (p.bg && p.bg.toLowerCase() !== "#ffffff") page.drawRectangle({ x: 0, y: 0, width: s.w, height: s.h, color: color(p.bg) });
-      for (const e of p.els) this.el(page, s.h, e, images);
+      this.sayfa(page, s, p, images);
       page.pushOperators(popGraphicsState());
       page.drawRectangle({ x: M, y: M, width: cw, height: ch, borderColor: color("#8A8796"), borderWidth: 0.6, borderDashArray: [4, 4] });
       page.drawText(`${["Sol üst", "Sağ üst", "Sol alt", "Sağ alt"][i]} parça: kesik çizgiden kesin, komşu parçayla yan yana yapıştırın.`, { x: M, y: 9, size: 7.5, font: this.n, color: color("#6F6C7D") });

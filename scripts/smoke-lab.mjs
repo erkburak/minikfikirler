@@ -1,5 +1,5 @@
 // Çalışan yerel sunucuda Kavram ve Dikkat Laboratuvarı'nı yoklar. smoke ile aynı anda çalıştırmayın: hız sınırı sayacını sıfırlar.
-const APP = "http://localhost:3100", API = "http://127.0.0.1:54329", SVC = { apikey: "sb_secret_yerel", authorization: "Bearer sb_secret_yerel", "content-type": "application/json" }, bad = []; let n = 0;
+const { APP, API } = hedef(), SVC = { apikey: "sb_secret_yerel", authorization: "Bearer sb_secret_yerel", "content-type": "application/json" }, bad = []; let n = 0;
 const ok = (c, m) => { n++; if (!c) bad.push(m); };
 const rest = async (p, o = {}) => { const r = await fetch(`${API}/rest/v1/${p}`, { ...o, headers: { ...SVC, prefer: "return=representation,resolution=merge-duplicates", ...o.headers } }); const j = await r.json().catch(() => null); if (!r.ok) throw new Error(p + " " + JSON.stringify(j)); return j; };
 const login = async (u) => { const r = await fetch(`${API}/auth/v1/token?grant_type=password`, { method: "POST", body: JSON.stringify({ email: `${u}@yerel.test`, password: "yerel-deneme-1" }) }), s = await r.json(); const v = "base64-" + Buffer.from(JSON.stringify(s)).toString("base64url"), ch = v.match(/.{1,3180}/g); return { id: s.user.id, cookie: ch.length === 1 ? `sb-127-auth-token=${v}` : ch.map((c, i) => `sb-127-auth-token.${i}=${c}`).join("; ") }; };
@@ -8,8 +8,8 @@ const each = async (l, f, k = 6) => { const q = [...l]; await Promise.all(Array.
 const [T, P, A] = await Promise.all(["ogretmen", "premium", "admin"].map(login));
 const page = async (p, u, want = 200) => { const r = await get(p, u), t = await r.text(); ok(r.status === want, `${p} → ${r.status} (beklenen ${want})`); if (want === 200) { ok(!/NaN|Invalid Date|>undefined<|\[object Object\]/.test(t.replace(/<script[\s\S]*?<\/script>/g, "")), `${p} bozuk metin`); ok((t.match(/<h1/g) ?? []).length === 1, `${p} h1 sayısı ${(t.match(/<h1/g) ?? []).length}`); } return t; };
 const t0 = Date.now(), B = "/kavram-ve-dikkat", AGES = ["36-48", "48-60", "60-72"], reset = () => rest("rate_limits?key=neq.-", { method: "DELETE" });
-// Hazır etkinlikler ücretsizdir; Premium denetimi için bir bölümü geçici olarak Premium yapılır.
-const paidIds = (await rest("interactive_games?select=id&engine=eq.hazir&is_premium=eq.false&order=slug")).filter((_, i) => i % 2).map((g) => g.id), paid = (on) => rest(`interactive_games?id=in.(${paidIds.join(",")})`, { method: "PATCH", body: JSON.stringify({ is_premium: on }) }); await paid(true);
+// Hazır etkinlikler Premium'dur, yalnızca ilk örnek sayfaları ücretsizdir. İki yolu da denetlemek için bir bölümü geçici olarak ücretsiz yapılır.
+const paidIds = (await rest("interactive_games?select=id&engine=eq.hazir&is_premium=eq.true&order=slug")).filter((_, i) => i % 2).map((g) => g.id), paid = (on) => rest(`interactive_games?id=in.(${paidIds.join(",")})`, { method: "PATCH", body: JSON.stringify({ is_premium: !on }) }); await paid(true);
 const cats = await rest("interactive_game_categories?select=id,slug&module=eq.laboratuvar"), rows = (await rest("interactive_games?select=id,slug,name,is_premium,category_id&engine=eq.hazir&status=eq.yayinda")).map((g) => ({ ...g, cat: cats.find((c) => c.id === g.category_id)?.slug })).filter((g) => g.cat); ok(cats.length === 6 && rows.length === 40, `kategori ${cats.length}, etkinlik ${rows.length}`);
 const pdf = async (p, u) => { const r = await get(p, u), b = Buffer.from(await r.arrayBuffer()); return { s: r.status, ok: r.status === 200 && b.subarray(0, 5).toString() === "%PDF-" && b.length > 3000 }; };
 // Liste, kategori ve süzgeçler
@@ -21,11 +21,11 @@ for (const p of [`${B}/yok`, `${B}/oruntu-etkinlikleri/yok`, `${B}/oruntu-etkinl
 await each(rows, async (g) => {
   const h = `${B}/${g.cat}/${g.slug}`, seen = new Set();
   for (const a of AGES) { const t = await page(`${h}?yas=${a}`, P); for (const s of ["Tahtada", "Kâğıtta", "Çocuklara yönerge", "Beklenen düşünme", "Etkinliğin amacı", "Hazırlık", "Birlikte konuşalım", "Gözlem önerileri", "Kolaylaştırmak için", "Zorlaştırmak için", "Günlük yaşamda", "Maarif Modeli ile İlişkisi", "Benzer etkinlikler", "PDF indir"]) ok(t.includes(s), `${g.slug} ${a}: ${s} yok`); ok(!t.includes("Maarif Modeli ile eşleştirilmiştir"), g.slug + " onaysız ama eşleşmiş"); seen.add(t.match(/Beklenen düşünme<\/p><p>([^<]*)/)?.[1]); }
-  ok(seen.size === 3, g.slug + " yaşa göre değişmiyor"); const f = await (await get(h, T)).text(); ok(f.includes("Bu etkinlik Premium üyelere açık") === g.is_premium && (f.includes("/api/laboratuvar/") && f.includes("Çalışma sayfası ön izlemesi")) !== g.is_premium && !(g.is_premium && f.includes("/api/laboratuvar/")), g.slug + " ücretsiz üyede yanlış erişim"); await page(h);
+  ok(seen.size === 3, g.slug + " yaşa göre değişmiyor"); const f = await (await get(h, T)).text(); ok(f.includes("Tahta oyunu Premium üyelere açık") === g.is_premium && f.includes("/api/laboratuvar/") && f.includes("Çalışma sayfası ön izlemesi"), g.slug + " ücretsiz üyede yanlış erişim"); const f2 = await (await get(h + "?sayfa=2", T)).text(); ok(f2.includes("Bu örnek Premium üyelere açık") === g.is_premium && f2.includes("Çalışma sayfası ön izlemesi") !== g.is_premium, g.slug + " ikinci örnek yanlış erişim"); await page(h);
 });
 // PDF: yetki ve bütünlük
 let k = 0;
-await each(rows.flatMap((g) => AGES.map((a) => [g, a])), async ([g, a]) => { if (k++ % 12 === 0) await reset(); const u = `/api/laboratuvar/${g.id}/pdf?yas=${a}`; ok((await pdf(u, P)).ok, `PDF ${g.slug} ${a}`); if (a === "48-60") { ok((await pdf(u)).s === 401, `anonim PDF ${g.slug}`); ok((await pdf(u, T)).ok !== g.is_premium, `ücretsiz üye PDF ${g.slug}`); ok((await pdf(u + "&sb&sayfa=3", P)).ok, `siyah-beyaz PDF ${g.slug}`); } });
+await each(rows.flatMap((g) => AGES.map((a) => [g, a])), async ([g, a]) => { if (k++ % 12 === 0) await reset(); const u = `/api/laboratuvar/${g.id}/pdf?yas=${a}`; ok((await pdf(u, P)).ok, `PDF ${g.slug} ${a}`); if (a === "48-60") { ok((await pdf(u)).s === 401, `anonim PDF ${g.slug}`); ok((await pdf(u, T)).ok, `ücretsiz üye ilk PDF ${g.slug}`); ok((await pdf(u + "&sayfa=2", T)).ok !== g.is_premium, `ücretsiz üye ikinci PDF ${g.slug}`); ok((await pdf(u + "&sb&sayfa=3", P)).ok, `siyah-beyaz PDF ${g.slug}`); } });
 await reset(); { const g = rows[0]; ok((await pdf(`/api/laboratuvar/${g.id}/pdf?yas=48-60&gozlem`, P)).ok, "gözlem sayfası"); ok((await pdf(`/api/laboratuvar/${g.id}/pdf?yas=99`, P)).s === 404, "geçersiz yaş"); }
 // Panelde hazırlanan premium etkinlik: veri yalnızca üyeye; taslak kimseye
 {
@@ -40,4 +40,5 @@ await reset(); { const g = rows[0]; ok((await pdf(`/api/laboratuvar/${g.id}/pdf?
 await each(["", "?q=örüntü&durum=yayinda", "/kategoriler", `/${rows[0].id}`].map((x) => "/yonetim/laboratuvar" + x).concat(`/yonetim/maarif/eslestir/oyun/${rows[0].slug}`), async (p) => { ok((await get(p)).status === 307, `${p} anonim açılıyor`); ok(!/Yaşa göre uyarlama|Yeni etkinlik/.test(await (await get(p, T)).text()), `${p} öğretmene açık`); await page(p, A); });
 const sm = await (await get("/sitemap.xml")).text(); ok(sm.includes(`${B}/oruntu-etkinlikleri<`) && rows.every((g) => sm.includes(`${B}/${g.cat}/${g.slug}<`) && !sm.includes(`/oyunlar/${g.slug}<`)), "sitemap");
 await paid(false);
-console.log(`${n} denetim, ${bad.length} sorun, ${Math.round((Date.now() - t0) / 1000)} sn`); bad.slice(0, 40).forEach((b) => console.log("✗", b)); process.exitCode = bad.length ? 1 : 0;
+console.log(`${n} denetim, ${bad.length} sorun, ${Math.round((Date.now() - t0) / 1000)} sn`); bad.slice(0, 40).forEach((b) => console.log("✗", b)); process.exitCode = bad.length ? 1 : 0;import { hedef } from "./smoke-hedef.mjs";
+

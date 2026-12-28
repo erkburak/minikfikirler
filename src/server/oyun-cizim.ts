@@ -130,6 +130,17 @@ async function parca({ px, W, H }: Ham, hc: Uint8Array, k: number, enAz: number)
 }
 /** Gölge: çizimin dış hattı tek renkle dolar. */
 export const golgele = async (b: Uint8Array) => { const a = await sharp(b).ensureAlpha().extractChannel(3).linear(1.4, -20).raw().toBuffer({ resolveWithObject: true }); return sharp({ create: { width: a.info.width, height: a.info.height, channels: 3, background: "#4A4858" } }).joinChannel(a.data, { raw: { width: a.info.width, height: a.info.height, channels: 1 } }).webp({ quality: 80 }).toBuffer(); };
+/** Boyama sayfası: renkler silinir, yalnızca dış hat ve ayrıntı çizgileri kalır. Çevresinden belirgin koyu olan yerler ve saydamlığın sınırı çizgi sayılır; küçük benekler atılır. */
+export async function cizgile(b: Uint8Array) {
+  const EN = 1100, ham = sharp(b).ensureAlpha(), { width = EN, height = EN } = await ham.metadata(), k = Math.min(2, EN / Math.max(width, height)), W = Math.round(width * k), H = Math.round(height * k), B = await sharp(b).ensureAlpha().resize(W, H, { fit: "fill", kernel: "lanczos3" }).png().toBuffer();
+  const gri = (s: number) => sharp(B).flatten({ background: "#ffffff" }).greyscale().blur(s).toColourspace("b-w").raw().toBuffer(), [ince, genis, al, a0] = await Promise.all([gri(1.8), gri(8), sharp(B).extractChannel(3).blur(3).raw().toBuffer(), sharp(B).extractChannel(3).raw().toBuffer()]);
+  const o = new Uint8Array(W * H); for (let i = 0; i < o.length; i++) { let v = 255 - Math.max(0, genis[i] - ince[i] - 5) * 17; if (al[i] > 45 && al[i] < 210) v = Math.min(v, 20); o[i] = Math.max(0, v); }
+  // Küçük lekeler: 8 komşulu parçalar
+  const g = new Uint8Array(W * H), yigin: number[] = []; for (let i = 0; i < o.length; i++) { if (g[i] || o[i] > 170) continue; const l = [i]; g[i] = 1; yigin.push(i); while (yigin.length) { const p = yigin.pop()!, x = p % W, y = (p / W) | 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy, q = Y * W + X; if (X < 0 || Y < 0 || X >= W || Y >= H || g[q] || o[q] > 170) continue; g[q] = 1; l.push(q); yigin.push(q); } } if (l.length < W * H * 0.00012) for (const q of l) o[q] = 255; }
+  const c = await sharp(Buffer.from(o.buffer), { raw: { width: W, height: H, channels: 1 } }).blur(1).linear(2, -150).toColourspace("b-w").raw().toBuffer(), px = Buffer.alloc(W * H * 4);
+  for (let i = 0; i < c.length; i++) { px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = c[i]; px[i * 4 + 3] = Math.max(a0[i], al[i] > 45 ? 255 - c[i] : 0); }
+  return sharp(px, { raw: { width: W, height: H, channels: 4 } }).webp({ quality: 88, alphaQuality: 90 }).toBuffer();
+}
 /** Boyama: doygun alanlar istenen renge döner, parlak ve koyu ayrıntılar kalır. */
 export async function boya(b: Uint8Array, hex: string) {
   const { px, W, H } = await oku(b), c = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)); let top = 0, say = 0; for (let i = 0; i < px.length; i += 4) { const M = Math.max(px[i], px[i + 1], px[i + 2]), m = Math.min(px[i], px[i + 1], px[i + 2]); if (px[i + 3] > 200 && M - m > 90) { top += M; say++; } } const ref = say ? top / say : 220;

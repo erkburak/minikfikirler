@@ -43,3 +43,4 @@ next-env.d.ts
 /tmp
 /.local-db
 !.env.example
+/.test-db

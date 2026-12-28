@@ -1,17 +1,27 @@
 import type { ArtMode } from "./art.ts";
+import type { YaziTipi } from "./yazilar.ts";
 
 /** Tüm ölçüler punto (1/72 inç). A4 = 595 × 842. */
-type Base = { id: string; grp?: string; x: number; y: number; w: number; h: number; rot?: number };
-export type TextEl = Base & { t: "text"; text: string; size: number; color?: string; bold?: boolean; align?: "left" | "center" | "right" };
+type Base = { id: string; grp?: string; x: number; y: number; w: number; h: number; rot?: number; /** Saydamlık: 1 tam görünür */ op?: number; /** Yanlışlıkla taşınmasın diye kilitlenmiş öğe */ kilit?: boolean };
+export type TextEl = Base & { t: "text"; text: string; size: number; color?: string; bold?: boolean; align?: "left" | "center" | "right"; font?: YaziTipi; /** Harflerin çevresindeki renk */ kontur?: string; /** Harflerin arkasındaki kaydırılmış renk */ golge?: string; /** Üzerinden geçilecek noktalı harf */ nokta?: boolean; /** Yay: -100 (çukur) … 100 (kemer) */ kavis?: number; /** Harf aralığı, punto yüzdesi */ ara?: number };
 export type ArtEl = Base & { t: "art"; art: string; mode?: ArtMode; tint?: string; flip?: boolean; /** Resmin yalnızca bir çeyreği (0–3), kutuyu dolduracak büyüklükte */ kes?: number };
-export type ShapeKind = "dikdortgen" | "daire" | "ucgen" | "yildiz" | "kalp" | "besgen" | "altigen" | "baklava";
+export type ShapeKind = "dikdortgen" | "daire" | "ucgen" | "yildiz" | "kalp" | "besgen" | "altigen" | "baklava" | "sekizgen" | "yildiz4" | "yildiz6" | "cicek" | "bulut" | "balon" | "dusunce" | "serit" | "rozet" | "patlama" | "ok" | "ciftok" | "arti" | "yarimdaire" | "ceyrek" | "damla" | "hilal" | "yamuk" | "paralel" | "etiket" | "flama" | "kemer" | "dalga" | "cizgi";
 export type ShapeEl = Base & { t: "shape"; shape: ShapeKind; fill?: string; stroke?: string; sw?: number; dash?: number; r?: number };
 /** Serbest yol: d, w×h kutusunun kendi koordinatlarındadır (vw×vh). */
 export type PathEl = Base & { t: "path"; d: string; vw: number; vh: number; fill?: string; stroke?: string; sw?: number; dash?: number };
-export type ImageEl = Base & { t: "image"; path: string };
-export type El = TextEl | ArtEl | ShapeEl | PathEl | ImageEl;
-export type Page = { bg?: string; els: El[] };
-export type Scene = { w: number; h: number; pages: Page[] };
+export const MASKELER = ["yuvarlak", "daire", "kalp", "yildiz", "bulut", "cicek", "altigen", "kemer", "dalga", "rozet"] as const;
+/** doldur: kutuyu boşluksuz kaplar, taşan kısım kırpılır; odak: kırparken korunacak yan. */
+type Cerceveli = { maske?: (typeof MASKELER)[number]; doldur?: boolean; odak?: "sol" | "sag" | "ust" | "alt"; flip?: boolean };
+export type ImageEl = Base & Cerceveli & { t: "image"; path: string };
+/** Sitenin resimli çizimi. Yayında çizim yoksa elle çizilmiş vektör hâli basılır. */
+export type CizimEl = Base & Cerceveli & { t: "cizim"; key: string; mode?: "cizgi" | "golge"; renk?: string };
+export type El = TextEl | ArtEl | ShapeEl | PathEl | ImageEl | CizimEl;
+export type Desen = "puan" | "iripuan" | "cizgili" | "capraz" | "kareli" | "yildiz" | "kalp" | "cicek" | "konfeti" | "dalga" | "zikzak" | "bulut" | "tepe" | "isin" | "defter" | "kareli-defter";
+export type Cerceve = "duz" | "cift" | "kesik" | "kalin" | "dalgali" | "fisto" | "boncuk" | "renkli" | "flama" | "kose" | "yildiz";
+export type Page = { bg?: string; desen?: { k: Desen; c: string; b?: number }; cerceve?: { k: Cerceve; c: string }; els: El[] };
+export type Scene = { w: number; h: number; /** Tasarımın biçim adı: Davetiye, Afiş... */ bicim?: string; pages: Page[] };
+/** Sayfayı kaplayan arka plan resmi bu kimlikle, her zaman ilk sırada durur. */
+export const ZEMIN = "zemin";
 
-export const SIZES = { A4: [595, 842], A5: [420, 595] } as const;
+export const SIZES = { A4: [595, 842], A5: [420, 595], A3: [842, 1191] } as const;
 export const isA4 = (s: { w: number; h: number }) => Math.min(s.w, s.h) === SIZES.A4[0] && Math.max(s.w, s.h) === SIZES.A4[1];

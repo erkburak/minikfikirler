@@ -5,16 +5,15 @@ import { ArrowDown, ArrowUp, Check, Image as ImageIcon, Plus, Trash2, Volume2, X
 import { createGame, uploadGameFile } from "@/server/actions/games";
 import { CUSTOM_KINDS, emptyTur, hasPic, picName, problems, type CustomData, type CustomItem, type CustomKind, type CustomPic, type CustomTur } from "@/games/custom";
 import { gameFile, GamePlayer, PicView } from "@/games/player";
-import type { ShapeKind } from "@/scene/types";
 import { AGES, cx, type Result } from "@/lib/utils";
 import { ConfirmButton, Modal, useAction } from "./client";
-import { ArtPicker } from "./designer";
+import { ArtPicker } from "./art-picker";
 import { PlanMaarifPanel } from "./plan-maarif";
 import { ArtSvg } from "./ui";
 import { EditorBar, useAutosave } from "./work";
 
 const uid = () => crypto.randomUUID();
-const SHAPES: [ShapeKind, string][] = [["daire", "Daire"], ["ucgen", "Üçgen"], ["dikdortgen", "Kare"], ["yildiz", "Yıldız"], ["kalp", "Kalp"], ["besgen", "Beşgen"], ["altigen", "Altıgen"], ["baklava", "Baklava"]];
+const SHAPES: [NonNullable<CustomPic["shape"]>, string][] = [["daire", "Daire"], ["ucgen", "Üçgen"], ["dikdortgen", "Kare"], ["yildiz", "Yıldız"], ["kalp", "Kalp"], ["besgen", "Beşgen"], ["altigen", "Altıgen"], ["baklava", "Baklava"]];
 const COLORS = [["Kırmızı", "#E5484D"], ["Mavi", "#3F7FD0"], ["Sarı", "#F9CF3A"], ["Yeşil", "#4CA65A"], ["Turuncu", "#F28B36"], ["Mor", "#8656B0"], ["Pembe", "#F28FB0"]];
 /** Görsel kaynağı değişince öncekinin alanları temizlenir; tek görselin tek kaynağı olur. */
 const CLEAR = { art: undefined, tint: undefined, shape: undefined, fill: undefined, img: undefined, text: undefined };
@@ -42,7 +41,7 @@ function Tur({ kind, t, no, many, set, del, oyun }: { kind: CustomKind; t: Custo
     <div><p className="label">{kind === "sohbet" ? "Seçenekler (isteğe bağlı, doğru veya yanlış yoktur)" : ordered ? `${K.tek} listesi, doğru sırayla` : `${K.tek} listesi`}</p><ul className="flex flex-wrap gap-3">{t.items.map((x, i) => { const nm = `${i + 1}. ${K.tek.toLocaleLowerCase("tr")}`; return <li key={x.id} className={cx("flex w-40 flex-col items-center gap-2 rounded-2xl border p-3", kind === "secme" && x.ok ? "border-yaprak bg-yaprak-l" : "border-line")}><div className="flex w-full items-center justify-between"><b className="text-sm">{i + 1}</b><span className="flex">{ordered && <><button type="button" disabled={!i} aria-label={`${nm}: öne al`} className="rounded p-1.5 disabled:opacity-30" onClick={() => move(i, -1)}><ArrowUp size={16} /></button><button type="button" disabled={i === t.items.length - 1} aria-label={`${nm}: arkaya al`} className="rounded p-1.5 disabled:opacity-30" onClick={() => move(i, 1)}><ArrowDown size={16} /></button></>}<button type="button" aria-label={`${nm}: sil`} className="rounded p-1.5 text-soft hover:text-nar" onClick={() => set({ items: t.items.filter((_, j) => j !== i) })}><X size={17} /></button></span></div>
       <div className="flex gap-1.5"><PicButton small={kind === "esleme"} p={x} name={nm} onOpen={() => setPick({ i })} />{kind === "esleme" && <PicButton small p={x.es} name={`${nm}, eşi`} onOpen={() => setPick({ i, es: true })} />}</div>
       {kind !== "esleme" && kind !== "oruntu" && <input className="input !min-h-10 !px-2 !py-1 text-center text-sm" maxLength={60} aria-label={`${nm}: adı`} placeholder={hasPic(x) ? picName({ ...x, label: "" }) : "Adı"} value={x.label} onChange={(e) => item(i, { label: e.target.value })} />}
-      {kind === "secme" && <label className="flex min-h-9 items-center gap-2 text-sm font-bold"><input type="checkbox" className="h-5 w-5 accent-yaprak" checked={!!x.ok} onChange={(e) => item(i, { ok: e.target.checked })} />Doğru cevap</label>}
+      {kind === "secme" && <label className="flex min-h-9 items-center gap-2 text-sm font-bold"><input type="checkbox" className="h-5 w-5 accent-yaprak" checked={x.ok} onChange={(e) => item(i, { ok: e.target.checked })} />Doğru cevap</label>}
       {kind === "gruplama" && <select className="input !min-h-10 !py-1 text-sm" aria-label={`${nm}: grubu`} value={x.bin ?? 0} onChange={(e) => item(i, { bin: +e.target.value })}>{t.bins.map((b, j) => <option key={j} value={j}>{b.ad || `${j + 1}. grup`}</option>)}</select>}</li>; })}
       {t.items.length < K.max && <li><button type="button" onClick={() => setPick({ i: t.items.length })} className="grid h-full min-h-40 w-40 place-items-center rounded-2xl border-2 border-dashed border-soft font-extrabold text-soft hover:border-nar hover:text-nar"><span><Plus className="mx-auto" />{K.tek} ekle</span></button></li>}</ul></div>
     {kind === "sohbet" && <label className="block"><span className="label">Sohbet soruları (her satıra bir soru, en fazla 4)</span><textarea className="input min-h-28" value={t.sor.join("\n")} onChange={(e) => set({ sor: e.target.value.split("\n").slice(0, 4).map((x) => x.slice(0, 200)) })} placeholder={"Sence neden böyle hissediyor?\nSen olsan ne yapardın?"} /></label>}

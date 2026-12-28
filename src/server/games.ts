@@ -52,9 +52,11 @@ export async function playable(g: GameRow, premium: boolean): Promise<PlayGame |
   if (g.module === "laboratuvar") { const d = await getLabData(g.id), kind = d?.tur, l = kind ? Object.entries(d.yaslar).filter(([a]) => g.age_groups.includes(a)) : []; return kind && l.length ? { ...base, ages: l.map(([a]) => a), yaslar: Object.fromEntries(l.map(([a, data]) => [a, { kind, data: data! }])) } : null; }
   const d = await getGameData(g.id); return d ? { ...base, custom: { kind: d.tur, data: d } } : null;
 }
+/** Hazır etkinliklerin ilk örnek sayfası herkese açıktır; öğretmen malzemeyi görmeden üye olmak zorunda kalmaz. */
+export const sayfaAcik = (g: GameRow, no: number, premium: boolean) => !g.is_premium || premium || (g.engine === "hazir" && no === 1);
 /** Etkinliğin o yaş için yazdırılabilir sayfası: panelde seçilen sayfa, yoksa etkinliğin kendisinden hazırlanan sayfa. */
 export async function labPage(g: GameRow, yas: string, no: number, premium: boolean): Promise<{ sheet: SheetSpec; own: boolean } | null> {
-  if (g.module !== "laboratuvar" || !g.age_groups.includes(yas) || (g.is_premium && !premium)) return null; const a = yas as Level, d = await getLabData(g.id), own = d?.sayfalar[a]; if (own) return { sheet: own, own: true };
+  if (g.module !== "laboratuvar" || !g.age_groups.includes(yas) || !sayfaAcik(g, no, premium)) return null; const a = yas as Level, d = await getLabData(g.id), own = d?.sayfalar[a]; if (own) return { sheet: own, own: true };
   if (g.engine === "hazir") return hasLab(g.slug) ? { sheet: labSheet(g.slug, a, no), own: false } : null;
   const c = d?.yaslar[a]; return d?.tur && c ? { sheet: { g: "turlar", turlar: customRounds(d.tur, c, rng(no)) }, own: false } : null;
 }

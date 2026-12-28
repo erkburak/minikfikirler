@@ -15,6 +15,8 @@ export function ArtSvg({ art, mode = "renkli", tint, className, label, style, ve
     </svg>
   );
 }
+/** Premium olmayan üyeye neyin kapalı olduğunu ve neyle devam edebileceğini söyler. */
+export const PremiumKutu = ({ art, title, desc, signedIn, children }: { art: string; title: string; desc: string; signedIn: boolean; children?: ReactNode }) => <div className="grid place-items-center rounded-3xl bg-gunes-l p-8 text-center"><div className="max-w-lg"><ArtSvg art={art} className="mx-auto h-28 w-28" /><p className="mt-3 text-2xl font-extrabold">{title}</p><p className="mt-1.5">{desc}</p><div className="mt-5 flex flex-wrap justify-center gap-2"><Link href={signedIn ? "/panel/uyelik" : "/fiyatlandirma"} className="btn btn-1">Premium&apos;u incele</Link>{children}</div></div></div>;
 export function PageHead({ title, desc, children }: { title: string; desc?: string; children?: ReactNode }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
