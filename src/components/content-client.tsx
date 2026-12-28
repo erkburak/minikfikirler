@@ -39,6 +39,6 @@ export function AddToPlan({ id, title, signedIn, primary, label, oyun, yas }: { 
     </>
   );
 }
-export function CardActions({ id, slug, title, fav, signedIn, hasPdf }: { id: string; slug: string; title: string; fav: boolean; signedIn: boolean; hasPdf: boolean }) {
-  return <div className="-mx-2 -mb-1.5 mt-3 flex items-center border-t border-line pt-1.5"><Link href={`/icerik/${slug}`} className="btn btn-3 btn-s mr-auto" aria-label={`${title}: ön izle`}><Eye size={18} />Ön izle</Link><FavButton id={id} fav={fav} signedIn={signedIn} /><AddToPlan id={id} title={title} signedIn={signedIn} />{hasPdf && <a href={signedIn ? `/api/icerik/${id}/pdf` : "/giris"} className="btn btn-3 btn-s" aria-label={`${title}: PDF indir`} title="PDF indir"><Download size={20} /></a>}</div>;
+export function CardActions({ id, href, title, fav, signedIn, hasPdf }: { id: string; href: string; title: string; fav: boolean; signedIn: boolean; hasPdf: boolean }) {
+  return <div className="-mx-2 -mb-1.5 mt-3 flex items-center border-t border-line pt-1.5"><Link href={href} className="btn btn-3 btn-s mr-auto" aria-label={`${title}: ön izle`}><Eye size={18} />Ön izle</Link><FavButton id={id} fav={fav} signedIn={signedIn} /><AddToPlan id={id} title={title} signedIn={signedIn} />{hasPdf && <a href={signedIn ? `/api/icerik/${id}/pdf` : "/giris"} className="btn btn-3 btn-s" aria-label={`${title}: PDF indir`} title="PDF indir"><Download size={20} /></a>}</div>;
 }

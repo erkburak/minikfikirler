@@ -28,7 +28,7 @@ export function ContentCard({ c, fav, signedIn }: { c: Card; fav: boolean; signe
         <h3 className="mt-1 text-lg leading-snug"><Link href={contentHref(c)} className="hover:text-nar">{c.title}</Link></h3>
         <p className="mt-1 line-clamp-2 text-sm text-soft">{c.summary}</p>
         <p className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-3 text-xs font-bold text-soft"><span>{c.age_groups.length === 3 ? "36–72 ay" : c.age_groups.map((a) => AGES[a] ?? a).join(", ")}</span>{c.duration_min && <span className="flex items-center gap-1"><Clock size={13} />{c.duration_min} dk</span>}</p>
-        <CardActions id={c.id} slug={c.slug} title={c.title} fav={fav} signedIn={signedIn} hasPdf={c.has_pdf} />
+        <CardActions id={c.id} href={contentHref(c)} title={c.title} fav={fav} signedIn={signedIn} hasPdf={c.has_pdf} />
       </div>
     </article>
   );
