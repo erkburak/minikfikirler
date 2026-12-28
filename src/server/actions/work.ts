@@ -11,9 +11,10 @@ import { BICIMLER, kur, type Istek } from "@/scene/duzen";
 import { designScene, designSchemas, takvimIstekSema, type DesignKind } from "@/scene/schema";
 import { buildSheet, type SheetSpec } from "@/scene/sheets";
 import { kurTakvim, TAKVIM_SABLON } from "@/scene/takvim-sablon";
+import { temaSahnesi, temaSayfasi } from "@/scene/tema-seti";
 import type { Scene, TakvimIstek } from "@/scene/types";
 import { activeViewer } from "../auth";
-import { getContentById, getDetails } from "../contents";
+import { getContentById, getDetails, getThemes } from "../contents";
 import { getGame, labPage } from "../games";
 import { cizimKatalogu } from "../oyun-varlik";
 import { db, trError } from "../supabase";
@@ -33,9 +34,9 @@ export async function createPlan(type: PlanType, date?: string): Promise<Result<
 }
 const istekSema = z.object({ bicim: z.enum(BICIMLER.map((b) => b.k) as [string]), tema: z.enum(TEMALAR.map((t) => t.k) as [string]), baslik: z.string().trim().max(120), alt: z.string().trim().max(300), liste: z.array(z.string().trim().min(1).max(60)).max(120), no: z.number().int().min(0).max(40), tohum: z.number().int().min(0).max(1e6) });
 /** Yeni tasarım: hızlı kurucudan (istek), boş sayfadan (bos), hazır şablondan, kütüphane içeriğinden ya da laboratuvar sayfasından. Her durumda serbestçe düzenlenen sayfalar oluşur. */
-export async function createDesign(input: { kind: DesignKind; template?: string; bos?: { w: number; h: number }; istek?: Omit<Istek, "acik" | "ad">; takvim?: TakvimIstek; contentId?: string; lab?: { slug: string; yas: string; no: number } }): Promise<Result<{ id: string }>> {
+export async function createDesign(input: { kind: DesignKind; template?: string; bos?: { w: number; h: number }; istek?: Omit<Istek, "acik" | "ad">; takvim?: TakvimIstek; contentId?: string; lab?: { slug: string; yas: string; no: number }; tema?: { slug: string; sayfa: string } }): Promise<Result<{ id: string }>> {
   const v = await activeViewer(); if (!v) return NO;
-  const p = z.object({ kind: z.enum(["calisma-kagidi", "kart", "pano", "etiket", "serbest"]), template: z.string().max(40).optional(), bos: z.object({ w: z.number().int().min(200).max(1200), h: z.number().int().min(200).max(1200) }).optional(), istek: istekSema.optional(), takvim: takvimIstekSema.optional(), contentId: uuid.optional(), lab: z.object({ slug: z.string().max(100), yas: z.string().max(5), no: z.number().int().min(1).max(99) }).optional() }).safeParse(input); if (!p.success) return BAD;
+  const p = z.object({ kind: z.enum(["calisma-kagidi", "kart", "pano", "etiket", "serbest"]), template: z.string().max(40).optional(), bos: z.object({ w: z.number().int().min(200).max(1200), h: z.number().int().min(200).max(1200) }).optional(), istek: istekSema.optional(), takvim: takvimIstekSema.optional(), contentId: uuid.optional(), lab: z.object({ slug: z.string().max(100), yas: z.string().max(5), no: z.number().int().min(1).max(99) }).optional(), tema: z.object({ slug: z.string().max(100), sayfa: z.string().max(20) }).optional() }).safeParse(input); if (!p.success) return BAD;
   const { kind, template, bos, istek } = p.data, acik = v.premium ? () => true : (k: string) => UCRETSIZ_CIZIM.has(k), ekle = (scene: Scene, title: string, o: { kind?: DesignKind; content_id?: string } = {}) => insert("user_designs", { kind: "serbest", title: title.slice(0, 160), ...o, data: { scene: resimli(scene, acik) } });
   if (istek) { const ad = new Map((await cizimKatalogu()).map((c) => [c.key, c.ad])), sahne = kur({ ...istek, acik: v.premium ? undefined : acik, ad: (k) => ad.get(k) ?? "" }); if (!v.premium && premiumCizimler(sahne).length) return PREMIUM_CIZIM; return ekle(sahne, istek.baslik || sahne.bicim || "Tasarımım"); }
   if (p.data.takvim) {
@@ -46,6 +47,11 @@ export async function createDesign(input: { kind: DesignKind; template?: string;
   }
   if (bos) return ekle({ ...bos, pages: [{ els: [] }] }, "Yeni tasarım");
   if (p.data.lab) { const { slug, yas, no } = p.data.lab, g = await getGame(slug), s = g?.status === "yayinda" ? await labPage(g, yas, no, v.premium) : null; return s ? ekle(buildSheet(s.sheet, g!.name), `${g!.name} (kopyam)`) : { ok: false, error: "Bu sayfa düzenlemeye açılamıyor." }; }
+  if (p.data.tema) {
+    if (!v.premium) return { ok: false, error: "Tema sayfalarını stüdyoda düzenlemek Premium üyelere açık." };
+    const t = (await getThemes()).find((x) => x.slug === p.data.tema!.slug && x.is_published), s = temaSayfasi(p.data.tema.sayfa); if (!t || !s) return { ok: false, error: "Bu sayfa düzenlemeye açılamıyor." };
+    const ad = new Map((await cizimKatalogu()).map((c) => [c.key, c.ad])); return ekle(temaSahnesi(t, s, (k) => ad.get(k) ?? ""), `${t.name}: ${s.ad}`);
+  }
   if (p.data.contentId) {
     const c = await getContentById(p.data.contentId), d = c && (await getDetails(c.id)); if (!d?.sheet) return { ok: false, error: "Bu içerik düzenlemeye açılamıyor." };
     return ekle(buildSheet(d.sheet, c!.title), `${c!.title} (kopyam)`, { content_id: c!.id });

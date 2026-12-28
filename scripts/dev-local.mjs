@@ -32,6 +32,7 @@ function where(params) {
   const out = [];
   for (const [k, v] of params) {
     if (["select", "order", "limit", "offset", "on_conflict", "columns"].includes(k)) continue;
+    if (k === "or") { out.push(`(${[...v.slice(1, -1).matchAll(/([a-z_]+)\.([a-z]+)\.(\{[^}]*\}|[^,]*)/g)].map((m) => where([[m[1], `${m[2]}.${m[3]}`]]).slice(7)).join(" or ")})`); continue; }
     let [op, ...r] = v.split("."), val = r.join("."), not = "";
     if (op === "not") { not = "not "; [op, ...r] = r; val = r.join("."); }
     const c = id(k), cmp = { eq: "=", neq: "<>", gt: ">", gte: ">=", lt: "<", lte: "<=" }[op];
@@ -40,6 +41,7 @@ function where(params) {
     else if (op === "ilike" || op === "like") out.push(`${not}${c} ${op} ${lit(val.replace(/\*/g, "%"))}`);
     else if (op === "in") out.push(`${not}${c} in (${[...val.slice(1, -1).matchAll(/"((?:[^"\\]|\\.)*)"|([^,]+)/g)].map((m) => lit(m[1] ?? m[2])).join(",") || "null"})`);
     else if (op === "cs") out.push(`${not}${c} @> ${lit(val)}`);
+    else if (op === "ov") out.push(`${not}${c} && ${lit(val)}`);
     else throw new Error("desteklenmeyen filtre: " + op);
   }
   return out.length ? " where " + out.join(" and ") : "";

@@ -183,7 +183,7 @@ Hareket>Birlikte Taşıyalım>İki çocuk bir örtüyü köşelerinden tutup top
 Drama>Evde Bir Gün>Yemek hazırlama, toplama ve oyun zamanı canlandırılır; roller sırayla değişir.
 Aile>Birlikte Bir Görev>Aile çocukla paylaşacağı küçük bir ev görevi seçer ve hafta boyunca birlikte yapar.
 Değerlendirme>Günün Sonunda>Evde kime yardım ediyorsun? Birlikte yapmayı sevdiğin şey ne? Birine yardım edince ne hissettin?`),
-  t("ulkemi-taniyorum", "Ülkemi Tanıyorum", "bayrak", "#F6CFCB", "ayni-farkli", "Bayrağımız, başkentimiz, kültürel değerlerimiz ve doğal güzelliklerimiz.",
+  t("ulkemi-taniyorum", "Ülkemi Tanıyorum", "bayrak", "#F6CFCB", "resimli-yapboz", "Bayrağımız, başkentimiz, kültürel değerlerimiz ve doğal güzelliklerimiz.",
     "Ülkemi Tanıyorum teması bayrağımızı, Atatürk'ü, başkentimizi ve kültürel zenginliklerimizi yaşa uygun biçimde tanıtır. Oyunlar, yöresel ezgiler ve el sanatları öne çıkar.",
     "Türk bayrağını tanır;Ülkemizin başkentini söyler;Kültürel bir oyun ya da el sanatını dener",
     `Türkçe>Ülkemden Kartpostal>Deniz, dağ ve şehir fotoğraflarına bakılır; çocuklar seçtikleri yerden arkadaşlarına kısa bir mesaj söyler.
@@ -195,4 +195,100 @@ Hareket>Mendil Kapmaca>İki takım arasında mendil kapmaca oynanır; kurallar b
 Drama>Ankara Gezisi>Sandalyelerden otobüs yapılır, Ankara'ya hayalî bir gezi düzenlenir ve Anıtkabir ziyareti konuşulur.
 Aile>Büyüklerimin Oyunu>Aile büyüklerinden bir çocukluk oyunu öğrenilir ve sınıfta paylaşılır.
 Değerlendirme>Günün Sonunda>Bayrağımızda hangi şekiller var? Başkentimiz neresi? Bugün hangi oyunu öğrendin?`),
+  t("okula-baslangic", "Okula Başlangıç", "kitap", "#FCE9A9", "hafiza-kartlari", "Tanışma, sınıf kuralları ve arkadaşlıkla güvenli bir başlangıç.",
+    "Okula Başlangıç teması çocukların yeni ortamlarını, arkadaşlarını ve günlük akışı oyunla tanımasına yardım eder. Acele edilmez; her çocuğun kendi hızında katılması desteklenir, kurallar birlikte konuşularak belirlenir.",
+    "Kendini ve arkadaşlarını adıyla tanır;Sınıftaki alanları ve eşyaların yerini bulur;Sırasını bekler ve oyuncağını paylaşır;Duygusunu sözle ya da resimle anlatır",
+    `Türkçe>Adım Uçuyor>Çember olunur. Hafif bir balon elden ele gezer; balonu tutan adını ve sevdiği bir şeyi söyler, sonra bir arkadaşının adını söyleyerek balonu ona verir.
+Matematik>Bugün Kaç Kişiyiz?>Her çocuk geldiğinde adının yazılı olduğu mandalı ipe takar. Gelenler birlikte sayılır, boş kalan mandallarla karşılaştırılır.
+Fen>Sınıfın Sesleri>Gözler kapatılır, bir dakika sınıfın sesleri dinlenir. Duyulan sesin nereden geldiği tahmin edilir ve yerine gidilerek kontrol edilir.
+Sanat>El Ele Panosu>Çocuklar ellerini kâğıda çizer, boyar ve keser. Eller yan yana yapıştırılarak sınıfın dostluk halkası oluşturulur.
+Müzik>Günaydın Ritmi>Her çocuk adını hecelerine ayırarak alkışlar; sınıf aynı ritmi tekrar eder.
+Hareket>Köşeyi Bul>Öğretmen "Kitaplar nerede uyur?" gibi bir ipucu verir. Çocuklar tavşan ya da kaplumbağa gibi hareket ederek o köşeye gider.
+Drama>Yeni Gelen Ayıcık>Oyuncak ayı sınıfa ilk kez gelir ve biraz çekinir. Çocuklar ona sınıfı gezdirir, kuralları anlatır ve onu oyuna davet eder.
+Aile>Aile Köşesi>Her aile küçük bir fotoğraf ya da resim gönderir. Çocuk özlediğinde bakabileceği aile köşesi birlikte hazırlanır.
+Değerlendirme>Günün Sonunda>Bugün kimin adını öğrendin? Sınıfımızda en çok neresi hoşuna gitti? Yarın kiminle oynamak istersin?`),
+  t("sonbahar", "Sonbahar", "yaprak", "#F8D7B4", "gruplandir", "Dökülen yapraklar, rüzgâr ve hasat zamanıyla doğadaki değişim.",
+    "Sonbahar teması çocukları doğadaki değişimi yakından izlemeye çağırır. Yapraklar toplanır, renklerine ve biçimlerine göre ayrılır; rüzgâr, yağmur ve sonbahar meyveleri duyularla keşfedilir.",
+    "Sonbaharda doğada görülen değişimleri söyler;Yaprakları renk, biçim ve boya göre gruplar;Hava durumuna uygun giysi seçer;Doğal malzemelerle özgün ürün oluşturur",
+    `Türkçe>Yaprağın Yolculuğu>Bir yaprak elden ele gezer. Her çocuk "Rüzgâr beni ... götürdü" cümlesini tamamlar; cümleler birleşip sınıfın masalı olur.
+Matematik>Yaprak Ailesi>Toplanan yapraklar önce rengine, sonra boyuna göre ayrılır. Hangi grupta daha çok yaprak olduğu bire bir eşlenerek bulunur.
+Fen>Rüzgâr Neyi Uçurur?>Yaprak, tüy, taş ve kozalak masaya dizilir. Önce tahmin edilir, sonra karton yelpazeyle rüzgâr yapılır ve sonuç resimle kaydedilir.
+Sanat>Yapraktan Hayvanlar>Kuru yapraklar kâğıda yerleştirilerek kuş, balık ya da kirpi oluşturulur; eksik kalan bölümler pastel boyayla tamamlanır.
+Müzik>Yağmur Orkestrası>Parmak ucuyla hafif, avuçla kuvvetli vurularak yağmurun başlaması, hızlanması ve dinmesi canlandırılır.
+Hareket>Düşen Yaprak>Çocuklar müzikle dönerek, süzülerek ve yavaşça yere inerek yaprak olur. Müzik durunca oldukları yerde kalırlar.
+Drama>Kirpinin Kış Hazırlığı>Bir kirpi kış uykusuna hazırlanmaktadır. Çocuklar ona yaprak taşır, sıcak bir yuva kurar ve iyi uykular diler.
+Aile>Sonbahar Yürüyüşü>Aile kısa bir yürüyüşte yere düşmüş üç farklı yaprak toplar; çocuk yaprakları sınıfa getirip nerede bulduğunu anlatır.
+Değerlendirme>Günün Sonunda>Bugün hangi yaprak seni şaşırttı? Rüzgâr en kolay neyi uçurdu, neden? Sonbaharda doğada başka neler değişir?`),
+  t("kis", "Kış", "kar", "#D8E7F4", "sepete-koy", "Kar, buz ve sıcacık giysilerle kışı güvenle keşfetme.",
+    "Kış teması soğuk havayı, karı ve buzu gözlem yoluyla tanıtır. Mevsime uygun giyinme, bedenimizi sıcak tutma ve kışın hayvanlara yardım etme konuları oyun ve deneylerle işlenir.",
+    "Kış mevsiminin özelliklerini söyler;Kışlık ve yazlık giysileri ayırır;Buzun erimesini gözlemler ve anlatır;Kışın canlılara nasıl yardım edileceğine örnek verir",
+    `Türkçe>Kış Bavulu>Bavuldan eldiven, atkı, bere ve bot çıkarılır. Çocuklar eşyayı tanıtır, ne işe yaradığını bir cümleyle anlatır.
+Matematik>Eldiven Eşleri>Karışık duran eldivenler desenine ve boyuna göre eşlenir. Eşi olmayan eldiven bulunur, çiftler ikişer ikişer sayılır.
+Fen>Buzun İçinde Ne Var?>İçine büyük bir oyuncak dondurulmuş buz kalıbı kaba konur. Ilık su, tuz ve bekleme yöntemlerinden hangisinin daha çabuk eriteceği tahmin edilip denenir.
+Sanat>Kar Tanesi Penceresi>Mavi kâğıda pamuklu çubuk ve beyaz boyayla kar tanesi basılır. Her kar tanesinin farklı olduğu konuşulur.
+Müzik>Sessiz Kar>Kar yağarken etraf neden sessizdir, konuşulur. Üçgen zil ve parmak uçlarıyla çok hafif sesler çıkarılır.
+Hareket>Buz Pisti>Çocuklar kâğıt tabakların üzerine basarak kayar gibi yürür. Zemin kontrol edilir, herkes kendi alanında hareket eder.
+Drama>Kardan Adam Eriyor>Öğretmen kardan adamı yuvarlar gibi yapar; çocuklar kardan adam olur, güneş çıkınca yavaş yavaş erir.
+Aile>Kuşlara Sofra>Aile pencere önüne küçük bir kap su ve biraz buğday koyar. Gelen kuşlar sessizce izlenir, çocuk gördüğünü çizer.
+Değerlendirme>Günün Sonunda>Buzu en çabuk ne eritti? Üşüdüğünde ne yaparsın? Kışın hayvanlara nasıl yardım edebiliriz?`),
+  t("ilkbahar", "İlkbahar", "cicek", "#E2F0CF", "hikaye-siralama", "Açan çiçekler, tohumlar ve böceklerle doğanın uyanışı.",
+    "İlkbahar teması canlanan doğayı izlemeyi, tohumun büyümesini takip etmeyi ve küçük canlılara özen göstermeyi öne çıkarır. Bahçe gözlemi, ekim çalışması ve renkli sanat etkinlikleri birlikte yürütülür.",
+    "İlkbaharda doğada görülen değişimleri anlatır;Tohumun büyüme aşamalarını sıralar;Bitkilerin gereksinimlerini söyler;Küçük canlılara zarar vermeden gözlem yapar",
+    `Türkçe>Tohumun Rüyası>Çocuklar küçülüp tohum olur. "Uyanınca ... olmak istiyorum" cümlesini tamamlar; söylenenler çiçek biçimindeki kâğıtlara yazılır.
+Matematik>Çiçek Bahçesi>Taç yaprağı üç, dört ve beş olan karton çiçekler sayılır, aynı sayıda taç yaprağı olanlar bir araya getirilir.
+Fen>Kim Susadı?>İki aynı bitkiden biri sulanır, diğeri bir hafta sulanmaz. Yapraklarındaki fark gözlenip çizilir; sonra ikincisine de su verilir.
+Sanat>Kelebek Kanadı>Kâğıt ikiye katlanır, bir yarısına boya damlatılır ve bastırılır. Açılan simetrik kanatlar gövdeyle tamamlanır.
+Müzik>Arı Vızıltısı>Çocuklar arı olup çiçekten çiçeğe uçar. Öğretmenin eli yükselince vızıltı yükselir, inince alçalır.
+Hareket>Tomurcuk Açılıyor>Çömelmiş çocuklar müzikle yavaşça büyür, kollarını yaprak gibi açar ve hafif rüzgârda sallanır.
+Drama>Bahçıvan Dükkânı>Satıcı ve müşteri rolleri paylaşılır. Müşteri evine uygun çiçeği anlatır, satıcı ona nasıl bakacağını öğretir.
+Aile>Pencere Bahçesi>Aile bir bardakta pamuk üzerine fasulye koyar. İki günde bir çizilen resimler büyümenin hikâyesi olur.
+Değerlendirme>Günün Sonunda>Sulanmayan bitkide ne fark ettin? Tohumun büyümesi için neler gerekir? Bahçede hangi küçük canlıyı gördün?`),
+  t("yaz", "Yaz", "gunes", "#FFE9A8", "sepete-koy", "Güneş, su ve açık hava oyunlarıyla neşeli yaz keşifleri.",
+    "Yaz teması açık hava oyunlarını, su ve gölge deneylerini, güneşten korunmayı bir araya getirir. Tatil öncesi yıl boyunca öğrenilenler hatırlanır ve yaz için birlikte plan yapılır.",
+    "Yaz mevsiminin özelliklerini söyler;Güneşten korunma yollarını açıklar;Gölgenin nasıl oluştuğunu dener;Açık havada güvenli oyun kurallarına uyar",
+    `Türkçe>Yaz Kartpostalı>Çocuklar gitmek ya da oynamak istedikleri yeri çizer, bir cümleyle anlatır. Öğretmen cümleyi kartın arkasına yazar.
+Matematik>Karpuz Çekirdekleri>Üzerinde sayı bulunan karton karpuz dilimlerine o sayı kadar siyah pul yapıştırılır, dilimler azdan çoğa dizilir.
+Fen>Gölgem Nereye Gitti?>Bahçede bir arkadaşın gölgesi tebeşirle çizilir. Bir saat sonra aynı yerde durulur, gölgenin yeri ve boyu karşılaştırılır.
+Sanat>Kum Resmi>Kâğıda yapıştırıcıyla deniz kabuğu ya da güneş çizilir, üzerine renkli kum serpilir ve fazlası silkelenir.
+Müzik>Dalga ve Martı>Mavi örtü sallanarak dalga yapılır. Yavaş müzikte küçük, hızlı müzikte büyük dalga oluşturulur.
+Hareket>Su Taşıma>Çocuklar süngerle bir kovadan diğerine su taşır. Islanan zemin sık sık kurulanır, koşulmaz.
+Drama>Piknik Günü>Sepete ne konacağına birlikte karar verilir. Örtü serilir, yemek paylaşılır ve ayrılırken çöpler toplanır.
+Aile>Yaz Çantası>Aile dışarı çıkmadan önce çocukla şapka, su ve hafif bir örtüden oluşan yaz çantası hazırlar.
+Değerlendirme>Günün Sonunda>Gölgenin yeri neden değişti? Güneşten korunmak için neler yaparız? Bu yıl en çok ne yapmayı sevdin?`),
+  t("ciftlik", "Çiftlik", "inek", "#DDEBC8", "hayvanlari-siniflandir", "Çiftlik hayvanları, yavruları ve yiyeceklerin sofraya yolculuğu.",
+    "Çiftlik teması çocuklara çiftlik hayvanlarını, yavrularını ve çiftçinin emeğini tanıtır. Yediğimiz besinlerin nereden geldiği konuşulur; hayvanların bakımı ve sevgisi canlandırmalarla işlenir.",
+    "Çiftlik hayvanlarını ve yavrularını eşleştirir;Besinlerin kaynağını söyler;Hayvan seslerini ayırt eder;Çiftçinin emeğine saygı gösterir",
+    `Türkçe>Çiftçinin Sepeti>Sepetten yumurta, yün, süt kutusu ve mısır resimleri çıkarılır. Çocuklar her birinin nereden geldiğini anlatır.
+Matematik>Kümeste Kaç Yumurta?>Yumurta kutusundaki bölmelere zardaki sayı kadar pinpon topu konur. Kutunun dolması için kaç top daha gerektiği konuşulur.
+Fen>Sütün Yolculuğu>İnek, sağım, süt kutusu ve bardak resimleri sıraya dizilir. Sütten başka hangi yiyeceklerin yapıldığı tahmin edilir.
+Sanat>Yünlü Koyun>Karton koyunun üzerine yün ya da pamuk parçaları yapıştırılır, dokusu parmaklarla incelenir.
+Müzik>Çiftlik Korosu>Her grup bir hayvan sesi seçer. Sesler sırayla, sonra birlikte çıkarılır; öğretmenin işaretiyle durulur.
+Hareket>Yavrular Nerede?>Bir grup anne, bir grup yavru olur. Yavrular gözleri açık, yalnızca sesleri dinleyerek annelerini bulur.
+Drama>Çiftlikte Sabah>Horoz öter, çiftlik uyanır. Çocuklar hayvanları besler, yumurtaları toplar ve pazara götürür.
+Aile>Sofradaki Hikâye>Kahvaltıda aile, sofradaki üç yiyeceğin nereden geldiğini çocukla birlikte tahmin eder.
+Değerlendirme>Günün Sonunda>Hangi yavrunun annesini bulmak zordu? Çiftçi olsan sabah önce ne yapardın? Süt soframıza nasıl geliyor?`),
+  t("kitaplar-ve-masallar", "Kitaplar ve Masallar", "kitap", "#E8DDF2", "hikaye-siralama", "Masallar, kuklalar ve kitaplarla dinleme ve anlatma sevinci.",
+    "Kitaplar ve Masallar teması dinleme, sıralama, tahmin etme ve anlatma becerilerini besler. Çocuklar kitaba özen göstermeyi öğrenir, kahramanların yerine geçer ve kendi masallarını kurar.",
+    "Dinlediği hikâyeyi oluş sırasıyla anlatır;Resimlere bakarak tahminde bulunur;Hikâyeye yeni bir son önerir;Kitapları özenle kullanır",
+    `Türkçe>Kapaktan Tahmin>Kitabın yalnızca kapağı gösterilir. Çocuklar kimin, nerede, ne yaşayacağını tahmin eder; okuma sonunda tahminler hatırlanır.
+Matematik>Önce, Sonra, En Sonra>Masalın dört resmi karışık verilir. Çocuklar resimleri sıraya dizer ve sıra sözcüklerini kullanarak anlatır.
+Fen>Kâğıt Suya Düşerse?>Gazete, karton ve kaplı kâğıt parçalarına birer damla su damlatılır. Hangisinin suyu daha çabuk emdiği gözlenir, kitapların neden sudan korunduğu konuşulur.
+Sanat>Kitabımın Kapağı>Her çocuk kendi masalı için bir kapak çizer. Kapaklar ipe asılarak sınıf kitaplığı sergisi oluşturulur.
+Müzik>Masalın Sesleri>Masaldaki kapı, yağmur ve ayak sesleri için ritim aletleri seçilir. Öğretmen okurken sesler yerinde çalınır.
+Hareket>Dev ile Cüce>"Dev" denince parmak ucunda uzun, "cüce" denince çömelerek yürünür. Hız yavaş yavaş artırılır.
+Drama>Kahraman Sandalyesi>Bir çocuk masal kahramanı olup sandalyeye oturur. Arkadaşları ona sorular sorar, o da kahraman gibi yanıtlar.
+Aile>Bu Kez Ben Anlatıyorum>Yatmadan önce çocuk, resimlere bakarak kitabı ailesine anlatır. Aile en sevdiği bölümü söyler.
+Değerlendirme>Günün Sonunda>Tahminlerinden hangisi doğru çıktı? Kahramanın yerinde olsan ne yapardın? Masal başka nasıl bitebilirdi?`),
+  t("meyve-ve-sebzeler", "Meyve ve Sebzeler", "cilek", "#FBD9D3", "sepete-koy", "Renkli tatlar, yerli ürünler ve israf etmemeyi konuşma.",
+    "Meyve ve Sebzeler teması besinleri rengi, kokusu, dokusu ve büyüdüğü yerle tanıtır. Yerli ürünlerimiz ve israf etmeme konuşulur. Tadım yapılacaksa önce alerjiler ailelerden öğrenilir.",
+    "Meyve ve sebzeleri adlandırır ve gruplar;Besinlerin nerede yetiştiğini söyler;Sayma ve karşılaştırma yapar;Yiyecekleri israf etmemek için öneri sunar",
+    `Türkçe>Gizli Meyve>Torbadaki meyveye bakmadan dokunulur. "Yuvarlak, pürüzlü, soğuk" gibi ipuçları söylenir, arkadaşları tahmin eder.
+Matematik>En Sevilen Meyve>Her çocuk sevdiği meyvenin resmini sütuna yapıştırır. En çok, en az ve eşit olan sütunlar sayılarak bulunur.
+Fen>İçinde Ne Var?>Öğretmenin önceden kestiği elma, portakal ve biberin içi büyüteçle incelenir. Çekirdekler sayılır, neden çekirdek olduğu konuşulur.
+Sanat>Sebze Baskısı>Öğretmenin önceden kestiği patates ve biber parçaları boyaya batırılıp kâğıda basılır, izlerden desen oluşturulur.
+Müzik>Pazar Yeri Sesleri>Satıcıların seslenişi ritimle söylenir. Bir grup seslenir, diğer grup aynı ritimle yanıt verir.
+Hareket>Meyve Sepeti>Her çocuk bir meyve olur. Adı söylenen meyveler yer değiştirir; "meyve sepeti" denince herkes yeni bir yere geçer.
+Drama>Mahalle Pazarı>Satıcı ve müşteriler rolleri paylaşır. İhtiyaç kadar almanın ve teşekkür etmenin önemi canlandırılır.
+Aile>Alışveriş Yardımcısı>Aile alışverişte listedeki iki ürünü çocuğun bulmasını ister; evde birlikte yıkayıp yerleştirirler.
+Değerlendirme>Günün Sonunda>Hangi meyvenin içi seni şaşırttı? Hangi sebze toprağın altında büyür? Yiyecekleri israf etmemek için ne yapabiliriz?`),
 ];

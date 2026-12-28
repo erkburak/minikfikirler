@@ -148,6 +148,14 @@ export const TEMA_SEO: Record<string, [ad: string, konu: string, paket: string]>
   "geometrik-sekiller": ["Geometrik Şekiller", "daire, kare, üçgen ve dikdörtgen", "şekilleri tanıma ve çevrede bulma"],
   ailem: ["Ailem", "aile bağları, paylaşım ve sorumluluk", "aile, paylaşım ve evdeki sorumluluklar"],
   "ulkemi-taniyorum": ["Ülkemi Tanıyorum", "bayrağımız, başkentimiz ve değerlerimiz", "bayrağımız, başkentimiz ve kültürümüz"],
+  "okula-baslangic": ["Okula Uyum", "tanışma oyunları, isimlik ve sınıf kuralları", "tanışma, sınıf kuralları ve arkadaşlık"],
+  sonbahar: ["Sonbahar", "yaprak sanatı, rüzgâr ve hasat zamanı", "yapraklar, rüzgâr ve hasat zamanı"],
+  kis: ["Kış", "kar tanesi, buz deneyi ve kışlık giysiler", "kar, buz ve kışlık giysiler"],
+  ilkbahar: ["İlkbahar", "çiçekler, tohum ekimi ve kelebekler", "çiçekler, tohumlar ve böcekler"],
+  yaz: ["Yaz", "güneş, gölge, su ve açık hava oyunları", "güneş, su ve açık hava oyunları"],
+  ciftlik: ["Çiftlik", "çiftlik hayvanları ve yavruları", "çiftlik hayvanları ve besinlerin yolculuğu"],
+  "kitaplar-ve-masallar": ["Masal ve Kitap", "hikâye sıralama, kukla ve masal anlatma", "masallar, kuklalar ve kitap sevgisi"],
+  "meyve-ve-sebzeler": ["Meyve ve Sebze", "meyve sepeti, sebze baskısı ve yerli malı", "meyveler, sebzeler ve yerli ürünler"],
 };
 
 /** Akıllı tahta kategorileri */

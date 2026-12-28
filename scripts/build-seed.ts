@@ -6,6 +6,7 @@ import { GAMES, GAME_CATS } from "../src/games/catalog.ts";
 import { LAB_CATS, LAB_SEED } from "../src/games/lab-catalog.ts";
 import { CONTENTS as LIB, type ContentSeed } from "../src/content/seed-contents.ts";
 import { ATOLYE, EK } from "../src/content/seed-atolye.ts";
+import { EK_ETIKET, TEMA_SETLERI } from "../src/content/tema-setleri.ts";
 
 const q = (v: unknown): string => v === null || v === undefined ? "null" : typeof v === "number" || typeof v === "boolean" ? String(v) : `'${String(v).replace(/'/g, "''")}'`;
 const arr = (a: string[]) => `array[${a.map(q).join(",")}]::text[]`;
@@ -17,7 +18,7 @@ CATEGORIES.forEach((c, i) => {
   o.push(`insert into public.content_categories (slug,name,section,description,sort) values (${q(c.slug)},${q(c.name)},${q(c.section)},${q(c.desc)},${i}) on conflict do nothing;`);
   c.children.forEach(([s, n, d], j) => o.push(`insert into public.content_categories (parent_id,slug,name,section,description,sort) select id,${q(s)},${q(n)},${q(c.section)},${q(d)},${j} from public.content_categories where slug=${q(c.slug)} on conflict do nothing;`));
 });
-THEMES.forEach((t, i) => o.push(`insert into public.theme_packages (slug,name,summary,intro,goals,art,color,game_slug,is_demo,sort) values (${q(t.slug)},${q(t.name)},${q(t.summary)},${q(t.intro)},${arr(t.goals)},${q(t.art)},${q(t.color)},${q(t.game)},true,${i}) on conflict do nothing;`));
+THEMES.forEach((t, i) => o.push(`insert into public.theme_packages (slug,name,summary,intro,goals,art,color,game_slug,stil,etiketler,grup,is_demo,sort) values (${q(t.slug)},${q(t.name)},${q(t.summary)},${q(t.intro)},${arr(t.goals)},${q(t.art)},${q(t.color)},${q(t.game)},${q(TEMA_SETLERI[t.slug].stil)},${arr(TEMA_SETLERI[t.slug].etiketler)},${q(TEMA_SETLERI[t.slug].grup)},true,${i}) on conflict do nothing;`));
 
 const contentCats = new Set(CATEGORIES.flatMap((c) => [c.slug, ...c.children.map((x) => x[0])]));
 [...GAME_CATS.map((c) => ({ ...c, mod: "tahta" })), ...LAB_CATS.map((c) => ({ ...c, mod: "laboratuvar" }))].forEach((c, i) => {
@@ -27,7 +28,9 @@ const contentCats = new Set(CATEGORIES.flatMap((c) => [c.slug, ...c.children.map
 [...GAMES, ...LAB_SEED].forEach((g, i) => o.push(`insert into public.interactive_games (slug,name,summary,instruction,category_id,engine,age_groups,skill_area,duration_min,difficulty,is_premium,status,art,color,tags,guide,prepared_by,license_note,sort) select ${[g.slug, g.name, g.desc, g.how].map(q).join(",")},id,'hazir',${arr(g.ages)},${q(g.skill)},${g.min},'ayarlanir',true,'yayinda',${q(g.art)},${q(g.color)},${arr(g.tags)},${js(g.guide)},'minikfikirler içerik ekibi','Özgün çizim ve yazılım. Sınıf içi kullanım içindir.',${i} from public.interactive_game_categories where slug=${q(g.cat)} on conflict do nothing;`));
 
 // Sayfası olan materyallerde eksik sohbet sorusu ve fiziksel etkinlik önerisi tamamlanır.
-const CONTENTS = [...LIB, ...ATOLYE].map((c) => (c.sheet && EK[c.sheet.g] ? { ...c, body: { ...EK[c.sheet.g], ...c.body } } : c));
+/** Temanın ilk etiketi, o temaya da yakışan içeriklere eklenir (var olan kayıtlarda bunu 0012 yapar). */
+const ekEtiket = (slug: string) => Object.entries(EK_ETIKET).flatMap(([t, l]) => (l.split(" ").includes(slug) ? [TEMA_SETLERI[t].etiketler[0]] : []));
+const CONTENTS = [...LIB, ...ATOLYE].map((c) => ({ ...c, tags: [...new Set([...(c.tags ?? []), ...ekEtiket(c.slug)])] })).map((c) => (c.sheet && EK[c.sheet.g] ? { ...c, body: { ...EK[c.sheet.g], ...c.body } } : c));
 const packs: ContentSeed[] = THEMES.map((t, i) => ({
   slug: `${t.slug}-tema-paketi`, title: `${t.name} Tema Paketi`, summary: t.summary + " Yedi alan etkinliği, aile katılımı ve değerlendirme.", cat: "gunluk-egitim-plani", theme: t.slug, section: "paket", type: "tema-paketi",
   ages: ["36-48", "48-60", "60-72"], tags: ["tema", "paket"], free: i === 0 || t.slug === "duygular", art: t.art, min: 300,

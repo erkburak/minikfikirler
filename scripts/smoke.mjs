@@ -43,6 +43,12 @@ await each(contents.filter((c) => c.has_pdf), async (c) => {
   for (const q of ["", "?sb", ...(c.material_type === "pano" ? ["?buyuk"] : [])]) { const r = await get(`/api/icerik/${c.id}/pdf${q}`, P), b = Buffer.from(await r.arrayBuffer()); ok(r.status === 200 && b.subarray(0, 5).toString() === "%PDF-" && b.length > 3000, `PDF ${c.slug}${q}: ${r.status}`); }
 });
 const free = contents.find((c) => !c.is_premium && c.has_pdf); let limited = false; for (let i = 0; i < 20 && !limited; i++) limited = (await Promise.all(Array.from({ length: 6 }, () => get(`/api/icerik/${free.id}/pdf`, P)))).some((r) => r.status === 429); ok(limited, "PDF hız sınırı yok"); await reset();
+// Temalar: hazır sayfaların ücretsiz ve Premium ayrımı, bütün set, bulunmayan sayfa
+{ await reset(); const pdf = async (p, u, want) => { const r = await get(p, u), b = Buffer.from(await r.arrayBuffer()); ok(r.status === want && (want !== 200 || (b.subarray(0, 5).toString() === "%PDF-" && b.length > 3000)), `tema ${p} → ${r.status} (beklenen ${want})`); };
+  ok(themes.length === 24, `tema sayısı ${themes.length}`); const liste = await page("/temalar"); for (const t of themes) ok(liste.includes(`/temalar/${t.slug}"`), `tema listede yok: ${t.slug}`);
+  await each([...["boyama", "sayma", "pano"].flatMap((s) => [["uzay", s, undefined, 401], ["uzay", s, T, 200]]), ...["bul-say", "kartlar", "tombala", "mektup"].flatMap((s) => [["kis", s, T, 403], ["kis", s, P, 200]]), ["uzay", "yok", P, 404], ["yok", "boyama", P, 404], ["uzay", "sayma&sb", T, 200]], ([t, s, u, w]) => pdf(`/api/tema/${t}/pdf?sayfa=${s}`, u, w), 4);
+  await each([[T, 403], [undefined, 401], [P, 200]], ([u, w]) => pdf("/api/tema/ciftlik/pdf", u, w), 3); await each(["okula-baslangic", "renkler"], (t) => pdf(`/api/tema/${t}/pdf`, P, 200), 2);
+  const a = await page("/temalar/uzay"), b = await page("/temalar/uzay?yas=36-48", P); ok(a.includes("/fiyatlandirma") && !a.includes("/api/tema/uzay/pdf"), "anonim ziyaretçiye tema PDF bağlantısı verildi"); ok(b.includes("/api/tema/uzay/pdf?sayfa=tombala") && b.includes("Bütün sayfaları indir"), "Premium üyede tema sayfaları kapalı"); await reset(); }
 // Düzenleyiciler ve çalışma PDF'leri: her tür, sahibi açar, başkası açamaz
 const mk = async (t, rows) => (await rest(t, { method: "POST", body: JSON.stringify(rows.map((r) => ({ user_id: P.id, ...r }))) })), today = new Date().toISOString().slice(0, 10);
 const works = [

@@ -9,6 +9,8 @@ import { AiError, fetchModels, PROVIDERS } from "../ai/providers";
 import { buildList, type ModelList } from "../ai/catalog";
 import { providerKey } from "../ai/run";
 import { SECTIONS } from "@/content/taxonomy";
+import { TEMA_GRUP } from "@/content/tema-setleri";
+import { TEMALAR } from "@/scene/cizimler";
 import type { Scene } from "@/scene/types";
 import { getViewer } from "../auth";
 import { renderMail, sendMail } from "../mail";
@@ -67,7 +69,7 @@ export async function removeContentFile(id: string, kind: string): Promise<Resul
 
 const REC = {
   content_categories: z.object({ name: z.string().trim().min(2).max(80), slug, parent_id: z.union([uuid, z.literal("").transform(() => null)]).nullable(), section: z.enum(SECTIONS), description: z.string().max(600), sort: z.coerce.number().int().min(0).max(999) }),
-  theme_packages: z.object({ name: z.string().trim().min(2).max(80), slug, summary: z.string().max(300), intro: z.string().max(1500), goals: z.string().max(3000).transform((s) => s.split("\n").map((x) => x.trim()).filter(Boolean)), art: z.string().refine((a) => a in ART), color: z.string().regex(/^#[0-9a-fA-F]{6}$/), game_slug: z.string().max(60), is_published: z.boolean(), is_demo: z.boolean(), sort: z.coerce.number().int().min(0).max(999) }),
+  theme_packages: z.object({ name: z.string().trim().min(2).max(80), slug, summary: z.string().max(300), intro: z.string().max(1500), goals: z.string().max(3000).transform((s) => s.split("\n").map((x) => x.trim()).filter(Boolean)), art: z.string().refine((a) => a in ART), color: z.string().regex(/^#[0-9a-fA-F]{6}$/), stil: z.string().refine((a) => TEMALAR.some((t) => t.k === a), "Hazır sayfaların temasını seçin."), grup: z.enum(Object.keys(TEMA_GRUP) as [string, ...string[]]), etiketler: z.string().max(1000).transform((s) => [...new Set(s.split(/[,\n]/).map((x) => x.trim()).filter(Boolean))].slice(0, 40)), game_slug: z.string().max(60), is_published: z.boolean(), is_demo: z.boolean(), sort: z.coerce.number().int().min(0).max(999) }),
   age_groups: z.object({ id: z.string().regex(/^\d{2}-\d{2}$/, "36-48 biçiminde yazın."), name: z.string().trim().min(2).max(40), sort: z.coerce.number().int().min(0).max(99) }),
   membership_plans: z.object({ name: z.string().trim().min(2).max(80), slug, description: z.string().max(300), price_kurus: z.coerce.number().transform((n) => Math.round(n * 100)).pipe(z.number().int().min(100).max(10_000_000)), interval_months: z.coerce.number().int().min(1).max(24), is_active: z.boolean(), sort: z.coerce.number().int().min(0).max(99) }),
 };

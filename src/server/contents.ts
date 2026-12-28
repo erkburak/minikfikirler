@@ -10,12 +10,19 @@ import type { SheetSpec } from "@/scene/sheets";
 export type Card = { id: string; slug: string; title: string; summary: string; category_id: string; theme_id: string | null; theme_section: string | null; skill_area: string | null; material_type: string; special_day: string | null; age_groups: string[]; tags: string[]; duration_min: number | null; is_premium: boolean; is_featured: boolean; is_demo: boolean; has_pdf: boolean; cover: { art?: string; color?: string }; cover_path: string | null; origin?: string; published_at: string | null };
 export type Content = Card & { status: string; prepared_by: string; reviewed_by: string | null; reviewed_at: string | null; license_note: string; seo_title: string | null; seo_description: string | null; updated_at: string; ai_assisted?: boolean };
 export type Category = { id: string; parent_id: string | null; slug: string; name: string; section: Section; description: string; sort: number };
-export type Theme = { id: string; slug: string; name: string; summary: string; intro: string; goals: string[]; art: string; color: string; game_slug: string | null; is_published: boolean; is_demo: boolean; sort: number };
+export type Theme = { id: string; slug: string; name: string; summary: string; intro: string; goals: string[]; art: string; color: string; game_slug: string | null; is_published: boolean; is_demo: boolean; sort: number; /** Hazır sayfaların çizim ve renk teması */ stil: string | null; /** Bu etiketleri taşıyan içerikler de temada listelenir. */ etiketler: string[]; grup: string | null };
 const COLS = "id,slug,title,summary,category_id,theme_id,theme_section,skill_area,material_type,special_day,age_groups,tags,duration_min,is_premium,is_featured,is_demo,has_pdf,cover,cover_path,origin,published_at";
 
 export const getCategories = cache(async () => must(await (await db()).from("content_categories").select("*").order("sort")) as Category[]);
 export const getThemes = cache(async () => must(await (await db()).from("theme_packages").select("*").order("sort")) as Theme[]);
 
+/** Etiketler elle ya da yapay zekâyla yazılabildiği için ilk harfi büyük ve küçük biçimleri birlikte aranır; süzgeci bozacak işaretler atılır. */
+export const temaEtiketleri = (t?: Pick<Theme, "etiketler">) => [...new Set((t?.etiketler ?? []).map((x) => x.replace(/[{}(),"\\.:]/g, " ").replace(/\s+/g, " ").trim()).filter(Boolean).flatMap((x) => [x, x.charAt(0).toLocaleLowerCase("tr") + x.slice(1), x.split(" ").map((w) => w.charAt(0).toLocaleUpperCase("tr") + w.slice(1)).join(" ")]))];
+/** Her temada kaç içerik, kaç resimli etkinlik var? (liste sayfası için) */
+export const temaSayilari = cache(async (): Promise<Map<string, { icerik: number; resimli: number }>> => {
+  const [l, themes] = await Promise.all([(await db()).from("contents").select("theme_id,tags,origin").eq("status", "yayinda").neq("material_type", "tema-paketi").limit(3000).then((r) => must(r) as { theme_id: string | null; tags: string[]; origin: string }[]), getThemes()]);
+  return new Map(themes.map((t) => { const e = new Set(temaEtiketleri(t)), x = l.filter((c) => c.theme_id === t.id || c.tags.some((g) => e.has(g))); return [t.id, { icerik: x.length, resimli: x.filter((c) => c.origin === "studyo").length }]; }));
+});
 export type Filters = { turler?: string[]; onay?: string; cikti?: string; kavram?: string; q?: string; yas?: string; alan?: string; tema?: string; tur?: string; sure?: string; gun?: string; erisim?: string; kategori?: string; kategoriler?: string[]; sirala?: string; sayfa?: number; featured?: boolean; gercek?: boolean; ids?: string[]; themeId?: string; limit?: number; notId?: string };
 const NONE = ["00000000-0000-0000-0000-000000000000"];
 /** Uzman onaylı içerikler → bağlı öğrenme çıktıları (yalnızca etkin program sürümü) */
@@ -47,7 +54,7 @@ export async function listContents(f: Filters): Promise<{ items: Card[]; total: 
   if (f.notId) q = q.neq("id", f.notId);
   if (f.ids) q = q.in("id", f.ids.length ? f.ids : ["00000000-0000-0000-0000-000000000000"]);
   const themeId = f.themeId ?? (f.tema ? (await getThemes()).find((t) => t.slug === f.tema)?.id ?? "00000000-0000-0000-0000-000000000000" : null);
-  if (themeId) q = q.eq("theme_id", themeId);
+  if (themeId) { const e = temaEtiketleri((await getThemes()).find((t) => t.id === themeId)); q = e.length ? q.or(`theme_id.eq.${themeId},tags.ov.{${e.join(",")}}`) : q.eq("theme_id", themeId); }
   if (f.kategori) {
     const cats = await getCategories(), c = cats.find((x) => x.slug === f.kategori);
     q = q.in("category_id", c ? [c.id, ...cats.filter((x) => x.parent_id === c.id).map((x) => x.id)] : ["00000000-0000-0000-0000-000000000000"]);

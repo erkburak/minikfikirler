@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
+import { TemaKapagi } from "@/components/tema";
 import { getCategories, getThemes, listContents, type Filters } from "@/server/contents";
 import { catHref, Explore, type SP } from "./explore";
-import { ArtSvg, Crumbs, JsonLd, PageHead } from "./ui";
+import { Crumbs, JsonLd, PageHead } from "./ui";
 import { contentHref, cx, siteUrl } from "@/lib/utils";
 import { kategoriMetni, seo, seoBaslik, temaMetni, yasSayfasi, type Paylasim } from "@/lib/seo";
 import { YAS_SAYFA } from "@/content/seo";
@@ -37,7 +38,7 @@ export async function CategoryPage({ section, slug, sp }: { section: S; slug: st
       <JsonLd data={{ "@context": "https://schema.org", "@type": "ItemList", name: title, itemListElement: list.map((c, i) => ({ "@type": "ListItem", position: i + 1, name: c.title, url: siteUrl() + contentHref(c) })) }} />
       {yas && <nav aria-label="Yaş grubu" className="mb-6 flex flex-wrap gap-2">{YAS_SAYFA.map((y) => <Link key={y.slug} href={`/etkinlikler/${y.slug}`} aria-current={y === yas ? "page" : undefined} className={cx("rounded-xl border px-4 py-2.5 font-extrabold", y === yas ? "border-nar bg-nar text-white" : "border-line bg-card hover:border-nar hover:text-nar")}>{y.ad} <span className="font-normal">({y.ay})</span></Link>)}</nav>}
       {kids.length > 0 && <TypeTiles cats={kids} />}
-      {theme && <Link href={`/temalar/${theme.slug}`} className="card mb-6 flex items-center gap-4 p-4 hover:shadow-lift" style={{ background: theme.color }}><ArtSvg art={theme.art} className="h-14 w-14 shrink-0" /><span><span className="block text-lg font-extrabold">{theme.name} tema paketi</span>Bütün bir eğitim gününü tek adımda planınıza ekleyin.</span></Link>}
+      {theme && <Link href={`/temalar/${theme.slug}`} className="card mb-6 flex items-center gap-4 p-4 hover:shadow-lift" style={{ background: theme.color }}><TemaKapagi t={theme} className="!w-28 shrink-0 rounded-xl sm:!w-40" /><span><span className="block text-lg font-extrabold">{theme.name} teması</span>Yazdırmaya hazır sayfalar, beş günlük akış ve oyunlar bir arada.</span></Link>}
       <Explore base={`/${section}/${slug}`} sp={sp} fixed={fixed} cat={cat} atolye={atolye} />
       {yas && <section className="mt-14 grid gap-8 rounded-3xl p-6 sm:p-8 lg:grid-cols-2" style={{ background: yas.renk }}><div><h2 className="text-2xl">{yas.ad} etkinliği seçerken</h2><p className="mt-2 text-lg">{yas.metin[1]}</p></div><div><h2 className="text-2xl">Bu yaşta çok arananlar</h2><ul className="mt-3 flex flex-wrap gap-2">{ara.map((c) => <li key={c.id}><Link href={`${catHref(c)}?yas=${yas.yas}`} className="block rounded-lg bg-card px-3 py-2 font-extrabold hover:text-nar">{c.name}</Link></li>)}</ul></div></section>}
     </div>

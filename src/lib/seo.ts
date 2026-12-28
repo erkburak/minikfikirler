@@ -50,7 +50,7 @@ export const temaMetni = (slug: string, ad: string, ozet: string): { etkinlik: S
   const [n, konu, paket] = TEMA_SEO[slug] ?? [ad, "", ""];
   return {
     etkinlik: [`Okul Öncesi ${n} Etkinlikleri`, `Okul Öncesi ${n} Etkinlikleri PDF`, tamamla(konu ? `Okul öncesi ${n} etkinlikleri: ${konu}.` : ozet, "3-6 yaş için hazır materyal ve plan örneklerini PDF indirin, yazdırın.", "Aynı temanın günlük planı da hazır.")],
-    paket: [`${ad} Teması`, `${ad} Teması – Okul Öncesi Günlük Plan`, tamamla(paket ? `Okul öncesi ${ad} teması: ${paket}.` : ozet, "Günün etkinlikleri, aile katılımı ve değerlendirme tek pakette.", "Planınıza ekleyin.")],
+    paket: [`${ad} Teması`, `${ad} Teması – Okul Öncesi Günlük Plan`, tamamla(paket ? `Okul öncesi ${ad} teması: ${paket}.` : ozet, "Haftalık akış, yazdırılabilir sayfalar, pano ve oyunlar tek yerde.", "Planınıza ekleyin.")],
   };
 };
 export const oyunMetni = (g: { name: string; summary: string; age_groups: string[]; duration_min: number | null }) => ({ baslik: seoBaslik(`${g.name} – Okul Öncesi Akıllı Tahta Oyunu`, `${g.name} – Akıllı Tahta Oyunu`, g.name), aciklama: tamamla(g.summary, `${yasAraligi(g.age_groups)} için okul öncesi akıllı tahta oyunu.`, "Tam ekran, dokunmatik ve sesli yönergeyle sınıfça oynanır.", !!g.duration_min && `Yaklaşık ${g.duration_min} dakika.`) });

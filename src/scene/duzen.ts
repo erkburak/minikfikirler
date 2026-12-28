@@ -1,8 +1,8 @@
 import { ART } from "./art.ts";
-import { PALETLER, TEMALAR, zeminResmi, type Palet, type Tema } from "./cizimler.ts";
+import { PALETLER, SEKILLI, TEMALAR, zeminResmi, type Palet, type Tema } from "./cizimler.ts";
 import { enBuyuk, satirAraligi, sigdir, textWidth } from "./draw.ts";
 import { CANLI } from "./sekiller.ts";
-import { rng, shuffle } from "./sheets.ts";
+import { mazePath, rng, shuffle } from "./sheets.ts";
 import type { CizimEl, El, Page, Scene, ShapeEl, TextEl } from "./types.ts";
 import type { YaziTipi } from "./yazilar.ts";
 
@@ -12,24 +12,28 @@ export type Bicim = { k: string; ad: string; ne: string; w: number; h: number; t
 
 /** Bir tasarımın kurulduğu bağlam: ölçü, renk, yazı tipi ve sırayla verilen çizimler */
 export class K {
-  private i = 0; private c = 0; readonly p: Palet; readonly t: Tema; readonly r: () => number; readonly f: YaziTipi; readonly f2: YaziTipi | undefined; private l: string[];
-  constructor(readonly w: number, readonly h: number, readonly q: Istek, L: number, o: { palet?: number; font?: [YaziTipi, YaziTipi | undefined]; /** Yalnızca temanın kendi çizimleri */ dar?: boolean } = {}) {
+  private i = 0; private c = 0; readonly p: Palet; readonly t: Tema; readonly r: () => number; /** Şekil ve renkler resim dosyası değildir, herkese açıktır. */ readonly ok: (k: string) => boolean; readonly f: YaziTipi; readonly f2: YaziTipi | undefined; private l: string[]; readonly w: number; readonly h: number; readonly q: Istek;
+  constructor(w: number, h: number, q: Istek, L: number, o: { palet?: number; font?: [YaziTipi, YaziTipi | undefined]; /** Yalnızca temanın kendi çizimleri */ dar?: boolean } = {}) {
+    this.w = w; this.h = h; this.q = q;
+    this.ok = (k) => k in SEKILLI || !q.acik || q.acik(k);
     this.t = TEMALAR.find((x) => x.k === q.tema) ?? TEMALAR[0]; this.p = PALETLER[o.palet ?? (this.t.palet + Math.floor(q.no / L) * 3) % PALETLER.length]; this.r = rng(q.tohum * 131 + q.no * 17 + 5);
     const F: [YaziTipi, YaziTipi | undefined][] = [["tombul", undefined], ["neseli", "okul"], ["afis", undefined], ["firca", "elyazisi"], ["suslu", undefined]]; [this.f, this.f2] = o.font ?? F[(q.no + q.tohum) % F.length];
-    const ok = q.acik ?? (() => true); this.l = shuffle([...new Set(this.t.cizim)].filter(ok), this.r); const g = this.l.filter((x) => x !== this.t.kahraman); if (g.length > 3) this.l = g; for (const x of ["yildiz", "kelebek", "cicek", "gunes", "kedi", "balon", "elma"]) if (this.l.length < (o.dar ? 3 : 6) && !this.l.includes(x)) this.l.push(x);
+    const ok = this.ok; this.l = shuffle([...new Set(this.t.cizim)].filter(ok), this.r); const g = this.l.filter((x) => x !== this.t.kahraman); if (g.length > 3) this.l = g; for (const x of ["yildiz", "kelebek", "cicek", "gunes", "kedi", "balon", "elma"]) if (this.l.length < (o.dar ? 3 : 6) && !this.l.includes(x)) this.l.push(x);
   }
-  ad = (k: string) => this.q.ad?.(k) ?? ART[k]?.name ?? k;
-  ok = (k: string) => !this.q.acik || this.q.acik(k);
+  ad = (k: string) => SEKILLI[k]?.ad ?? (this.q.ad?.(k) || ART[k]?.name) ?? k;
   id = () => `d${++this.i}`;
   /** Temanın sıradaki çizimi; bitince başa döner. */
   sira = () => this.l[this.c++ % this.l.length];
   hepsi = (n: number) => Array.from({ length: n }, (_, i) => this.l[i % this.l.length]);
   /** Kavram kartına uygun çizimler: duygularda yalnızca duygu yüzleri, öbür temalarda karakter dışındaki her şey */
-  get kartlar() { const l = [...new Set([this.t.kahraman, ...this.t.cizim])].filter((x) => this.ok(x) && !x.startsWith("minik") && !(this.t.k === "duygu" && (x === "gunes" || x === "bulut"))).slice(0, 8); return l.length > 3 ? l : [...new Set(this.hepsi(8))]; }
+  get kartlar() { const s = this.t.cizim.some((x) => x in SEKILLI), l = [...new Set([...(s || this.t.kartsiz ? [] : [this.t.kahraman]), ...this.t.cizim])].filter((x) => this.ok(x) && !x.startsWith("minik") && !(this.t.k === "duygu" && (x === "gunes" || x === "bulut"))).slice(0, 8); return l.length > 3 ? l : [...new Set(this.hepsi(8))]; }
   get kahraman() { return this.ok(this.t.kahraman) ? this.t.kahraman : this.l[this.l.length - 1]; }
   /** Arka plan resmi; ücretsiz üyede açık olan bir zemin kullanılır. */
   get zemin() { return this.ok(this.t.zemin) ? this.t.zemin : "zemin-gokyuzu"; }
-  C = (key: string, x: number, y: number, w: number, h = w, o: Partial<CizimEl> = {}): El => ({ id: this.id(), t: "cizim", key, x, y, w, h, ...o });
+  C = (key: string, x: number, y: number, w: number, h = w, o: Partial<CizimEl> = {}): El => {
+    const s = SEKILLI[key]; if (!s) return { id: this.id(), t: "cizim", key, x, y, w, h, ...o };
+    const a = Math.min(w, h) * 0.88, b = s.yassi ? a * 0.6 : a, renk = o.mode === "golge" ? "#5B5768" : o.mode === "cizgi" ? "#FFFFFF" : s.renk; return this.S(s.sekil, x + (w - a) / 2, y + (h - b) / 2, a, b, renk, { stroke: o.mode === "golge" ? "#5B5768" : "#3B3A4A", sw: o.mode === "cizgi" ? 3 : 2, r: 8, rot: o.rot });
+  };
   S = (shape: ShapeEl["shape"], x: number, y: number, w: number, h: number, fill?: string, o: Partial<ShapeEl> = {}): El => ({ id: this.id(), t: "shape", shape, x, y, w, h, fill, ...o });
   Y = (text: string, x: number, y: number, w: number, size: number, o: Partial<TextEl> = {}): TextEl => sigdir({ id: this.id(), t: "text", text, x, y, w, h: size, size, color: this.p.koyu, align: "center", ...o });
   /** Kutuya sığan en büyük başlık: gerekirse iki ya da üç satıra böler, kutuda dikey ortalar. */
@@ -79,7 +83,8 @@ const belge: Bicim["duzen"] = [
   (k) => S1(k.p.acik, [zeminResmi(k.zemin, 842, 595), k.S("dikdortgen", 126, 44, 590, 500, k.p.acik, { r: 34, op: 0.93 }), ...belgeYazi(k, 176, 70, 490), ...imza(k, 180, 468, 170, "Tarih"), ...imza(k, 492, 468, 170, "Öğretmen"), k.C(k.ok("madalya") ? "madalya" : "yildiz", 372, 372, 98, 116), k.C(k.kahraman, 20, 336, 150, 210), k.C(k.sira(), 684, 356, 136, 180)]),
 ];
 // ───── Veli duyurusu ─────
-const satirlar = (k: K, x: number, y: number, w: number, n: number, a = 38): El[] => Array.from({ length: n }, (_, i) => k.S("cizgi", x, y + i * a, w, 2, undefined, { stroke: k.p.orta, sw: 1.4 }));
+const satirlar = (k: K, x: number, y: number, w: number, n: number, a = 38): El[] => { if (!k.q.liste.length) return cizgiler(k, x, y, w, n, a); let e: TextEl; for (let s = 23; ; s -= 0.5) { e = k.Y(k.q.liste.join("\n\n"), x, y - 26, w, s, { font: k.f2, align: "left" }); if (e.h <= n * a || s <= 12) return [e]; } };
+const cizgiler = (k: K, x: number, y: number, w: number, n: number, a: number): El[] => Array.from({ length: n }, (_, i) => k.S("cizgi", x, y + i * a, w, 2, undefined, { stroke: k.p.orta, sw: 1.4 }));
 const duyuru: Bicim["duzen"] = [
   (k) => S1(k.p.acik, [k.C(k.zemin, 0, 0, 595, 250, { maske: "dalga", doldur: true }), k.B(k.q.baslik, 50, 40, 495, 130, 70, { color: k.p.vurgu, kontur: "#FFFFFF" }), k.C(k.kahraman, 424, 150, 130, 150), k.B(k.q.alt || " ", 56, 268, 356, 58, 24, { font: k.f2, align: "left" }), ...satirlar(k, 56, 372, 483, 8), ...imza(k, 56, 738, 190, "Tarih"), ...imza(k, 349, 738, 190, "Öğretmen")]),
   (k) => S1(k.p.zemin, [k.S("dikdortgen", 40, 190, 515, 612, k.p.acik, { r: 30 }), k.S("serit", 50, 52, 495, 124, k.p.vurgu), k.B(k.q.baslik, 146, 62, 303, 80, 46, { color: "#FFFFFF" }), k.B(k.q.alt || " ", 70, 208, 455, 64, 25, { font: k.f2 }), ...satirlar(k, 74, 320, 447, 8), k.C(k.kahraman, 66, 634, 150, 154), k.C(k.sira(), 226, 690, 86), ...imza(k, 336, 742, 180, "Öğretmen")], { desen: { k: "puan", c: k.p.orta } }),
@@ -124,13 +129,30 @@ const akis: Bicim["duzen"] = [0, 1, 2].map((v) => (k: K) => dagit(k.q.liste.leng
 // ───── Çalışma kâğıdı ─────
 const ustluk = (k: K, yon: string): El[] => [k.S("dikdortgen", 36, 30, 523, 96, k.p.zemin, { r: 24 }), k.C(k.kahraman, 46, 34, 84, 88), k.B(k.q.baslik, 140, 36, 400, 50, 34, { color: k.p.vurgu, align: "left" }), k.B(yon, 142, 86, 396, 30, 17, { font: k.f2, align: "left" }), k.Y("Adım:", 40, 140, 60, 15, { align: "left", bold: true, font: k.f2 }), k.S("cizgi", 92, 158, 250, 2, undefined, { stroke: k.p.koyu, sw: 1.1, dash: 3 })];
 const calisma: Bicim["duzen"] = [
-  (k) => { const l = k.hepsi(8).filter((x, i, a) => a.indexOf(x) === i).slice(0, 4), g = shuffle(l, k.r); if (g.every((x, i) => x === l[i])) g.push(g.shift()!); return S1("#FFFFFF", [...ustluk(k, "Her resmi gölgesiyle eşleştirelim."), ...l.flatMap((c, i) => { const y = 190 + i * 154; return [k.S("dikdortgen", 52, y, 150, 138, k.p.zemin, { r: 22 }), k.C(c, 70, y + 12, 114, 114), k.S("daire", 222, y + 62, 13, 13, k.p.vurgu), k.S("daire", 360, y + 62, 13, 13, k.p.vurgu), k.S("dikdortgen", 393, y, 150, 138, "#F3F1F6", { r: 22 }), k.C(g[i], 411, y + 12, 114, 114, { mode: "golge" })]; })]); },
-  (k) => { const say = shuffle([1, 2, 3, 4, 5], k.r).slice(0, 4), l = k.hepsi(4); return S1("#FFFFFF", [...ustluk(k, "Sayalım, doğru sayıyı daire içine alalım."), ...say.flatMap((n, i) => { const y = 186 + i * 156, o = shuffle([n, n > 1 ? n - 1 : n + 2, n + 1], k.r); return [k.S("dikdortgen", 44, y, 507, 144, undefined, { r: 24, stroke: k.p.orta, sw: 2.5 }), ...Array.from({ length: n }, (_, j) => k.C(l[i], 58 + (n < 4 ? j * 98 : (j % 3) * 96), y + (n < 4 ? 26 : 8 + Math.floor(j / 3) * 66), n < 4 ? 90 : 62, n < 4 ? 92 : 62)), ...o.map((q, j) => k.B(String(q), 362 + j * 60, y + 36, 56, 72, 50, { color: k.p.koyu }))]; })]); },
+  (k) => { const ayni = k.t.golgesiz, l = k.hepsi(8).filter((x, i, a) => a.indexOf(x) === i).slice(0, 4), g = shuffle(l, k.r); if (g.every((x, i) => x === l[i])) g.push(g.shift()!); return S1("#FFFFFF", [...ustluk(k, ayni ? "Aynı olanları çizgiyle birleştirelim." : "Her resmi gölgesiyle eşleştirelim."), ...l.flatMap((c, i) => { const y = 190 + i * 154; return [k.S("dikdortgen", 52, y, 150, 138, k.p.zemin, { r: 22 }), k.C(c, 70, y + 12, 114, 114), k.S("daire", 222, y + 62, 13, 13, k.p.vurgu), k.S("daire", 360, y + 62, 13, 13, k.p.vurgu), k.S("dikdortgen", 393, y, 150, 138, "#F3F1F6", { r: 22 }), k.C(g[i], 411, y + 12, 114, 114, ayni ? {} : { mode: "golge" })]; })]); },
+  (k) => { const say = shuffle([1, 2, 3, 4, 5], k.r).slice(0, 4), l = k.hepsi(4); return S1("#FFFFFF", [...ustluk(k, "Sayalım, doğru sayıyı daire içine alalım."), ...say.flatMap((n, i) => { const y = 186 + i * 156, o = shuffle([n, n > 1 ? n - 1 : n + 2, n + 1], k.r); return [k.S("dikdortgen", 44, y, 507, 144, undefined, { r: 24, stroke: k.p.orta, sw: 2.5 }), ...Array.from({ length: n }, (_, j) => k.C(l[i], 58 + (n < 4 ? j * 98 : (j % (n === 4 ? 2 : 3)) * 96), y + (n < 4 ? 26 : 8 + Math.floor(j / (n === 4 ? 2 : 3)) * 66), n < 4 ? 90 : 62, n < 4 ? 92 : 62)), ...o.map((q, j) => k.B(String(q), 362 + j * 60, y + 36, 56, 72, 50, { color: k.p.koyu }))]; })]); },
   (k) => S1("#FFFFFF", [...ustluk(k, "Sırada ne var? Boş kutuya çizelim."), ...[[0, 1, 0, 1], [0, 0, 1, 0, 0], [0, 1, 1, 0, 1], [0, 1, 2, 0, 1]].flatMap((s, i) => { const l = [k.sira(), k.sira(), k.sira()], y = 190 + i * 154, n = s.length + 1, a = 507 / n; return [k.S("dikdortgen", 44, y, 507, 136, i % 2 ? k.p.acik : k.p.zemin, { r: 24, stroke: k.p.orta, sw: 2 }), ...s.map((c, j) => k.C(l[c], 44 + j * a + 8, y + 24, a - 16, 88)), k.S("dikdortgen", 44 + s.length * a + 4, y + 26, a - 16, 84, "#FFFFFF", { r: 14, stroke: k.p.vurgu, sw: 2.6, dash: 7 })]; })]),
   (k) => S1("#FFFFFF", [...ustluk(k, "Noktalı çizgilerin üzerinden gidelim."), ...["M0 40L300 40", "M0 40C40 -20 60 -20 75 40C90 100 110 100 150 40C190 -20 210 -20 225 40C240 100 260 100 300 40", "M0 70L50 10L100 70L150 10L200 70L250 10L300 70", "M0 70C0 0 75 0 75 70C75 0 150 0 150 70C150 0 225 0 225 70C225 0 300 0 300 70"].flatMap((d, i) => { const y = 190 + i * 154; return [k.C(k.sira(), 44, y + 14, 104, 108), k.C(k.sira(), 449, y + 14, 104, 108), { id: k.id(), t: "path", d, x: 158, y: y + 26, w: 282, h: 80, vw: 300, vh: 80, stroke: k.p.vurgu, sw: 4, dash: 9 } as El]; })]),
   (k) => S1("#FFFFFF", [...ustluk(k, "Farklı olanı bulalım, daire içine alalım."), ...[0, 1, 2, 3].flatMap((i) => { const t = k.hepsi(8), m = new Set(t).size, a = t[i % m], b = t[(i + (i < m / 2 ? Math.ceil(m / 2) : 1)) % m], y = 190 + i * 154, f = Math.floor(k.r() * 4); return [k.S("dikdortgen", 44, y, 507, 138, [k.p.zemin, "#FFFFFF"][i % 2], { r: 24, stroke: k.p.orta, sw: 2 }), ...[0, 1, 2, 3].map((j) => k.C(j === f ? b : a, 60 + j * 122, y + 16, 104, 106))]; })]),
   (k) => { const l = k.hepsi(3); return S1("#FFFFFF", [...ustluk(k, "Büyük olanı işaretleyelim, küçük olanı boyayalım."), ...l.flatMap((c, i) => { const y = 188 + i * 208, ters = i % 2; return [k.S("dikdortgen", 44, y, 507, 194, undefined, { r: 26, stroke: k.p.orta, sw: 2.5 }), k.C(c, ters ? 330 : 80, y + 12, 170, 170), k.C(c, ters ? 122 : 372, y + 80, 86, 96, { mode: "cizgi" }), k.S("daire", ters ? 505 : 56, y + 14, 30, 30, "#FFFFFF", { stroke: k.p.vurgu, sw: 2.4 })]; })]); },
+  (k) => { // Bul ve say: dört çizim kalabalığın içinde dağınık durur, altına kaç tane oldukları yazılır.
+    const m = [...new Set(k.hepsi(8))], l = m.slice(0, 4), say = shuffle([2, 3, 4, 5], k.r), hepsi = shuffle([...l.flatMap((c, i) => Array.from({ length: say[i] }, () => c)), ...(m.length > 5 ? [m[4], m[5]] : [])], k.r), yer = shuffle(Array.from({ length: 20 }, (_, i) => i), k.r).slice(0, hepsi.length);
+    return S1("#FFFFFF", [...ustluk(k, "Resimde bulalım, sayalım, kutuya yazalım."), k.S("dikdortgen", 40, 176, 515, 452, k.p.zemin, { r: 28, stroke: k.p.orta, sw: 2.5 }), ...hepsi.map((c, i) => { const n = yer[i], a = 78 + k.r() * 14; return k.C(c, 48 + (n % 5) * 100 + k.r() * (98 - a), 184 + Math.floor(n / 5) * 109 + k.r() * (107 - a), a, a, { rot: Math.round((k.r() - 0.5) * 24) }); }),
+      ...l.flatMap((c, i) => { const x = 40 + i * 131; return [k.S("dikdortgen", x, 648, 122, 160, "#FFFFFF", { r: 20, stroke: k.p.orta, sw: 2.5 }), k.C(c, x + 25, 656, 72, 72), k.S("dikdortgen", x + 33, 738, 56, 58, "#FFFFFF", { r: 10, stroke: k.p.vurgu, sw: 2.4, dash: 6 })]; })]); },
+  (k) => { const n = 7, S = 440, hedef = k.sira(); return S1("#FFFFFF", [...ustluk(k, "Yolu bulalım, arkadaşına ulaştıralım."), k.C(k.kahraman, 32, 170, 96, 96), k.C(hedef, 467, 716, 100, 100), k.S("dikdortgen", 78, 270, S, S, k.p.zemin, { r: 10 }), { id: k.id(), t: "path", d: mazePath(n, k.q.tohum * 7 + k.q.no + k.t.k.length).d, vw: n, vh: n, x: 78, y: 270, w: S, h: S, stroke: k.p.koyu, sw: 0.075 } as El]); },
 ];
+// ───── Hafıza kartları ─────
+const hafiza: Bicim["duzen"] = [0, 1].map((v) => (k: K) => { const l = (k.q.liste.length ? k.q.liste : k.kartlar.slice(0, 6)).slice(0, 12), yer = (i: number): [number, number] => [32 + (i % 3) * 180, 26 + Math.floor(i / 3) * 199];
+  const on = dagit(l.flatMap((c) => [c, c]), 12).map((s, p): Page => ({ els: s.flatMap((c, i): El[] => { const [x, y] = yer(i), renk = CANLI[(p * 6 + Math.floor(i / 2)) % CANLI.length], g = `h${p}-${i}`; return [k.S("dikdortgen", x, y, 171, 190, v ? renk : "#FFFFFF", { r: 18, stroke: v ? "#8A8796" : renk, sw: v ? 1 : 6, dash: v ? 6 : undefined }), ...(v ? [k.S("daire", x + 13, y + 22, 145, 145, "#FFFFFF")] : []), k.C(c, x + (v ? 33 : 20), y + (v ? 42 : 28), v ? 105 : 131, v ? 105 : 134)].map((q) => ({ ...q, grp: g })); }) }));
+  return [...on, { els: Array.from({ length: 12 }, (_, i): El[] => { const [x, y] = yer(i), g = `arka${i}`; return [k.S("dikdortgen", x, y, 171, 190, k.p.vurgu, { r: 18 }), k.S("dikdortgen", x + 10, y + 10, 151, 170, undefined, { r: 12, stroke: k.p.zemin, sw: 3, dash: 7 }), k.S("yildiz", x + 45, y + 54, 82, 80, k.p.orta)].map((q) => ({ ...q, grp: g })); }).flat() }]; });
+// ───── Tombala ─────
+const tombala: Bicim["duzen"] = [0, 1].map((v) => (k: K) => {
+  const l = k.kartlar, hucre = l.length > 6 ? 6 : 4, sut = hucre / 2, sec = new Set<string>(); // Her kartta farklı çizimler bulunur; böylece herkes aynı anda bitirmez.
+  for (let i = 0; i < 400 && sec.size < 6; i++) sec.add(shuffle(l.map((_, j) => j), k.r).slice(0, hucre).sort((a, b) => a - b).join());
+  const kartlar = [...sec].map((s) => shuffle(s.split(",").map((j) => l[+j]), k.r)), G = 384, W = 340 / sut;
+  return [...dagit(kartlar, 2).map((iki, p): Page => ({ els: iki.flatMap((c, i): El[] => { const x = 25 + i * 408, renk = v ? k.p.vurgu : CANLI[(p * 2 + i) % CANLI.length], g = `t${p}-${i}`; return [k.S("dikdortgen", x, 24, G, 547, renk, { r: 26 }), k.B(k.q.baslik, x + 24, 34, G - 48, 70, 46, { color: v || renk !== "#F9CF6A" ? "#FFFFFF" : k.p.koyu, golge: v ? undefined : k.p.koyu }), ...c.flatMap((key, j) => { const X = x + 16 + (j % sut) * ((G - 32) / sut), Y = 114 + Math.floor(j / sut) * 222; return [k.S("dikdortgen", X + 4, Y, (G - 32) / sut - 8, 212, "#FFFFFF", { r: 18 }), k.C(key, X + 10, Y + 40, W - 14, 132)]; })].map((q) => ({ ...q, grp: g })); }) })),
+    { els: l.slice(0, 8).flatMap((key, i): El[] => { const x = 25 + (i % 4) * 200, y = 24 + Math.floor(i / 4) * 278, g = `c${i}`; return [k.S("dikdortgen", x, y, 192, 269, k.p.zemin, { r: 18, stroke: "#8A8796", sw: 1.2, dash: 6 }), k.C(key, x + 26, y + 28, 140, 150), k.B(k.ad(key), x + 12, y + 194, 168, 56, 34, { color: k.p.vurgu })].map((q) => ({ ...q, grp: g })); }) }];
+});
 // ───── Boyama ─────
 const boyama: Bicim["duzen"] = [
   (k) => S1("#FFFFFF", [k.B(k.q.baslik, 60, 46, 475, 96, 74, { nokta: true, color: "#3B3A4A" }), k.C(k.kahraman, 62, 166, 471, 560, { mode: "cizgi" }), k.Y("Adım:", 62, 762, 70, 18, { align: "left", font: k.f2, bold: true }), k.S("cizgi", 124, 786, 280, 2, undefined, { stroke: "#3B3A4A", sw: 1.2, dash: 3 })], { cerceve: { k: "duz", c: "#3B3A4A" } }),
@@ -151,6 +173,8 @@ export const BICIMLER: Bicim[] = [
   { k: "akis", ad: "Akış ve görev çizelgesi", ne: "Günlük akış, sorumluluklar", w: 595, h: 842, tema: "okul", baslik: "Günlük akışımız", liste: ["Karşılama", "Oyun zamanı", "Kahvaltı", "Etkinlik zamanı", "Bahçe oyunları", "Kitap saati"], listeAd: "Bölümler (her satıra bir tane)", duzen: akis },
   { k: "boyama", ad: "Boyama sayfası", ne: "Çizgi çizimler ve noktalı yazı", w: 595, h: 842, tema: "ciftlik", baslik: "Çiftlik", duzen: boyama },
   { k: "ayrac", ad: "Kitap ayracı", ne: "Bir sayfada dört ayraç", w: 595, h: 842, tema: "kitap", baslik: "Okumayı seviyorum", duzen: ayrac },
+  { k: "hafiza", ad: "Hafıza kartları", ne: "Eşini bul, arkası desenli", w: 595, h: 842, tema: "hayvan", baslik: "Hafıza kartları", liste: [], listeAd: "cizim", duzen: hafiza },
+  { k: "tombala", ad: "Tombala", ne: "Altı oyuncu kartı, çağrı kartları", w: 842, h: 595, tema: "ciftlik", baslik: "Tombala", duzen: tombala },
 ];
 export const oneriSayisi = (b: Bicim) => Math.max(8, b.duzen.length * 2);
 export function kur(q: Istek): Scene { const b = BICIMLER.find((x) => x.k === q.bicim) ?? BICIMLER[0], L = b.duzen.length, k = new K(b.w, b.h, q, L), pages = b.duzen[q.no % L](k).slice(0, 20); return { w: b.w, h: b.h, bicim: b.ad, pages: pages.length ? pages : [{ els: [] }] }; }
