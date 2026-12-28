@@ -1,6 +1,5 @@
 "use server";
 import { z } from "zod";
-import { DOCUMENTS, emptyDoc } from "@/content/documents";
 import { BOARD_TEMPLATES, CARD_SETS, LABEL_TEMPLATES, SHEET_TEMPLATES } from "@/content/design-templates";
 import { planSchemas, type PlanType } from "@/lib/plans";
 import { customSchema } from "@/games/custom";
@@ -54,10 +53,6 @@ export async function createDesign(input: { kind: DesignKind; template?: string;
   const t = kind === "kart" ? CARD_SETS.find((x) => x.id === template) : kind === "etiket" ? LABEL_TEMPLATES.find((x) => x.id === template) : (kind === "pano" ? BOARD_TEMPLATES : SHEET_TEMPLATES).find((x) => x.id === template); if (!t) return BAD;
   return ekle("cards" in t ? buildSheet({ g: "kart", per: 4, mode: "renkli", cards: t.cards } as SheetSpec, t.ad) : "data" in t ? designScene("etiket", t.data, t.ad) : buildSheet(t.spec, t.ad, "note" in t ? String(t.note) : ""), t.ad);
 }
-export async function createDocument(template: string): Promise<Result<{ id: string }>> {
-  const v = await activeViewer(); if (!v) return NO; const t = DOCUMENTS.find((d) => d.slug === template); if (!t) return BAD;
-  return insert("teacher_documents", { template, title: t.ad, data: emptyDoc(t, v.profile.full_name) });
-}
 export async function createStory(input?: { title: string; data: unknown; isAi: boolean }): Promise<Result<{ id: string }>> {
   if (!(await activeViewer())) return NO;
   if (!input) return insert("user_stories", { title: "Yeni hikâyem", data: storySchema.parse({}) });
@@ -69,7 +64,8 @@ export async function createPlanFrom(input: { type: "gunluk" | "haftalik"; title
   const t = title.safeParse(input.title), d = planSchemas[input.type].safeParse(input.data); if (!t.success || !d.success) return BAD;
   return insert("plans", { type: input.type, title: t.data, plan_date: input.type === "haftalik" ? mondayOf(today()) : today(), age_group: z.enum(["36-48", "48-60", "60-72"]).safeParse(input.age).data ?? null, data: d.data });
 }
-const docData = z.record(z.string().max(30), z.union([z.string().max(6000), z.array(z.array(z.string().max(500)).max(8)).max(60)]));
+/** Veritabanı 200.000 bayta kadar kabul eder. */
+const docData = z.record(z.string().max(30), z.union([z.string().max(8000), z.array(z.array(z.string().max(3000)).max(40)).max(400)])).refine((d) => Buffer.byteLength(JSON.stringify(d)) < 180_000, "Evrak çok uzun. Birkaç satırı silin veya kısaltın.");
 export async function saveWork(input: { table: WorkTable; id: string; title: string; data: unknown; plan_date?: string; age_group?: string | null }): Promise<Result<string>> {
   const v = await activeViewer(); if (!v) return NO;
   const b = z.object({ table: tables, id: uuid, title: z.string().trim().min(1, "Başlık boş olamaz.").max(160, "Başlık çok uzun."), plan_date: z.iso.date("Geçerli bir tarih seçin.").optional(), age_group: z.enum(["36-48", "48-60", "60-72"]).nullish() }).safeParse(input);
@@ -78,7 +74,7 @@ export async function saveWork(input: { table: WorkTable; id: string; title: str
   const cols = table === "plans" ? "type" : table === "user_designs" ? "kind,data" : table === "teacher_documents" ? "template" : "id";
   const { data: row, error: e1 } = await s.from(table).select(cols).eq("id", id).maybeSingle(); if (e1) return { ok: false, error: trError(e1) }; if (!row) return { ok: false, error: "Bu çalışma silinmiş." };
   const r = row as unknown as Record<string, string>, schema = table === "plans" ? planSchemas[r.type as PlanType] : table === "user_designs" ? designSchemas.serbest : table === "teacher_documents" ? docData : table === "user_games" ? customSchema : storySchema;
-  const d = schema.safeParse(input.data); if (!d.success) { console.error("[kaydet]", table, d.error.issues[0]); return { ok: false, error: d.error.issues[0].code === "too_big" ? "Metin çok uzun. Bir bölümü kısaltın." : BAD.error }; }
+  const d = schema.safeParse(input.data); if (!d.success) { console.error("[kaydet]", table, d.error.issues[0]); return { ok: false, error: d.error.issues[0].code === "too_big" ? "Metin çok uzun. Bir bölümü kısaltın." : d.error.issues[0].code === "custom" ? d.error.issues[0].message : BAD.error }; }
   // Ücretsiz üye tasarımına yeni Premium çizim ekleyemez; üyeliği sürerken eklenmiş olanlar kalır.
   if (table === "user_designs" && !v.premium) { const eski = (row as unknown as { data: { scene?: Scene } }).data.scene, var1 = new Set(eski ? premiumCizimler(eski) : []); if (premiumCizimler((d.data as { scene: Scene }).scene).some((k) => !var1.has(k))) return PREMIUM_CIZIM; }
   const { data: son, error } = await s.from(table).update({ title: b.data.title, data: d.data, ...(table === "user_designs" ? { kind: "serbest" } : {}), ...(table === "plans" ? { plan_date: b.data.plan_date, age_group: b.data.age_group ?? null } : table === "user_games" ? { age_group: b.data.age_group ?? null } : {}) }).eq("id", id).select("updated_at").maybeSingle();

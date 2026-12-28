@@ -113,3 +113,19 @@ describe("ödeme ve AI hakları", () => {
     expect([await h(), await h(), await h()]).toEqual([true, true, false]);
   });
 });
+describe("sınıf bilgisi", () => {
+  it("yalnızca sahibi okur ve değiştirir; yönetici de göremez", async () => {
+    const ekle = (uid: string, sahip = uid) => q("authenticated", uid, `insert into teacher_class_info (user_id, data) values ($1, '{"cocuklar":["Ada"]}') returning user_id`, [sahip]);
+    expect((await ekle(A)).length).toBe(1); await expect(ekle(B, A)).rejects.toThrow();
+    for (const u of [B, ADM]) { expect(await q("authenticated", u, "select 1 from teacher_class_info")).toEqual([]); expect(await q("authenticated", u, "update teacher_class_info set data='{}' returning user_id")).toEqual([]); expect(await q("authenticated", u, "delete from teacher_class_info returning user_id")).toEqual([]); }
+    await expect(q("anon", null, "select 1 from teacher_class_info")).rejects.toThrow(/permission denied/);
+    expect((await q("authenticated", A, "select data->'cocuklar'->>0 ad from teacher_class_info")).map((r) => r.ad)).toEqual(["Ada"]);
+  });
+  it("askıdaki üye yazamaz, dizi ve aşırı büyük kayıt reddedilir", async () => {
+    await expect(q("authenticated", A, "update teacher_class_info set data='[]'")).rejects.toThrow(/check/);
+    await expect(q("authenticated", A, "update teacher_class_info set data=jsonb_build_object('x', (select string_agg(md5(i::text), '') from generate_series(1, 2000) i))")).rejects.toThrow(/check/);
+    await q("authenticated", ADM, "select admin_set_user($1,'teacher','suspended')", [A]);
+    await expect(q("authenticated", A, "update teacher_class_info set data='{}'")).rejects.toThrow(/row-level/);
+    await q("authenticated", ADM, "select admin_set_user($1,'teacher','active')", [A]);
+  });
+});

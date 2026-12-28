@@ -11,7 +11,7 @@ export function NavLinks({ items, mobile }: { items: [string, string, ReactNode?
   const path = usePathname();
   return items.map(([h, n, icon, also]) => {
     const on = h === "/" || h === "/panel" || h === "/yonetim" ? path === h : [h, ...(also ?? [])].some((x) => path.startsWith(x));
-    return <Link key={h} href={h} aria-current={on ? "page" : undefined} className={mobile ? cx("flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-bold", on ? "text-nar" : "text-soft") : cx("rounded-lg px-3 py-2 font-extrabold", on ? "bg-nar-l text-nar-d" : "text-ink hover:text-nar")}>{icon}{n}</Link>;
+    return <Link key={h} href={h} aria-current={on ? "page" : undefined} className={mobile ? cx("flex min-h-14 flex-col items-center justify-center gap-0.5 whitespace-nowrap text-[11px] font-bold sm:text-xs", on ? "text-nar" : "text-soft") : cx("whitespace-nowrap rounded-lg px-2 py-2 font-extrabold xl:px-3", on ? "bg-nar-l text-nar-d" : "text-ink hover:text-nar")}>{icon}{n}</Link>;
   });
 }
 /** Düğmenin altında açılan kutu: dışarı dokununca, Escape'e basınca veya sayfa değişince kapanır. */

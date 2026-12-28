@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Check, Copy, Download, Loader2, Pencil, Star, Trash2 } from "lucide-react";
+import { ArrowLeft, Check, Copy, Download, Loader2, Pencil, Save, Star, Trash2 } from "lucide-react";
 import { deleteWork, duplicateWork, favoritePlan, saveWork, type WorkTable } from "@/server/actions/work";
 import type { Result } from "@/lib/utils";
 import { cx } from "@/lib/utils";
@@ -39,10 +39,10 @@ export function useAutosave(table: WorkTable, id: string, v: Save) {
 export function EditorBar({ back, title, onTitle, save, table, id, children }: { back: string; title: string; onTitle: (s: string) => void; save: ReturnType<typeof useAutosave>; table: WorkTable; id: string; children?: React.ReactNode }) {
   const [dl, start] = useTransition();
   return (
-    <div className="sticky top-16 z-30 border-b border-line bg-paper/95 backdrop-blur"><div className="wrap flex flex-wrap items-center gap-2 py-2.5">
+    <div className="sticky top-16 z-30 border-b border-line bg-paper/95 backdrop-blur"><div className="wrap flex flex-wrap items-center gap-1 py-2.5 sm:gap-2">
       <Link href={back} className="btn btn-3 btn-s" aria-label="Listeye dön"><ArrowLeft size={20} /></Link>
-      <input value={title} onChange={(e) => onTitle(e.target.value)} maxLength={160} aria-label="Başlık" className="min-h-11 min-w-32 flex-1 rounded-lg border border-transparent bg-transparent px-2 text-lg font-extrabold hover:border-line focus:bg-card" />
-      <button type="button" onClick={() => save.flush()} className={cx("btn btn-3 btn-s", save.status === "hata" && "!text-nar")} aria-live="polite">{save.status === "kaydediliyor" ? <><Loader2 size={17} className="animate-spin" /><span className="max-sm:sr-only">Kaydediliyor</span></> : save.status === "kayitli" ? <><Check size={17} /><span className="max-sm:sr-only">Kaydedildi</span></> : save.status === "hata" ? "Tekrar kaydet" : "Kaydet"}</button>
+      <input value={title} onChange={(e) => onTitle(e.target.value)} maxLength={160} aria-label="Başlık" className="min-h-11 min-w-20 flex-1 rounded-lg border border-transparent bg-transparent px-2 text-lg sm:min-w-32 font-extrabold hover:border-line focus:bg-card" />
+      <button type="button" onClick={() => save.flush()} className={cx("btn btn-3 btn-s", save.status === "hata" && "!text-nar")} aria-live="polite">{save.status === "kaydediliyor" ? <><Loader2 size={17} className="animate-spin" /><span className="max-sm:sr-only">Kaydediliyor</span></> : save.status === "kayitli" ? <><Check size={17} /><span className="max-sm:sr-only">Kaydedildi</span></> : save.status === "hata" ? "Tekrar kaydet" : <><Save size={17} className="sm:hidden" /><span className="max-sm:sr-only">Kaydet</span></>}</button>
       {children}
       {table in PDF && <button type="button" disabled={dl} onClick={() => start(async () => { if (await save.flush()) window.location.assign(pdfUrl(table, id)); })} className="btn btn-1 btn-s"><Download size={18} /><span>PDF<span className="max-sm:sr-only"> indir</span></span></button>}
     </div></div>

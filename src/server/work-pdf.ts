@@ -1,5 +1,5 @@
 import "server-only";
-import { DOCUMENTS, type DocData } from "@/content/documents";
+import { evrakBul } from "@/content/evrak";
 import { ALANLAR, ayHaftalari, CENTERS, DAILY, DAYS, haftaAraligi, isAlan, itemKind, itemParts, PLAN_NAMES, readPlan, type PlanItem, type PlanRow } from "@/lib/plans";
 import { storySchema } from "@/lib/stories";
 import { AGES, addDays, fmtDate } from "@/lib/utils";
@@ -9,6 +9,7 @@ import { isA4, type Scene } from "@/scene/types";
 import type { Profile } from "./auth";
 import { outcomesPdf } from "./content-pdf";
 import { resolvePlanRef, versionLabel, type PlanRef } from "./maarif";
+import { evrakPdf } from "./evrak-pdf";
 import { Flow, Pdf } from "./pdf";
 import { loadImage, sceneImages } from "./pdf-images";
 
@@ -21,7 +22,8 @@ function etkinlikler(f: Flow, l: PlanItem[]) {
 const haftaHucresi = (l: PlanItem[]) => { const sec = (k: string) => l.filter((x) => itemKind(x) === k && x.text), ad = (k: string) => sec(k).map((x) => itemParts(x.text)[0]).join(", "); return [...sec("soru").map((x) => `Sohbet: ${x.text}`), ...sec("etkinlik").map((x) => { const [b, g] = itemParts(x.text); return `• ${b}${g ? (/[?!.]$/.test(b) ? " " : ": ") + g : ""}`; }), [ad("sayfa") && `Yazdırılacak: ${ad("sayfa")}`, ad("oyun") && `Tahta oyunu: ${ad("oyun")}`].filter(Boolean).join("\n")].filter(Boolean).join("\n\n"); };
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-export async function workPdf(kind: string, row: any, profile: Profile, opt: { bw?: boolean; big?: boolean } = {}): Promise<Uint8Array> {
+export async function workPdf(kind: string, row: any, profile: Profile, opt: { bw?: boolean; big?: boolean; premium?: boolean; cocuklar?: string[] } = {}): Promise<Uint8Array> {
+  if (kind === "evrak") { const e = evrakBul(row.template); if (!e) throw new Error("Şablon bulunamadı"); return evrakPdf(e, row.title, row.data, { premium: !!opt.premium, cocuklar: opt.cocuklar }); }
   const pdf = await Pdf.create(row.title), info = profile.show_info_on_pdf ? [profile.full_name, profile.school_name].filter(Boolean).join("  •  ") : "";
   if (kind === "tasarim") {
     const full = designScene(row.kind, designSchemas[row.kind as DesignKind].parse(row.data), row.title), scene: Scene = opt.bw ? toBlackWhite(full) : full;
@@ -40,17 +42,6 @@ export async function workPdf(kind: string, row: any, profile: Profile, opt: { b
     return pdf.save();
   }
   const week = kind === "plan" && row.type === "haftalik", f = new Flow(pdf, { footer: `${info ? info + "  •  " : ""}minikfikirler.com`, landscape: week });
-  if (kind === "evrak") {
-    const t = DOCUMENTS.find((x) => x.slug === row.template); if (!t) throw new Error("Şablon bulunamadı"); const d = row.data as DocData;
-    f.title(row.title, info, logo);
-    for (const a of t.alanlar) {
-      const val = d[a.k];
-      if (a.tip === "tablo") { f.heading(a.ad); f.table(a.sutun!, Array.isArray(val) ? val : [], a.sutun!.map((s, i) => (i === 0 ? 3 : /^(Not|Açıklama|Ne gösteriyor\?)$/.test(s) ? 2 : 1))); }
-      else if (a.tip === "uzun") { f.heading(a.ad); if (typeof val === "string" && val.trim()) f.text(val); else f.lines(4); }
-      else { f.need(24); f.text(`${a.ad}: ${typeof val === "string" && val ? (a.tip === "tarih" ? fmtDate(val) : val) : "................................................"}`, { size: 11 }); f.gap(5); }
-    }
-    f.gap(12); f.text("Örnek ve yardımcı şablondur; resmî MEB belgesi değildir.", { size: 8.5, color: "#8A8796" }); f.finish(); return pdf.save();
-  }
   const p = row as PlanRow, age = p.age_group ? AGES[p.age_group] : "";
   const date = p.type === "haftalik" ? `${fmtDate(p.plan_date, { day: "numeric", month: "long" })} – ${fmtDate(addDays(p.plan_date, 4))}` : p.type === "aylik" ? fmtDate(p.plan_date, { month: "long", year: "numeric" }) : fmtDate(p.plan_date, { day: "numeric", month: "long", year: "numeric", weekday: "long" });
   f.title(p.title, [PLAN_NAMES[p.type], date, age, info].filter(Boolean).join("  •  "), logo);

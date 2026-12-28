@@ -69,8 +69,9 @@ async function rest(req, url, body, role, uid) {
         const j = JSON.parse(body.toString()), list = Array.isArray(j) ? j : [j], ks = [...new Set(list.flatMap(Object.keys))], names = ks.map(id).join(",");
         if (req.method === "PATCH") rows = (await tx.query(`update ${t} set ${ks.map((k) => `${id(k)} = s.${id(k)}`).join(",")} from (select ${names} from json_populate_record(null::${t}, ${lit(JSON.stringify(j))}::json)) s${w.replace(/(where| and) "/g, (m, a) => `${a} ${t}."`).replace(/ in \(/g, " in (")}${ret ? ` returning ${cols === "*" ? `${t}.*` : cols.split(",").map((c) => `${t}.${c}`).join(",")}` : ""}`)).rows;
         else {
-          const oc = g("on_conflict")?.split(",").map(id), up = ks.filter((k) => !g("on_conflict")?.split(",").includes(k));
-          const conf = !prefer.includes("resolution=") ? "" : prefer.includes("ignore") || !up.length ? ` on conflict ${oc ? `(${oc})` : ""} do nothing` : ` on conflict (${oc ?? '"id"'}) do update set ${up.map((k) => `${id(k)} = excluded.${id(k)}`).join(",")}`;
+          // PostgREST gibi: on_conflict verilmezse tablonun birincil anahtarı
+          const pk = g("on_conflict")?.split(",") ?? (prefer.includes("resolution=merge") ? (await tx.query("select a.attname n from pg_index i join pg_attribute a on a.attrelid = i.indrelid and a.attnum = any(i.indkey) where i.indrelid = $1::regclass and i.indisprimary", [t])).rows.map((r) => r.n) : undefined), oc = pk?.map(id), up = ks.filter((k) => !pk?.includes(k));
+          const conf = !prefer.includes("resolution=") ? "" : prefer.includes("ignore") || !up.length ? ` on conflict ${oc ? `(${oc})` : ""} do nothing` : ` on conflict (${oc}) do update set ${up.map((k) => `${id(k)} = excluded.${id(k)}`).join(",")}`;
           rows = list.length ? (await tx.query(`insert into ${t} (${names}) select ${names} from json_populate_recordset(null::${t}, ${lit(JSON.stringify(list))}::json)${conf}${ret}`)).rows : [];
         }
       }
