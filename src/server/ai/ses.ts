@@ -31,7 +31,7 @@ const birim = (m: string, now: Date) => (G_FIYAT[m] ?? [9, 18])[now.toISOString(
 export const SESLENDIRME: Record<string, Saglayici> = {
   gemini: {
     ad: "Gemini (Google)", gizli: "ai:gemini", modeller: [{ id: "gemini-3.8-flash-tts", ad: "Gemini 3.8 Flash TTS", not: "Doğal ses, önerilen" }, { id: "gemini-3.8-flash-lite-tts", ad: "Gemini 3.8 Flash-Lite TTS", not: "Üçte bir daha ucuz" }],
-    fiyat: (m, harf, now = new Date()) => (harf / 13 + 1.4) * 25 * birim(m, now), // sözler arasındaki durak da ücrete girer
+    fiyat: (m, harf, now = new Date()) => (harf / 11 + 3.5) * 25 * birim(m, now), // sözler arasındaki durak ve yeniden okunanlar da ücrete girer (28 Aralık 2026 ölçümü)
     sesler: async () => ([["Sulafat", "sıcak"], ["Vindemiatrix", "yumuşak"], ["Leda", "genç"], ["Laomedeia", "neşeli"], ["Aoede", "ferah"], ["Achernar", "sakin"], ["Autonoe", "parlak"], ["Zephyr", "parlak"], ["Kore", "net"], ["Despina", "akıcı"], ["Achird", "arkadaşça"], ["Puck", "neşeli"], ["Sadachbia", "canlı"], ["Iapetus", "net"]] as const).map(([id, not]) => ({ id, ad: id, not })),
     oku: async ({ key, model, ses, tarz, metin }) => {
       const r = await istek(`${GEMINI()}/interactions`, { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key }, body: JSON.stringify({ model, input: [{ type: "user_input", content: [{ type: "text", text: metin, ...(tarz ? { annotations: [{ type: "speech_metadata", style: tarz }] } : {}) }] }], response_format: { type: "audio", mime_type: "audio/l16", sample_rate: HZ }, generation_config: { speech_config: [{ voice: ses }] } }) });
