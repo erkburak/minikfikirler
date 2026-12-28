@@ -4,7 +4,10 @@ import { createDb, as } from "../scripts/local-db.mjs";
 import { drawGroups, emptyData, imageKey, type Printable } from "@/lib/activity";
 import { diffRows, type Row } from "@/lib/maarif";
 import { PROVIDERS } from "@/server/ai/providers";
-import { gridPrompt, splitGrid } from "@/server/drawing";
+import { drawName, gridPrompt, splitGrid, toLine } from "@/server/drawing";
+import { ACT_CATEGORIES, AGE_KEYS } from "@/lib/activity";
+import { AREAS } from "@/lib/maarif";
+import { PLAN_TOPICS, planKey } from "@/lib/plan-topics";
 
 const png = (body: string) => sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"><rect width="100%" height="100%" fill="#fff"/><g fill="none" stroke="#111" stroke-width="12">${body}</g></svg>`)).png().toBuffer().then((b) => new Uint8Array(b));
 const circles = (n = 4, r = 150) => [[256, 256], [768, 256], [256, 768], [768, 768]].slice(0, n).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join("");
@@ -17,6 +20,19 @@ describe("dörtlü çizimin kesilmesi", () => {
     const kesik = await splitGrid(await png('<circle cx="60" cy="256" r="150"/><circle cx="768" cy="256" r="150"/><circle cx="256" cy="768" r="150"/>'), 4); expect(kesik.map(Boolean)).toEqual([false, true, true, false]);
   });
   it("üç konu istenince yalnızca üç parça döner", async () => { expect(await splitGrid(await png(circles(3)), 3)).toHaveLength(3); expect(gridPrompt(["kedi", "top", "elma"])).toContain("Sağ alt: boş bırak"); });
+});
+describe("boyalı gelen çizim", () => {
+  const cake = '<g fill="#e84a5f" stroke="#111" stroke-width="14"><rect x="200" y="400" width="620" height="380"/><circle cx="512" cy="260" r="90" fill="#ffd34d"/></g>';
+  const px = async (b: Uint8Array | Buffer, x: number, y: number) => { const { data, info } = await sharp(b).toColourspace("srgb").raw().toBuffer({ resolveWithObject: true }), i = (y * info.width + x) * info.channels; return [...data.subarray(i, i + 3)]; };
+  it("siyah kontura indirgenir, içi beyaz kalır", async () => { const b = await toLine(await png(cake)); expect(await px(b, 500, 600)).toEqual([255, 255, 255]); expect(await px(b, 512, 260)).toEqual([255, 255, 255]); expect((await px(b, 200, 600))[0]).toBeLessThan(40); });
+  it("soluk çizgi bütünüyle silinmez", async () => { const { data } = await sharp(await toLine(await png('<g stroke="#b5b5b5">' + circles() + "</g>"))).greyscale().raw().toBuffer({ resolveWithObject: true }); expect(data.some((v) => v < 230)).toBe(true); });
+  it("dörtlü kapak renkli kalır ve 4:3 kesilir", async () => { const p = await splitGrid(await png(circles().replaceAll("<circle", '<circle fill="#bfe3c8"')), 4, "renkli"); expect(p.every(Boolean)).toBe(true); const m = await sharp(p[0]!).metadata(); expect([m.width, m.height]).toEqual([1200, 900]); const c = await px(p[0]!, 600, 450); expect(c[1] - c[0]).toBeGreaterThan(20); });
+  it("konu adından renge ve yazıya iten sözcükler ayıklanır", () => { expect(drawName("Mumları yanan renkli pasta")).toBe("Mumları yanan pasta"); expect(drawName("mutlu yüz çizimi")).toBe("mutlu yüz"); expect(drawName("renkli")).toBe("renkli"); expect(gridPrompt(["kedi"])).toContain("hiçbir yazı"); });
+});
+it("hazır konu planı geçerli seçeneklerden oluşur ve yinelenmez", () => {
+  expect(PLAN_TOPICS.length).toBeGreaterThanOrEqual(55); expect(new Set(PLAN_TOPICS.map((t) => planKey(t.konu, t.yas))).size).toBe(PLAN_TOPICS.length);
+  for (const t of PLAN_TOPICS) { expect(AREAS).toContain(t.alan); expect(ACT_CATEGORIES.map((c) => c[0])).toContain(t.kategori); expect(AGE_KEYS).toContain(t.yas); expect(t.not.length).toBeLessThanOrEqual(400); }
+  for (const a of AREAS) for (const y of AGE_KEYS) expect(PLAN_TOPICS.some((t) => t.alan === a && t.yas === y), `${a} ${y}`).toBe(true);
 });
 it("eksik çizimler dörderli gruplanır; boyama sayfası tek kalır, var olan ve atlanan çizilmez", () => {
   const kart = { type: "kart", title: "", instruction: "", image: "", groups: [], items: ["kedi", "köpek", "at", "inek", "fil", "arı", "kuş"].map((image) => ({ label: image, image, text: "", pair_label: "", pair_image: "", group: "", count: 0 })) } as unknown as Printable, d = { ...emptyData(), printable_materials: [{ ...kart, type: "boyama", image: "büyük ağaç", items: [] } as Printable, kart], images: { [imageKey("kedi")]: "g/x.png" } };

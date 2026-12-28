@@ -14,8 +14,8 @@ import { activeVersion, getComponents, getOutcomes, versionLabel } from "./maari
 import { db, must, service, trError } from "./supabase";
 
 export type Activity = { id: string; user_id: string; title: string; age_group: string; skill_area: string; category: string; topic: string; origin: "ai" | "elle"; form: Partial<ActForm>; data: ActData; curriculum_version_id: string | null; quality: Quality; quality_score: number; has_printable: boolean; status: string; staff_made: boolean; revision: number; batch_id: string | null; content_id: string | null; submitted_at: string | null; review_note: string; reviewed_by: string | null; reviewed_at: string | null; created_at: string; updated_at: string };
-export const LIST_COLS = "id,user_id,title,age_group,skill_area,category,topic,origin,quality,quality_score,has_printable,status,staff_made,batch_id,content_id,submitted_at,review_note,created_at,updated_at";
-export const PROMPT_VERSION = "etkinlik-2";
+export const LIST_COLS = "id,user_id,title,age_group,skill_area,category,topic,origin,quality,quality_score,has_printable,status,staff_made,batch_id,content_id,submitted_at,review_note,created_at,updated_at,images:data->images,cover_subject:data->cover->>subject";
+export const PROMPT_VERSION = "etkinlik-3";
 export const getActivity = async (id: string) => (z.uuid().safeParse(id).success ? (must(await (await db()).from("activities").select("*").eq("id", id).maybeSingle()) as Activity | null) : null);
 
 // ───────────── Resmî program bağlamı ─────────────
@@ -88,21 +88,21 @@ const strict = (n: unknown): unknown => Array.isArray(n) ? n.map(strict) : n && 
 export const AI_JSON_SCHEMA = strict(z.toJSONSchema(aiSchema)) as Record<string, unknown>;
 const KIND_NOTES = `boyama: image alanına tek ve büyük bir konu yaz, items boş. eslestirme: 3-5 öğe; image ile pair_image birbiriyle ilişkili iki farklı nesne. kes-yapistir: groups içinde 2-3 grup adı, 4-8 öğe ve her öğenin group değeri. kart: 4 veya 8 kart; label kartın adı, text kısa soru veya cümle. gozlem: gözlenecek 2-5 şey, label. deney: dört bölmeli tahmin-deneme-gözlem-sonuç sayfası, items boş. sayi: 3-5 öğe, count sayılacak miktar. sirala: olay sırasına göre 3-6 sahne, image sahnenin betimi. ciz: çocuğun çizeceği boş çerçeve, items boş.
 image alanları tek bir nesneyi ya da sahneyi 2-8 sözcükle betimlesin. Kullanılmayan alanlara boş metin, 0 veya boş dizi yaz.`;
-async function libraryTitles(): Promise<string[]> { const { data } = await (await db()).from("visual_assets").select("title").eq("status", "onaylandi").order("created_at", { ascending: false }).limit(80); return [...new Set((data ?? []).map((x) => x.title as string))]; }
-export async function buildPrompt(f: ActForm, ctx: Ctx | null, avoid: string[] = []) {
+async function libraryTitles(): Promise<string[]> { const { data } = await (await db()).from("visual_assets").select("title").neq("status", "reddedildi").eq("style", "cizgi").order("created_at", { ascending: false }).limit(150); return [...new Set((data ?? []).map((x) => x.title as string))]; }
+export async function buildPrompt(f: ActForm, ctx: Ctx | null, avoid: string[] = [], batch = false) {
   const cat = ACT_CATEGORIES.find((c) => c[0] === f.kategori)!, [titles, draw] = await Promise.all([f.format === "sinif" ? [] : libraryTitles(), imageProvider()]);
   return `Aşağıdaki seçimlere göre tek bir okul öncesi etkinliği tasarla.
 Yaş grubu: ${AGES[f.yas]}. Öğrenme alanı: ${f.alan}. Kategori: ${cat[1]}. Süre: ${DURATIONS[f.sure]}. Biçim: ${FORMATS[f.format]}.
 Malzeme tercihi: ${f.malzeme.map((m) => MATERIAL_PREFS[m]).join(", ") || "belirtilmedi"}. Ek tercihler: ${f.ek.map((e) => EXTRAS[e]).join(", ") || "belirtilmedi"}.
 ${veri(`Konu: ${f.konu}. Öğretmenin notu: ${f.not || "yok"}`)}
 Yaşa göre: ${{ "36-48": "en çok 6 kısa adım, tek yönerge, somut nesne, en çok 25 dakika", "48-60": "en çok 8 adım, basit karşılaştırma ve tahmin, en çok 35 dakika", "60-72": "en çok 10 adım, planlama, neden-sonuç ve kayıt tutma, en çok 45 dakika" }[f.yas]}. Adımların dakikaları toplamı süreye eşit olsun.
-${f.malzeme.includes("yok") ? "materials boş dizi olsun.\n" : ""}${f.format === "sinif" ? "printable_materials boş dizi olsun." : `printable_materials: çocuğun gerçekten kullanacağı 1-3 sayfa. ${KIND_NOTES}${draw ? "\nBütün sayfalarda toplam en çok 8 farklı çizim kullan. Aynı nesneye her yerde birebir aynı adı ver ki çizim yeniden kullanılsın. Çizim adına \"çizimi\", \"resmi\" veya sayfa adı ekleme." : `\nYeni çizim üretilemiyor. Yalnızca gozlem, deney veya ciz türlerini kullan${titles.length ? "; başka tür seçersen image alanlarına yalnızca hazır çizim adlarını yaz" : ""}.`}${titles.length ? `\nHazır çizimler (uygunsa aynı adla kullan): ${titles.join("; ")}.` : ""}`}
-cover_subject: kapak için tek cümlelik sade sahne; belirli bir kişi betimleme. seo.title en çok 60, seo.description en çok 155 karakter.
+${f.malzeme.includes("yok") ? "materials boş dizi olsun.\n" : ""}${f.format === "sinif" ? "printable_materials boş dizi olsun." : `printable_materials: çocuğun gerçekten kullanacağı 1-3 sayfa. ${KIND_NOTES}${draw ? `\nBütün sayfalarda toplam ${batch ? "4-6 farklı çizim kullan; boyama türünü yalnızca konu gerçekten gerektiriyorsa seç" : "en çok 8 farklı çizim kullan"}. Aynı nesneye her yerde birebir aynı adı ver ki çizim yeniden kullanılsın. Çizim adına "çizimi", "resmi" veya sayfa adı ekleme. Çizimler siyah-beyazdır: image alanına renk adı ve "renkli" yazma; tek başına tanınan, somut ve çizmesi kolay nesneler seç; üzerinde yazı, harf veya rakam bulunan nesne ve soyut kavram seçme.` : `\nYeni çizim üretilemiyor. Yalnızca gozlem, deney veya ciz türlerini kullan${titles.length ? "; başka tür seçersen image alanlarına yalnızca hazır çizim adlarını yaz" : ""}.`}${titles.length ? `\nHazır çizimler (uygunsa aynı adla kullan): ${titles.join("; ")}.` : ""}`}
+cover_subject: kapak için 4-12 sözcükle tek ve sade bir sahne; içinde yazı olmasın; belirli bir kişi betimleme. seo.title en çok 60, seo.description en çok 155 karakter.
 ${avoid.length ? `Şu etkinliklerden belirgin biçimde farklı bir fikir seç: ${veri(avoid.slice(0, 40).join("; "))}\n` : ""}Resmî program kayıtları (yalnızca bunlardan, en çok 3 çıktı ve en çok 5 program öğesi seç):
 ${ctx ? veri(JSON.stringify({ ogrenmeCiktilari: ctx.outcomes.map((o) => ({ kod: o.code, ifade: o.title, surecBilesenleri: o.components.map((c) => `${c.code}) ${c.title}`) })), programOgeleri: ctx.items.map((i) => `${i.code || i.name}: ${i.name}`) })) : "Doğrulanmış kayıt yok. maarif_mappings ve program_item_codes boş dizi olsun."}`;
 }
 export async function generateActivity(f: ActForm, o: { batch?: string; avoid?: string[] } = {}): Promise<Result<{ id: string; quality: Quality; rejected: string[] }>> {
-  const ctx = await curriculumContext(f), prompt = await buildPrompt(f, ctx, o.avoid);
+  const ctx = await curriculumContext(f), prompt = await buildPrompt(f, ctx, o.avoid, !!o.batch);
   const r = await runAi("etkinlik", prompt, (t, last) => {
     const p = aiSchema.safeParse(parseJson(t)); if (!p.success) throw new RepairError(p.error.issues.slice(0, 8).map((i) => `${i.path.join(".")}: ${i.message}`).join("\n"));
     const x = toData(p.data, f, ctx); if (x.title.length < 3) throw new RepairError("Başlık boş.");

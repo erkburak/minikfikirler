@@ -54,7 +54,7 @@ async function rest(req, url, body, role, uid) {
       return { data: scalar ? (rows[0][name] === "" ? null : rows[0][name]) : rows };
     }
     const p = [...url.searchParams], g = (k) => url.searchParams.get(k), t = `public.${id(name)}`, w = where(p);
-    const cols = !g("select") || g("select") === "*" ? "*" : g("select").split(",").map((c) => id(c.trim())).join(",");
+    const cols = !g("select") || g("select") === "*" ? "*" : g("select").split(",").map((c) => { const j = c.trim().match(/^(\w+):(\w+)((?:->>?\w+)+)$/); return j ? `${id(j[2])}${j[3].replace(/(->>?)(\w+)/g, "$1'$2'")} as ${id(j[1])}` : id(c.trim()); }).join(",");
     let rows, count;
     if (req.method === "GET" || req.method === "HEAD") {
       if (prefer.includes("count=exact")) count = Number((await tx.query(`select count(*) n from ${t}${w}`)).rows[0].n);

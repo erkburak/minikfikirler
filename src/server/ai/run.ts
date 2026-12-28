@@ -54,16 +54,18 @@ export async function runAi<T>(feature: string, prompt: string, parse: (t: strin
       try { if (!r.text.trim()) throw new Error("Boş yanıt"); const data = parse(o.raw ? r.text.trim() : stripCodes(r.text.trim()), i >= tries); await finish({ ...use, status: "ok" }); return { ok: true, data, log: Number(log) }; }
       catch (e) { if (i >= tries) throw e; ask = `${prompt}\n\nÖnceki yanıtın kullanılamadı. Şu sorunları gidererek baştan yaz:\n${(e instanceof RepairError ? e.message : "Yanıt istenen yapıda değildi.").slice(0, 1500)}`; }
     }
-  } catch (e) { console.error("[ai]", feature, (e as Error).message); await finish({ ...use, status: "error", error: (e as Error).message.slice(0, 300) }); return { ok: false, error: "Yardımcı uygun bir yanıt üretemedi. Hakkınızdan düşülmedi; biraz sonra tekrar deneyin." }; }
+  } catch (e) { console.error("[ai]", feature, (e as Error).message); await finish({ ...use, status: "error", error: (e as Error).message.slice(0, 300) }); return { ok: false, error: quota(e, v.staff) ?? "Yardımcı uygun bir yanıt üretemedi. Hakkınızdan düşülmedi; biraz sonra tekrar deneyin." }; }
 }
+/** Bakiye veya kota hatasını yönetime açıkça söyler; öğretmene genel ileti gider. */
+const quota = (e: unknown, staff: boolean) => staff && /HTTP (402|429)|quota|billing|credit|insufficient/i.test((e as Error).message) ? "Yapay zekâ sağlayıcısı isteği bakiye veya kota nedeniyle geri çevirdi. Sağlayıcı hesabınızdaki bakiyeyi kontrol edin." : null;
 /** Tek görsel üretir ve maliyetini kaydeder. */
 export async function runImage(prompt: string, activity: string | null, batch?: string, /** Yönetimin kütüphane çizimi kişisel sınıra takılmaz. */ library = false): Promise<Result<{ bytes: Uint8Array; model: string }>> {
   const v = await activeViewer(); if (!v) return { ok: false, error: "Oturumunuz kapanmış. Tekrar giriş yapın." }; if (!v.premium) return { ok: false, error: "Çizim üretimi Premium üyelere açık." };
   const s = service(), p = await imageProvider(); if (!s || !p) return { ok: false, error: "Çizim üretimi kapalı. Kütüphaneden seçebilir veya kendi çiziminizi yükleyebilirsiniz." };
   const l = (await getSettings()).ai_limitler, { data: log, error } = await s.rpc("reserve_ai_usage", { p_user: v.profile.id, p_feature: "gorsel", p_provider: p.provider, p_model: p.model, p_user_daily: (batch || library) && v.staff ? 1_000_000 : l.gorsel_gunluk, p_user_monthly: (batch || library) && v.staff ? 1_000_000 : l.gorsel_aylik, p_global_daily: l.genel_gunluk, p_global_monthly: l.genel_aylik });
   if (error) return { ok: false, error: (limitError(error.message, l) ?? OFF).replace(String(l.kullanici_gunluk), `${l.gorsel_gunluk} çizim`) };
-  const finish = (x: object) => s.from("ai_usage_logs").update({ activity_id: activity, prompt_version: "cizim-2", ...(batch ? { batch_id: batch } : {}), ...x }).eq("id", log);
+  const finish = (x: object) => s.from("ai_usage_logs").update({ activity_id: activity, prompt_version: "cizim-3", ...(batch ? { batch_id: batch } : {}), ...x }).eq("id", log);
   try { const bytes = await IMAGE_PROVIDERS[p.provider]({ key: p.key, model: p.model, prompt }); await finish({ status: "ok", cost_usd: p.price }); return { ok: true, data: { bytes, model: p.model } }; }
-  catch (e) { console.error("[görsel]", (e as Error).message); await finish({ status: "error", error: (e as Error).message.slice(0, 300) }); return { ok: false, error: "Çizim hazırlanamadı. Hakkınızdan düşülmedi; biraz sonra tekrar deneyin." }; }
+  catch (e) { console.error("[görsel]", (e as Error).message); await finish({ status: "error", error: (e as Error).message.slice(0, 300) }); return { ok: false, error: quota(e, v.staff) ?? "Çizim hazırlanamadı. Hakkınızdan düşülmedi; biraz sonra tekrar deneyin." }; }
 }
 export function parseJson(t: string): unknown { const a = t.indexOf("{"), b = t.lastIndexOf("}"); if (a < 0 || b < a) throw new Error("JSON yok"); return JSON.parse(t.slice(a, b + 1)); }
