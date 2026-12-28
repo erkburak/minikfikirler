@@ -73,7 +73,7 @@ sorun alanına en çok 12 sözcük yaz; iyi ise boş bırak.`, (t) => { const p 
 /** `path` taşıyan başarısız çizim kaydedilmiştir; ücreti ödendiği için atılmaz, kullanma kararı insana kalır. */
 export type Drawn = { drawn: { subject: string; path: string; uyari?: string }[]; failed: { subject: string; why: string; path?: string }[] };
 /** En çok dört konu. Önce kütüphane aranır; kalanlar tek görselde üretilip kesilir. `keep`: zayıf bulunan çizim de uyarısıyla yerleştirilir. */
-export async function drawSubjects(uid: string, subjects: string[], o: { activity: string | null; batch?: string; style?: Style; tags?: string[]; force?: boolean; library?: boolean; keep?: boolean }): Promise<Result<Drawn>> {
+export async function drawSubjects(uid: string, subjects: string[], o: { activity: string | null; batch?: string; style?: Style; tags?: string[]; force?: boolean; keep?: boolean }): Promise<Result<Drawn>> {
   const style = o.style ?? "cizgi", drawn: Drawn["drawn"] = [], failed: Drawn["failed"] = [], left: string[] = [], s = await db();
   for (const subject of [...new Set(subjects.map((x) => x.trim()).filter(Boolean))].slice(0, 4)) {
     // search_text etiketleri de içerir; bu yüzden ad ayrıca birebir karşılaştırılır.
@@ -81,7 +81,7 @@ export async function drawSubjects(uid: string, subjects: string[], o: { activit
     if (hit) drawn.push({ subject, path: hit.path }); else left.push(subject);
   }
   if (!left.length) return { ok: true, data: { drawn, failed } }; const grid = left.length > 1, names = left.map(drawName);
-  const r = await runImage(grid ? gridPrompt(names, style) : `${style === "cizgi" ? LINE : COLOR}\nKonu: ${names[0]}`, o.activity, o.batch, o.library); if (!r.ok) return drawn.length ? { ok: true, data: { drawn, failed: left.map((subject) => ({ subject, why: r.error })) } } : r;
+  const r = await runImage(grid ? gridPrompt(names, style) : `${style === "cizgi" ? LINE : COLOR}\nKonu: ${names[0]}`, o.activity, o.batch); if (!r.ok) return drawn.length ? { ok: true, data: { drawn, failed: left.map((subject) => ({ subject, why: r.error })) } } : r;
   let parts: (Uint8Array | null)[]; try { parts = grid ? await splitGrid(r.data.bytes, left.length, style) : [style === "cizgi" ? await toLine(r.data.bytes) : r.data.bytes]; } catch { return { ok: false, error: "Çizim bir görsel olarak açılamadı." }; }
   const have = left.flatMap((subject, i) => { if (!parts[i]) failed.push({ subject, why: "Çizim diğerlerinden temiz ayrılamadı" }); return parts[i] ? [{ subject, bytes: parts[i]! }] : []; }), checks = have.length ? await checkDrawings(have.map((h) => h.bytes), have.map((h) => drawName(h.subject)), style, o) : null;
   for (const [i, h] of have.entries()) {

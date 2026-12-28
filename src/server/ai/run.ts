@@ -43,7 +43,7 @@ export async function runAi<T>(feature: string, prompt: string, parse: (t: strin
   const v = await activeViewer(); if (!v) return { ok: false, error: "Oturumunuz kapanmış. Tekrar giriş yapın." };
   if (!v.premium) return { ok: false, error: "Yapay zekâ yardımcısı Premium üyelere açık." };
   const s = service(), p = await activeProvider(); if (!s || !p) return { ok: false, error: OFF };
-  const l = (await getSettings()).ai_limitler, big = 1_000_000, { data: log, error } = await s.rpc("reserve_ai_usage", { p_user: v.profile.id, p_feature: feature, p_provider: p.provider, p_model: p.model, p_user_daily: o.aux || (o.batch && v.staff) ? big : l.kullanici_gunluk, p_user_monthly: o.aux || (o.batch && v.staff) ? big : l.kullanici_aylik, p_global_daily: l.genel_gunluk, p_global_monthly: l.genel_aylik });
+  const l = (await getSettings()).ai_limitler, big = 1_000_000, { data: log, error } = await s.rpc("reserve_ai_usage", { p_user: v.profile.id, p_feature: feature, p_provider: p.provider, p_model: p.model, p_user_daily: o.aux || v.staff ? big : l.kullanici_gunluk, p_user_monthly: o.aux || v.staff ? big : l.kullanici_aylik, p_global_daily: l.genel_gunluk, p_global_monthly: l.genel_aylik });
   if (error) { const m = limitError(error.message, l); if (!m) console.error("[ai]", error.message); return { ok: false, error: m ?? OFF }; }
   const finish = async (x: object) => { const { error: e } = await s.from("ai_usage_logs").update({ prompt_version: o.promptVersion ?? "", ...(o.batch ? { batch_id: o.batch } : {}), ...(o.activity ? { activity_id: o.activity } : {}), ...x }).eq("id", log); if (e) console.error("[ai kayıt]", e.message); };
   let use: object = ref ? { curriculum_version_id: ref.version, outcome_codes: ref.codes } : {}, input = 0, output = 0, ask = prompt; const tries = o.schema ? 2 : 1;
@@ -59,10 +59,10 @@ export async function runAi<T>(feature: string, prompt: string, parse: (t: strin
 /** Bakiye veya kota hatasını yönetime açıkça söyler; öğretmene genel ileti gider. */
 const quota = (e: unknown, staff: boolean) => staff && /HTTP (402|429)|quota|billing|credit|insufficient/i.test((e as Error).message) ? "Yapay zekâ sağlayıcısı isteği bakiye veya kota nedeniyle geri çevirdi. Sağlayıcı hesabınızdaki bakiyeyi kontrol edin." : null;
 /** Tek görsel üretir ve maliyetini kaydeder. */
-export async function runImage(prompt: string, activity: string | null, batch?: string, /** Yönetimin kütüphane çizimi kişisel sınıra takılmaz. */ library = false): Promise<Result<{ bytes: Uint8Array; model: string }>> {
+export async function runImage(prompt: string, activity: string | null, batch?: string): Promise<Result<{ bytes: Uint8Array; model: string }>> {
   const v = await activeViewer(); if (!v) return { ok: false, error: "Oturumunuz kapanmış. Tekrar giriş yapın." }; if (!v.premium) return { ok: false, error: "Çizim üretimi Premium üyelere açık." };
   const s = service(), p = await imageProvider(); if (!s || !p) return { ok: false, error: "Çizim üretimi kapalı. Kütüphaneden seçebilir veya kendi çiziminizi yükleyebilirsiniz." };
-  const l = (await getSettings()).ai_limitler, { data: log, error } = await s.rpc("reserve_ai_usage", { p_user: v.profile.id, p_feature: "gorsel", p_provider: p.provider, p_model: p.model, p_user_daily: (batch || library) && v.staff ? 1_000_000 : l.gorsel_gunluk, p_user_monthly: (batch || library) && v.staff ? 1_000_000 : l.gorsel_aylik, p_global_daily: l.genel_gunluk, p_global_monthly: l.genel_aylik });
+  const l = (await getSettings()).ai_limitler, { data: log, error } = await s.rpc("reserve_ai_usage", { p_user: v.profile.id, p_feature: "gorsel", p_provider: p.provider, p_model: p.model, p_user_daily: v.staff ? 1_000_000 : l.gorsel_gunluk, p_user_monthly: v.staff ? 1_000_000 : l.gorsel_aylik, p_global_daily: l.genel_gunluk, p_global_monthly: l.genel_aylik });
   if (error) return { ok: false, error: (limitError(error.message, l) ?? OFF).replace(String(l.kullanici_gunluk), `${l.gorsel_gunluk} çizim`) };
   const finish = (x: object) => s.from("ai_usage_logs").update({ activity_id: activity, prompt_version: "cizim-3", ...(batch ? { batch_id: batch } : {}), ...x }).eq("id", log);
   try { const bytes = await IMAGE_PROVIDERS[p.provider]({ key: p.key, model: p.model, prompt }); await finish({ status: "ok", cost_usd: p.price }); return { ok: true, data: { bytes, model: p.model } }; }

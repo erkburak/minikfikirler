@@ -137,7 +137,7 @@ export async function drawBatch(activity: string, subjects: string[]): Promise<R
 /** Yönetim: etkinlikten bağımsız, ortak kütüphane için çizim. Hepsi onay bekler. */
 export async function drawLibrary(subjects: string[], tag: string): Promise<Result<Drawn>> {
   const v = await admin(); if (!v) return err(NO); const p = z.object({ subjects: z.array(z.string().trim().min(2).max(120)).min(1).max(4), tag: z.string().trim().max(40) }).safeParse({ subjects, tag }); if (!p.success) return err("Çizim konularını kontrol edin.");
-  return drawSubjects(v.profile.id, p.data.subjects, { activity: null, library: true, tags: p.data.tag ? [p.data.tag] : [] });
+  return drawSubjects(v.profile.id, p.data.subjects, { activity: null, tags: p.data.tag ? [p.data.tag] : [] });
 }
 export async function setVisuals(paths: string[], status: "onaylandi" | "reddedildi"): Promise<Result<number>> {
   const v = await activeViewer(); if (!v?.staff) return err(NO); const p = z.object({ paths: z.array(z.string().max(200)).min(1).max(200), status: z.enum(["onaylandi", "reddedildi"]) }).safeParse({ paths, status }); if (!p.success) return err("Önce görsel seçin.");
