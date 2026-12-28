@@ -7,7 +7,7 @@ export const PLAN_TOPICS: PlanTopic[] = [
   L(A, "Fen", "duyusal-etkinlikler", "Sebzelerin dokusu", "Bez torbaya konan büyük sebzelere dokunarak tahmin: pürüzlü mü, düz mü? Büyük kartlarla eşini bulma."),
   L(C, "Matematik", "matematik-ve-mantik", "Örüntü yolu", "Sınıfta bir köprü kuruluyor; köprüden geçmek için adım, alkış ve nesne örüntüsünü sürdürmek gerekiyor. Çocuklar kendi örüntü kuralını icat eder."),
   L(B, "Sosyal", "sosyal-ve-duygusal-gelisim", "Duygu hava durumu", "Her duygu bir hava olayıyla anlatılır; çocuklar bugünkü iç havalarını seçip nedenini anlatır. Duygular doğru ya da yanlış sayılmaz."),
-  L(A, "Matematik", "matematik-ve-mantik", "Büyük ve küçük", "Dev ayı ile minik fare kahvaltı hazırlıyor; tabak, bardak ve şapkaları kime uygunsa ona götürüyorlar. İki gruplu kes-yapıştır."),
+  L(A, "Matematik", "matematik-ve-mantik", "Büyük ve küçük", "Dev ayı ile minik fare kahvaltı hazırlıyor; tabak, bardak ve şapkaları kime uygunsa ona götürüyorlar. Sayfada doğası gereği büyük ve küçük canlılar (fil, balina, karınca, uğur böceği) iki gruba ayrılsın."),
   L(C, "Fen", "stem-ve-kesif", "Köprü tasarlayalım", "Oyuncak arabanın karşıya geçmesi için yalnızca kâğıt ve karton kullanılır. Önce tahmin, sonra deneme, sonra güçlendirme; deney sayfasıyla kayıt."),
   L(B, "Türkçe", "dil-ve-iletisim", "Yarım kalan masal", "Bir masal en heyecanlı yerinde durur; çocuklar resimleri sıralar ve sonunu kendileri kurar. Hikâye sıralama sayfası dört sahneli olsun."),
   L(A, "Sosyal", "sosyal-ve-duygusal-gelisim", "Günlük rutinlerim", "Oyuncak ayı sabah ne yapacağını unutmuş; çocuklar uyanma, yıkanma, kahvaltı ve giyinme kartlarıyla ona yardım eder."),
