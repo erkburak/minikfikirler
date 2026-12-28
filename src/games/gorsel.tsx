@@ -16,7 +16,9 @@ export const Foto = ({ k, yedek, className }: { k: string; yedek?: string; class
 /** Bulunan nesnenin söylenecek adı; büyüklük, yön veya parça sorularında ad söylenmez. */
 export const adi = (p?: Pic) => { const a = p?.art ? ART[p.art] : undefined; return a && p!.label === a.name && !["duygu", "ozel", "vucut"].includes(a.group) && p!.crop === undefined && p!.yari === undefined && !p!.scale && !p!.rot && !p!.flip && !p!.tint ? evet(a.name) : undefined; };
 /** Oyun başlamadan indirilecek çizimler */
-export const cizimleri = (p: Pic): string[] => [...(p.foto ? [cizimUrl(p.foto, { yedek: p.art })] : p.art ? [cizimUrl(p.art, { golge: p.mode === "golge", renk: p.tint && RENKLER.has(p.tint) ? p.tint : undefined })] : []), ...[p.many?.art, ...Object.values(p.yer?.at ?? {}), ...(p.sahne?.items.map((i) => i.art) ?? []), ...(p.yol ? ["tavsan", ...p.yol.cells.map((c) => c.art)] : [])].flatMap((a) => (a ? [cizimUrl(a)] : []))];
+/** Konum resmindeki eşya: [çizim, soldan uzaklık, boy] */
+const yerEsya = ({ base, at }: NonNullable<Pic["yer"]>): [string, number, number] => (base === "masa" ? ["masa", 1, 68] : at.icinde ? ["kutu-acik", 0, 70] : ["kutu-on", 5, 60]);
+export const cizimleri = (p: Pic): string[] => [...(p.foto ? [cizimUrl(p.foto, { yedek: p.art })] : p.art ? [cizimUrl(p.art, { golge: p.mode === "golge", renk: p.tint && RENKLER.has(p.tint) ? p.tint : undefined })] : []), ...(p.yer ? [cizimUrl(yerEsya(p.yer)[0], { yedek: p.yer.base })] : []), ...[p.many?.art, ...Object.values(p.yer?.at ?? {}), ...(p.sahne?.items.map((i) => i.art) ?? []), ...(p.yol ? ["tavsan", ...p.yol.cells.map((c) => c.art)] : [])].flatMap((a) => (a ? [cizimUrl(a)] : []))];
 const ARROW: Record<Dir, [typeof ArrowUp, number, number]> = { yukari: [ArrowUp, 0, -1], asagi: [ArrowDown, 0, 1], sag: [ArrowRight, 1, 0], sol: [ArrowLeft, -1, 0] };
 export function PicView({ p, className, solved }: { p: Pic; className?: string; solved?: boolean }) {
   const st = p.rot || p.flip ? { transform: `${p.flip ? "scaleX(-1)" : ""} ${p.rot ? `rotate(${p.rot}deg)` : ""}` } : undefined;
@@ -25,8 +27,9 @@ export function PicView({ p, className, solved }: { p: Pic; className?: string; 
   if (p.foto) return <Foto k={p.foto} yedek={p.art} className={cx("rounded-[2vmin]", className)} />;
   if (p.bar) { const e = 100 * p.bar; return <svg viewBox="0 0 104 14" className={className} aria-hidden><path d={`M2 3h${e - 12}v8H2z`} fill={p.tint} stroke="#3B3A4A" strokeWidth={0.8} /><path d={`M${e - 10} 3l11 4-11 4z`} fill="#F6D9AE" stroke="#3B3A4A" strokeWidth={0.8} strokeLinejoin="round" /><path d={`M${e - 3} 5.6l4 1.4-4 1.4z`} fill="#3B3A4A" /></svg>; }
   if (p.yer) {
-    const { base, at } = p.yer, inside = Object.entries(at).filter(([k]) => k === "icinde"), rest = Object.entries(at).filter(([k]) => k !== "icinde"), put = ([k, a]: [string, string]) => { const [x, y] = PLACE[base][k as Yer]!; return <Cizim key={k} art={a} x={x} y={y} s={30} yer />; };
-    return <svg viewBox="0 0 102 92" className={className} aria-hidden>{inside.map(put)}{base === "masa" ? <g fill="#C98F5A" stroke="#3B3A4A" strokeWidth={1.4}><rect x={4} y={46} width={62} height={7} rx={2} /><rect x={9} y={53} width={5} height={35} /><rect x={56} y={53} width={5} height={35} /></g> : <g fill="#D9A566" stroke="#3B3A4A" strokeWidth={1.4} strokeLinejoin="round"><rect x={8} y={48} width={54} height={40} rx={2} />{inside.length ? <path d="M8 48l-6 10M62 48l6 10" fill="none" strokeWidth={3} /> : <rect x={5} y={45} width={60} height={8} rx={2} />}</g>}{rest.map(put)}</svg>;
+    // Altında ve içinde duran nesne eşyanın arkasında kalır; ötekiler önünde
+    const { base, at } = p.yer, l = Object.entries(at) as [Yer, string][], arkada = (k: Yer) => k === "icinde" || k === "altinda", koy = ([k, a]: [Yer, string]) => { const [x, y] = PLACE[base][k]!; return <Cizim key={k} art={a} x={x} y={y} s={30} yer />; }, [esya, x, s] = yerEsya(p.yer);
+    return <svg viewBox="0 0 102 92" className={className} aria-hidden>{l.filter(([k]) => arkada(k)).map(koy)}<image href={cizimUrl(esya, { yedek: base })} x={x} y={88 - s} width={s} height={s} preserveAspectRatio="xMidYMax meet" />{l.filter(([k]) => !arkada(k)).map(koy)}</svg>;
   }
   if (p.yol) {
     const { n, start, steps, cells } = p.yol, c = 100 / n, pts = steps.reduce<[number, number][]>((l, d) => { const [x, y] = l.at(-1)!; return [...l, [x + ARROW[d][1], y + ARROW[d][2]]]; }, [start]);

@@ -28,7 +28,7 @@ export type Round = { snd?: string } & (
   | { t: "iz"; ask: string; kim: string; hedef: string; yol: [number, number][]; pay: number }
   | { t: "zil"; ask: string; dizi: number[]; n: number });
 /** 102×92 kutuda nesnenin yeri (sol, üst); nesne 30 birimdir. */
-export const PLACE: Record<"masa" | "kutu", Partial<Record<Yer, [number, number]>>> = { masa: { ustunde: [20, 15], altinda: [20, 57], yaninda: [69, 59] }, kutu: { icinde: [20, 28], ustunde: [20, 15], yaninda: [67, 59] } };
+export const PLACE: Record<"masa" | "kutu", Partial<Record<Yer, [number, number]>>> = { masa: { ustunde: [20, 18], altinda: [20, 57], yaninda: [69, 59] }, kutu: { icinde: [20, 28], ustunde: [20, 15], yaninda: [67, 59] } };
 /** Yol çizme oyunu: [kim, nereye, yönerge] */
 const GIDIS: [string, string, string][] = [["tavsan", "havuc", "Tavşanı havucuna götürelim"], ["ari", "cicek", "Arıyı çiçeğe ulaştıralım"], ["araba", "ev", "Arabayı eve götürelim"], ["kopek", "top", "Köpeği topuna ulaştıralım"], ["roket", "ay", "Roketi Ay'a uçuralım"], ["balik", "gemi", "Balığı geminin yanına götürelim"], ["kelebek", "cicek", "Kelebeği çiçeğe ulaştıralım"], ["otobus", "agac", "Otobüsü ağacın yanına götürelim"]];
 /** Çizgi öncesi hareketler: 0 yumuşak dalga, 1 sık dalga ve köşeli yol, 2 halkalı ve sarmal yol */
@@ -47,6 +47,8 @@ const R = Math.random, A = (art: string, o: Partial<Pic> = {}): Pic => ({ art, l
 export const YONLU = ["araba", "gemi", "ucak", "tren", "balina", "salyangoz", "kus", "balik", "otobus"], low = (t: string) => t.toLocaleLowerCase("tr"), nm = (a: string) => low(ART[a].name);
 const POOL = Object.keys(ART).filter((k) => !["bayrak", "agac_kis", "korkmus"].includes(k)), OBJ = artsIn("meyve", "tasit", "hayvan", "deniz", "esya", "doga");
 export const COL: [string, string][] = [["kırmızı", "#E5484D"], ["mavi", "#3F7FD0"], ["sarı", "#F9CF3A"], ["yeşil", "#4CA65A"], ["turuncu", "#F28B36"], ["mor", "#8656B0"], ["pembe", "#F28FB0"]];
+/** Renkli Ziller: soldan sağa zil renkleri */
+export const ZIL_RENK = [0, 2, 3, 1, 5].map((i) => COL[i]);
 export const SH: [ShapeKind, string, string][] = [["daire", "Daire", "#F9C35C"], ["ucgen", "Üçgen", "#8CCBE8"], ["dikdortgen", "Kare", "#F2A0B5"], ["yildiz", "Yıldız", "#9BD0A0"], ["kalp", "Kalp", "#E5605A"], ["altigen", "Altıgen", "#C9B2E6"]];
 const STORIES: [string, string][][] = [
   [["bulut", "Gökyüzü bulutlandı"], ["yagmur", "Yağmur yağdı"], ["gunes", "Güneş açtı"], ["cicek", "Çiçek büyüdü"]], [["gunes", "Sabah uyandık"], ["sabun", "Ellerimizi yıkadık"], ["elma", "Kahvaltı yaptık"], ["otobus", "Okula gittik"]],

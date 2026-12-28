@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Play, Volume2 } from "lucide-react";
 import { ArtSvg } from "@/components/ui";
 import { cx } from "@/lib/utils";
-import { COL, type Pic, type Round } from "./engine";
+import { type Pic, type Round, ZIL_RENK } from "./engine";
 import { adi, Cizim, Foto, PicView } from "./gorsel";
 import { bekle, bitince, efekt, soyle, zilCal } from "./ses";
 import { ANLATALIM, BASKA, BIR_DAHA, cizimUrl, SAYALIM, SAYILAR, SIRA_SIZDE } from "./varlik";
@@ -135,7 +135,7 @@ function Iz({ r, fb, done }: RP<"iz">) {
 
 /** Önce ezgi çalınır, sonra sınıf aynı sırayla zillere dokunur. */
 function Zil({ r, fb, done }: RP<"zil">) {
-  const [yan, setYan] = useState(-1), [say, setSay] = useState(0), [mod, setMod] = useState<"dinle" | "cal" | "bitti">("dinle"), canli = useRef(0), renk = [0, 2, 3, 1, 5].map((i) => COL[i]);
+  const [yan, setYan] = useState(-1), [say, setSay] = useState(0), [mod, setMod] = useState<"dinle" | "cal" | "bitti">("dinle"), canli = useRef(0), renk = ZIL_RENK;
   const vur = (i: number) => { zilCal(i); setYan(i); void bekle(380).then(() => setYan((y) => (y === i ? -1 : y))); };
   const goster = async (ilk: boolean) => { const ben = ++canli.current, dur = () => canli.current !== ben; setMod("dinle"); setSay(0); await bekle(ilk ? 80 : 900); await Promise.race([bitince(), bekle(8000)]); for (const i of r.dizi) { if (dur()) return; vur(i); await bekle(760); } if (dur()) return; setMod("cal"); void soyle(SIRA_SIZDE, { kayitli: true }); };
   useEffect(() => { const t = setTimeout(() => void goster(true), 0); return () => { clearTimeout(t); canli.current++; }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
