@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { Result } from "@/lib/utils";
 import { AiError } from "../ai/providers";
 import { imageProvider, runImage } from "../ai/run";
-import { duzelt, efektUret, mp3, sessizliktenBol, SESLENDIRME, type Okuma, type Ses } from "../ai/ses";
+import { duzelt, efektUret, mp3, okumaSuresi, sessizliktenBol, SESLENDIRME, type Ses } from "../ai/ses";
 import { getViewer } from "../auth";
 import { MINIK_ORNEK } from "../minik-ornek";
 import { CIZIMLER, cizimYonergesi, eksikIsler, kenarSil, kes, type CizimIsi } from "../oyun-cizim";
@@ -54,15 +54,18 @@ export async function sesUret(x: z.input<typeof adimSema>): Promise<Result<Adim>
   const v = await admin(); if (!v) return NO; const p = adimSema.safeParse(x); if (!p.success) return err("Geçersiz istek."); const ayar = await sesAyari(), P = SESLENDIRME[ayar.saglayici], key = await sesAnahtari(ayar.saglayici); if (!key) return err("Seslendirme için önce API anahtarını kaydedin.");
   const [var_, h] = await Promise.all([varliklar("ses"), harcanan()]), varlar = new Set(var_.filter((c) => !p.data.yeniden || c.key.startsWith("efekt-") || (c.voice === ayar.ses && c.model === ayar.model)).map((c) => c.key)), atla = new Set(p.data.atla), sec = p.data.yalniz && new Set(p.data.yalniz), gerek = (k: string) => !atla.has(k) && (sec ? sec.has(k) : !varlar.has(k)), soz = SOZLER.filter((s) => gerek(s.key)), sayi = SAYI_SESLERI.some((s) => gerek(s.key)), efektler = ayar.saglayici === "elevenlabs" ? EFEKTLER.filter((e) => gerek(e.key)) : [], toplam = soz.length + (sayi ? SAYI_SESLERI.length : 0) + efektler.length;
   const cevap = (o: Partial<Adim>): Result<Adim> => ({ ok: true, data: { hazir: 0, kalan: toplam, harcanan: h.usd, kur: h.kur, yapilan: [], olmadi: 0, ...o } }); if (!toplam) return cevap({});
-  const grup = soz.slice(0, 36), tahmin = grup.reduce((t, s) => t + P.fiyat(ayar.model, s.metin.length), 0) + 0.002; if (h.usd + tahmin > p.data.butce / h.kur) return cevap({ dur: "Bütçe sınırına gelindi." });
-  const oku = (metin: string) => P.oku({ key, model: ayar.model, ses: ayar.ses, tarz: ayar.tarz, metin }), olmadi: string[] = [], yapilan: string[] = []; let usd = 0, hazir = 0, son = "", ustuste = 0;
-  const yaz = async (k: string, metin: string, pcm: Int16Array) => { const d = duzelt(pcm), m = mp3(d); if (m.ms < 150 || m.ms > 20_000 || !(await kaydet({ kind: "ses", key: k, title: metin, bytes: m.bytes, ms: m.ms, provider: ayar.saglayici, model: ayar.model, voice: ayar.ses }))) olmadi.push(k); else hazir++; };
-  type Is = { keys: string[]; yap: () => Promise<Okuma>; bitir: (o: Okuma) => Promise<void> }; const isler: Is[] = grup.map((s) => ({ keys: [s.key], yap: () => oku(s.okunan), bitir: (o) => yaz(s.key, s.metin, o.pcm) }));
-  if (sayi) isler.unshift({ keys: SAYI_SESLERI.map((s) => s.key), yap: () => oku(SAYI_SESLERI.map((s) => `${s.metin}.`).join(ayar.saglayici === "gemini" ? " <long pause> " : " ... ")), bitir: async (o) => { const l = sessizliktenBol(o.pcm, SAYI_SESLERI.length); if (!l) { olmadi.push(...SAYI_SESLERI.map((s) => s.key)); return; } for (const [i, s] of SAYI_SESLERI.entries()) await yaz(s.key, s.metin, l[i]); } });
-  if (!grup.length || efektler.length < 6) isler.push(...efektler.slice(0, 8).map((e): Is => ({ keys: [e.key], yap: () => efektUret(key, e.tarif), bitir: (o) => yaz(e.key, e.metin, o.pcm) })));
+  const gemini = ayar.saglayici === "gemini", grup = soz.slice(0, gemini ? 96 : 36), tahmin = grup.reduce((t, s) => t + P.fiyat(ayar.model, s.metin.length), 0) + 0.002; if (h.usd + tahmin > p.data.butce / h.kur) return cevap({ dur: "Bütçe sınırına gelindi." });
+  const bas = Date.now(), olmadi: string[] = [], yapilan: string[] = []; let usd = 0, hazir = 0, son = "", ustuste = 0;
+  const oku = async (metin: string) => { const o = await P.oku({ key, model: ayar.model, ses: ayar.ses, tarz: ayar.tarz, metin }); usd += o.usd; return o.pcm; };
+  type Soz = { key: string; metin: string; okunan: string }; const yaz = async (s: { key: string; metin: string }, pcm: Int16Array) => { const m = mp3(duzelt(pcm)); if (m.ms < 150 || m.ms > 20_000 || !(await kaydet({ kind: "ses", key: s.key, title: s.metin, bytes: m.bytes, ms: m.ms, provider: ayar.saglayici, model: ayar.model, voice: ayar.ses }))) olmadi.push(s.key); else hazir++; bitti.add(s.key); }, bitti = new Set<string>();
+  // Gemini dakikada az sayıda istek kabul eder: sözler gruplar hâlinde tek kayıtta okunur, duraklardan bölünür. Bölme tutmazsa grup küçültülüp yeniden okunur.
+  const paket = async (l: Soz[]): Promise<void> => { if (Date.now() - bas > 220_000) return; const pcm = await oku(l.map((s) => (/[.!?…]$/.test(s.okunan) ? s.okunan : `${s.okunan}.`)).join(" <long pause> ")), b = l.length === 1 ? [pcm] : sessizliktenBol(pcm, l.length, l.map((s) => okumaSuresi(s.okunan))); if (b) { await Promise.all(l.map((s, i) => yaz(s, b[i]))); return; } const y = l.length >> 1; await paket(l.slice(0, y)); await paket(l.slice(y)); };
+  type Is = { keys: string[]; yap: () => Promise<unknown> }; const isler: Is[] = []; for (let i = 0, n = gemini ? 12 : 1; i < grup.length; i += n) { const l = grup.slice(i, i + n); isler.push({ keys: l.map((s) => s.key), yap: gemini ? () => paket(l) : async () => yaz(l[0], await oku(l[0].okunan)) }); }
+  if (sayi) isler.unshift({ keys: SAYI_SESLERI.map((s) => s.key), yap: async () => { const l = sessizliktenBol(await oku(SAYI_SESLERI.map((s) => `${s.metin}.`).join(gemini ? " <long pause> " : " ... ")), SAYI_SESLERI.length); if (l) await Promise.all(SAYI_SESLERI.map((s, i) => yaz(s, l[i]))); } });
+  if (!grup.length || efektler.length < 6) isler.push(...efektler.slice(0, 8).map((e): Is => ({ keys: [e.key], yap: async () => { const o = await efektUret(key, e.tarif); usd += o.usd; await yaz(e, o.pcm); } })));
   try {
-    const kapat = await sesKaydi(v.profile.id, ayar.saglayici, ayar.model), kuyruk = [...isler], isci = async () => { for (let i = kuyruk.shift(); i && ustuste < 4; i = kuyruk.shift()) { yapilan.push(...i.keys); try { const o = await i.yap(); usd += o.usd; await i.bitir(o); ustuste = 0; } catch (e) { ustuste++; son = hata(e); olmadi.push(...i.keys); } } };
-    await Promise.all(Array.from({ length: ayar.saglayici === "gemini" ? 6 : 2 }, isci)); await kapat(usd, hazir ? "ok" : "error", son);
+    const kapat = await sesKaydi(v.profile.id, ayar.saglayici, ayar.model), kuyruk = [...isler], isci = async () => { while (ustuste < 4 && Date.now() - bas < 170_000) { const i = kuyruk.shift(); if (!i) return; yapilan.push(...i.keys); try { await i.yap(); ustuste = 0; } catch (e) { ustuste++; son = hata(e); } olmadi.push(...i.keys.filter((k) => !bitti.has(k))); } };
+    await Promise.all(Array.from({ length: gemini ? 4 : 2 }, isci)); await kapat(usd, hazir ? "ok" : "error", son);
   } catch (e) { return err(hata(e)); }
   return cevap({ hazir, kalan: Math.max(0, toplam - yapilan.length), harcanan: (await harcanan()).usd, yapilan, olmadi: olmadi.length, ...(ustuste >= 4 || (!hazir && son) ? { dur: son } : {}) });
 }

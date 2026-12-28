@@ -14,7 +14,8 @@ async function istek(url: string, init: RequestInit, sure = 60_000): Promise<Res
   for (let i = 0; ; i++) {
     let r: Response; try { r = await fetch(url, { ...init, signal: AbortSignal.timeout(sure), cache: "no-store" }); } catch (e) { if (i < 2 && (e as Error).name !== "TimeoutError") { await new Promise((ok) => setTimeout(ok, 900 * 3 ** i)); continue; } throw new AiError((e as Error).name === "TimeoutError" ? "Yanıt süresi aşıldı" : "Sağlayıcıya ulaşılamadı"); }
     if (r.ok) return r; const j = await r.json().catch(() => ({})), d = j?.detail, m = String(j?.error?.message ?? (typeof d === "string" ? d : d?.message) ?? "bilinmeyen hata").slice(0, 220);
-    if ((r.status === 429 || r.status >= 500) && i < 2 && !/quota|billing|credit/i.test(m)) { await new Promise((ok) => setTimeout(ok, r.status === 429 ? 9000 * (i + 1) : 1200 * 3 ** i)); continue; }
+    // Dakikalık sınırda sağlayıcının söylediği süre kadar beklenir; günlük sınırda beklemenin yararı yok.
+    if ((r.status === 429 || r.status >= 500) && i < (r.status === 429 ? 4 : 2) && !/quota|billing|credit|per day/i.test(m)) { const s = Number(m.match(/retry in ([\d.]+)\s*s/i)?.[1]); await new Promise((ok) => setTimeout(ok, r.status === 429 ? (s > 0 ? Math.min(s + 1 + i, 65) * 1000 : 9000 * (i + 1)) : 1200 * 3 ** i)); continue; }
     throw new AiError(`HTTP ${r.status}: ${m}`, r.status === 429 || r.status >= 500);
   }
 }
@@ -28,7 +29,7 @@ const birim = (m: string, now: Date) => (G_FIYAT[m] ?? [9, 18])[now.toISOString(
 export const SESLENDIRME: Record<string, Saglayici> = {
   gemini: {
     ad: "Gemini (Google)", gizli: "ai:gemini", modeller: [{ id: "gemini-3.8-flash-tts", ad: "Gemini 3.8 Flash TTS", not: "Doğal ses, önerilen" }, { id: "gemini-3.8-flash-lite-tts", ad: "Gemini 3.8 Flash-Lite TTS", not: "Üçte bir daha ucuz" }],
-    fiyat: (m, harf, now = new Date()) => (harf / 13 + 0.4) * 25 * birim(m, now),
+    fiyat: (m, harf, now = new Date()) => (harf / 13 + 1.4) * 25 * birim(m, now), // sözler arasındaki durak da ücrete girer
     sesler: async () => ([["Sulafat", "sıcak"], ["Vindemiatrix", "yumuşak"], ["Leda", "genç"], ["Laomedeia", "neşeli"], ["Aoede", "ferah"], ["Achernar", "sakin"], ["Autonoe", "parlak"], ["Zephyr", "parlak"], ["Kore", "net"], ["Despina", "akıcı"], ["Achird", "arkadaşça"], ["Puck", "neşeli"], ["Sadachbia", "canlı"], ["Iapetus", "net"]] as const).map(([id, not]) => ({ id, ad: id, not })),
     oku: async ({ key, model, ses, tarz, metin }) => {
       const r = await istek(`${GEMINI()}/interactions`, { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key }, body: JSON.stringify({ model, input: [{ type: "user_input", content: [{ type: "text", text: metin, ...(tarz ? { annotations: [{ type: "speech_metadata", style: tarz }] } : {}) }] }], response_format: { type: "audio", mime_type: "audio/l16", sample_rate: HZ }, generation_config: { speech_config: [{ voice: ses }] } }) });
@@ -59,11 +60,15 @@ export function duzelt(p: Int16Array): Int16Array {
   const s = p.slice(Math.max(0, (a - 2) * ENERJI), Math.min(p.length, (z + 7) * ENERJI)), dolu = guc(s).filter((x) => x > esik), rms = Math.sqrt(dolu.reduce((t, x) => t + x * x, 0) / Math.max(1, dolu.length)); let tepe = 1; for (const x of s) tepe = Math.max(tepe, Math.abs(x)); const k = Math.min(4200 / rms, 30_500 / tepe);
   for (let i = 0; i < s.length; i++) s[i] = Math.round(s[i] * k * Math.min(1, i / 120, (s.length - i) / 900)); return s;
 }
-/** Tek kayıtta sırayla okunan kısa sözcükleri aradaki sessizlikten böler. Sayı tutmazsa null: tahminle bölünmez. */
-export function sessizliktenBol(p: Int16Array, n: number): Int16Array[] | null {
+/** Bir sözün yaklaşık okunma süresi, saniye. */
+export const okumaSuresi = (metin: string) => 0.35 + metin.length / 14;
+/** Tek kayıtta sırayla okunan sözleri aradaki sessizlikten böler. Sayı ya da (verildiyse) beklenen süreler tutmazsa null: tahminle bölünmez. */
+export function sessizliktenBol(p: Int16Array, n: number, sure?: number[]): Int16Array[] | null {
   const e = guc(p), top = Math.max(...e, 1), bos = e.map((x) => x < Math.max(top * 0.05, 70));
   for (const enAz of [30, 22, 16, 12, 9, 7]) { const l: Int16Array[] = []; let bas = -1, sus = 0; for (let i = 0; i <= e.length; i++) { const b = i === e.length || bos[i]; if (!b) { if (bas < 0) bas = i; sus = 0; } else if (bas >= 0 && (++sus >= enAz || i === e.length)) { if (i - sus - bas >= 3) l.push(p.slice(Math.max(0, bas - 2) * ENERJI, Math.min(p.length, (i - sus + 5) * ENERJI))); bas = -1; sus = 0; } } const boy = l.map((x) => x.length).sort((a, b) => a - b); // iki sözcük tek parçada kaldıysa o parça ötekilerden çok uzundur
-    if (l.length === n && boy[n - 1] <= boy[(n - 1) >> 1] * 2.2) return l; if (l.length > n) return null; }
+    if (l.length === n && (sure ? uyar(l, sure) : boy[n - 1] <= boy[(n - 1) >> 1] * 2.2)) return l; if (l.length > n) return null; }
   return null;
 }
+/** Her parçanın süresi kendi metninin uzunluğuna uyuyor mu? Birleşen ya da ortadan bölünen söz burada yakalanır. */
+function uyar(l: Int16Array[], sure: number[]) { const o = l.map((x, i) => x.length / HZ / sure[i]), m = [...o].sort((a, b) => a - b)[o.length >> 1]; return m > 0.4 && m < 2.6 && o.every((x) => x > m * 0.5 && x < m * 1.9); }
 export function mp3(p: Int16Array): { bytes: Buffer; ms: number } { const enc = new Mp3Encoder(1, HZ, 64), l: Buffer[] = []; for (let i = 0; i < p.length; i += 1152) l.push(Buffer.from(enc.encodeBuffer(p.subarray(i, i + 1152)))); l.push(Buffer.from(enc.flush())); return { bytes: Buffer.concat(l), ms: Math.round((p.length / HZ) * 1000) }; }

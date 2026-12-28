@@ -4,7 +4,7 @@ vi.mock("server-only", () => ({}));
 import { COL } from "@/games/engine";
 import { RENKLER, SAHNE, YAPBOZ, ZEMINLER } from "@/games/varlik";
 import { ART } from "@/scene/art";
-import { duzelt, mp3, sessizliktenBol } from "@/server/ai/ses";
+import { duzelt, mp3, okumaSuresi, sessizliktenBol } from "@/server/ai/ses";
 import { boya, CIZIMLER, cizimYonergesi, eksikIsler, golgele, ISLER, kenarSil, kes, type CizimIsi } from "@/server/oyun-cizim";
 
 const svg = (w: number, h: number, ic: string, zemin = "#FC03F9") => sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="${zemin}"/>${ic}</svg>`)).png().toBuffer(), is = (o: Partial<CizimIsi> = {}): CizimIsi => ({ tur: "kesme", oran: "1:1", duzen: [2, 2], parcalar: ["a", "b", "c", "d"].map((key) => ({ key, ad: key, konu: key })), ...o });
@@ -47,5 +47,11 @@ describe("ses kayıtları", () => {
   const HZ = 24_000, sin = (sn: number, g = 5000) => Int16Array.from({ length: Math.round(sn * HZ) }, (_, i) => Math.sin(i / 12) * g), bos = (sn: number) => new Int16Array(Math.round(sn * HZ)), bir = (...l: Int16Array[]) => { const o = new Int16Array(l.reduce((t, x) => t + x.length, 0)); let i = 0; for (const x of l) { o.set(x, i); i += x.length; } return o; };
   it("baştaki ve sondaki sessizlik atılır, düzey eşitlenir", () => { const kisik = duzelt(bir(bos(0.8), sin(1, 900), bos(1.2))), gur = duzelt(bir(sin(1, 20000), bos(0.5))); expect(kisik.length / HZ).toBeGreaterThan(0.95); expect(kisik.length / HZ).toBeLessThan(1.3); const tepe = (p: Int16Array) => p.reduce((t, x) => Math.max(t, Math.abs(x)), 0); expect(Math.abs(tepe(kisik) - tepe(gur)) / tepe(gur)).toBeLessThan(0.1); expect(duzelt(bos(1))).toHaveLength(0); });
   it("sayılar sessizlikten bölünür, sayı tutmazsa bölünmez", () => { const p = bir(bos(0.2), sin(0.3), bos(0.6), sin(0.4), bos(0.5), sin(0.35), bos(0.4)); expect(sessizliktenBol(p, 3)).toHaveLength(3); expect(sessizliktenBol(p, 4)).toBeNull(); expect(sessizliktenBol(p, 2)).toBeNull(); });
+  it("grup hâlinde okunan sözler süreleriyle denetlenir: içteki kısa durak sorun olmaz, kayan parçalar reddedilir", () => {
+    const soz = ["Kedi.", "Harika! Birlikte çok güzel saydık, devam edelim.", "Elma.", "Hangi resim ötekilerden farklı? Dikkatle bakalım."], sure = soz.map(okumaSuresi);
+    const iyi = bir(bos(0.2), sin(0.7), bos(1.1), sin(0.8), bos(0.4), sin(2.9), bos(1), sin(0.65), bos(1.2), sin(1.8), bos(0.45), sin(1.7), bos(0.3)), l = sessizliktenBol(iyi, 4, sure); expect(l).toHaveLength(4); expect(l![1].length / 24000).toBeGreaterThan(3.9); expect(l![2].length / 24000).toBeLessThan(1);
+    // İlk iki söz birleşmiş, son söz bölünmüş: sayı tutsa da kabul edilmez
+    const kayik = bir(bos(0.2), sin(4.7), bos(1.1), sin(0.65), bos(1), sin(1.8), bos(1), sin(1.7), bos(0.3)); expect(sessizliktenBol(kayik, 4)).not.toBeUndefined(); expect(sessizliktenBol(kayik, 4, sure)).toBeNull();
+  });
   it("MP3 dosyası üretilir", () => { const m = mp3(sin(1)); expect(m.ms).toBe(1000); expect(m.bytes[0]).toBe(0xff); expect(m.bytes.length).toBeGreaterThan(6000); expect(m.bytes.length).toBeLessThan(11000); });
 });
