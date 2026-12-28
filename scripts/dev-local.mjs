@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { spawn } from "node:child_process";
 import { createDb, as } from "./local-db.mjs";
 
-const PORT = 54329, APP = process.env.APP_PORT ?? "3100", ROOT = process.env.LOCAL_DB_DIR ?? ".local-db", KEY = "yerel-imza", ANON = "sb_publishable_yerel", SECRET = "sb_secret_yerel";
+const PORT = Number(process.env.API_PORT ?? 54329), APP = process.env.APP_PORT ?? "3100", ROOT = process.env.LOCAL_DB_DIR ?? ".local-db", KEY = "yerel-imza", ANON = "sb_publishable_yerel", SECRET = "sb_secret_yerel";
 mkdirSync(ROOT, { recursive: true });
 const db = await createDb({ dataDir: join(ROOT, "pg") });
 const b64 = (o) => Buffer.from(typeof o === "string" ? o : JSON.stringify(o)).toString("base64url");

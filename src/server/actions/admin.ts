@@ -5,7 +5,8 @@ import { ART } from "@/scene/art";
 import { buildSheet, type SheetSpec } from "@/scene/sheets";
 import { designScene, designSchemas, sceneSchema, type DesignKind } from "@/scene/schema";
 import { slugify, type Result } from "@/lib/utils";
-import { AiError, PROVIDERS } from "../ai/providers";
+import { AiError, fetchModels, PROVIDERS } from "../ai/providers";
+import { buildList, type ModelList } from "../ai/catalog";
 import { providerKey } from "../ai/run";
 import { SECTIONS } from "@/content/taxonomy";
 import type { Scene } from "@/scene/types";
@@ -90,11 +91,16 @@ export async function saveSecret(name: string, value: string): Promise<Result> {
 }
 export async function uploadBrand(form: FormData): Promise<Result<{ path: string }>> { if (!(await role(true))) return NO; const f = form.get("file"); if (!(f instanceof File) || !f.size || f.size > 1024 * 1024) return err("En fazla 1 MB PNG veya JPG seçin."); const b = new Uint8Array(await f.arrayBuffer()), e = b[0] === 0x89 && b[1] === 0x50 ? "png" : b[0] === 0xff && b[1] === 0xd8 ? "jpeg" : null; if (!e) return err("Yalnızca PNG veya JPG yükleyebilirsiniz."); const path = `marka/${crypto.randomUUID()}.${e}`, u = await (await db()).storage.from("kapaklar").upload(path, b, { contentType: `image/${e}` }); return u.error ? err(trError(u.error)) : { ok: true, data: { path } }; }
 export async function saveAi(input: { provider: string; model: string; is_active: boolean; input_price_usd: string; output_price_usd: string; image_model?: string; image_price_usd?: string }): Promise<Result> {
-  if (!(await role(true))) return NO; const p = z.object({ provider: z.enum(["anthropic", "openai", "gemini"]), model: z.string().trim().max(100), is_active: z.boolean(), input_price_usd: z.coerce.number().min(0).max(1000), output_price_usd: z.coerce.number().min(0).max(1000), image_model: z.string().trim().max(100).default(""), image_price_usd: z.coerce.number().min(0).max(100).default(0) }).safeParse(input); if (!p.success) return issue(p.error); if (p.data.is_active && !p.data.model) return err("Etkinleştirmek için model adını yazın."); if (p.data.is_active && !(await providerKey(p.data.provider))) return err("Önce API anahtarını kaydedin.");
+  if (!(await role(true))) return NO; const p = z.object({ provider: z.enum(["anthropic", "openai", "gemini"]), model: z.string().trim().max(100), is_active: z.boolean(), input_price_usd: z.coerce.number().min(0).max(1000), output_price_usd: z.coerce.number().min(0).max(1000), image_model: z.string().trim().max(100).default(""), image_price_usd: z.coerce.number().min(0).max(100).default(0) }).safeParse(input); if (!p.success) return issue(p.error); if (p.data.is_active && !p.data.model) return err("Etkinleştirmek için bir model seçin."); if (p.data.is_active && !(await providerKey(p.data.provider))) return err("Önce API anahtarını kaydedin.");
   const s = await db(); if (p.data.is_active) { const { error } = await s.from("ai_provider_settings").update({ is_active: false }).neq("provider", p.data.provider); if (error) return err(trError(error)); } const { provider, ...row } = p.data, { error } = await s.from("ai_provider_settings").update(row).eq("provider", provider); return error ? err(trError(error)) : ok;
 }
+export async function listAiModels(provider: string): Promise<Result<ModelList>> {
+  if (!(await role(true)) || !Object.hasOwn(PROVIDERS, provider)) return NO; const key = await providerKey(provider); if (!key) return err("Önce API anahtarını kaydedin.");
+  try { const l = buildList(provider, await fetchModels(provider, key)); return l.text.length ? { ok: true, data: l } : err("Bu anahtarla kullanılabilen bir metin modeli bulunamadı."); }
+  catch (e) { if (!(e instanceof AiError)) return err(trError(e)); return err(/HTTP 40[013]/.test(e.message) ? `Sağlayıcı bu anahtarı kabul etmedi. Anahtarı kontrol edip yeniden kaydedin. (${e.message})` : `Modeller alınamadı. ${e.message}`); }
+}
 export async function testAi(provider: string): Promise<Result<string>> {
-  const v = await role(true); if (!v || !Object.hasOwn(PROVIDERS, provider)) return NO; const key = await providerKey(provider), { data } = await (await db()).from("ai_provider_settings").select("*").eq("provider", provider).single(); if (!key || !data?.model) return err("Önce model adını ve API anahtarını kaydedin.");
+  const v = await role(true); if (!v || !Object.hasOwn(PROVIDERS, provider)) return NO; const key = await providerKey(provider), { data } = await (await db()).from("ai_provider_settings").select("*").eq("provider", provider).single(); if (!key || !data?.model) return err("Önce API anahtarını ve modeli kaydedin.");
   try { const r = await PROVIDERS[provider].call({ key, model: data.model, system: "Kısa yanıt ver.", prompt: "Yalnızca 'Bağlantı çalışıyor' yaz.", maxTokens: 1000 }); await service()?.from("ai_usage_logs").insert({ user_id: v.profile.id, feature: "baglanti-testi", provider, model: data.model, input_tokens: r.input, output_tokens: r.output, cost_usd: (r.input * data.input_price_usd + r.output * data.output_price_usd) / 1e6, status: "ok" }); return { ok: true, data: r.text.slice(0, 200) || "Yanıt boş geldi." }; } catch (e) { return err(e instanceof AiError ? `Bağlanılamadı. ${e.message}` : trError(e)); }
 }
 export async function testMail(name: string): Promise<Result> { const v = await role(true); if (!v) return NO; try { renderMail(name, { tarih: new Date().toISOString(), tutar: 9900 }); } catch { return err("Şablon bulunamadı."); } const r = await sendMail(v.profile.email, name, { ad: v.profile.full_name, tarih: new Date().toISOString(), tutar: 9900 }); return r.sent ? ok : err(`Gönderilemedi. ${r.error ?? ""}`); }

@@ -18,6 +18,7 @@ http.createServer((q, r) => {
   let b = ""; q.on("data", (c) => (b += c)); q.on("end", async () => {
     const send = (s, j) => { r.writeHead(s, { "content-type": "application/json" }); r.end(JSON.stringify(j)); };
     if (q.url === "/durum") return send(200, { calls, fail }); if (q.headers.authorization !== `Bearer ${process.env.OPENAI_API_KEY ?? "sahte"}`) return send(401, { error: { message: "anahtar" } }); const j = JSON.parse(b || "{}");
+    if (q.url === "/v1/models") return send(200, { object: "list", has_more: false, data: ["gpt-6-luna", "gpt-6-luna-2026-08-01", "gpt-6.2-sol", "gpt-yeni-model", "gpt-image-2.5-flare", "text-embedding-3-small", "gpt-realtime-2"].map((id) => ({ id, object: "model" })) });
     if (q.url === "/v1/images/generations") return send(200, { data: [{ b64_json: (await sharp(Buffer.from(leaf(++calls))).png().toBuffer()).toString("base64") }] });
     if (fail++ === 0) return send(503, { error: { message: "geçici yoğunluk" } }); // yeniden deneme sınanır
     const p = j.messages?.at(-1)?.content ?? "", strict = j.response_format?.json_schema?.strict === true; if (p.includes("Kısa") && !strict) return send(200, { choices: [{ message: { content: "Tamam" }, finish_reason: "stop" }], usage: { prompt_tokens: 10, completion_tokens: 2 } });

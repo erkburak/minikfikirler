@@ -3,9 +3,9 @@ export type AiReply = { text: string; input: number; output: number };
 export type AiCall = { key: string; model: string; system: string; prompt: string; maxTokens: number; timeout?: number; /** Verilirse yanıtın bu JSON şemasına uyması istenir. */ schema?: Record<string, unknown> };
 export type AiProvider = { ad: string; call: (a: AiCall) => Promise<AiReply> };
 export class AiError extends Error { constructor(m: string, readonly retry = false) { super(m); } }
-async function once(url: string, headers: Record<string, string>, body: object, timeout: number) {
+async function once(url: string, headers: Record<string, string>, body: object | null, timeout: number) {
   let r: Response;
-  try { r = await fetch(url, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeout), cache: "no-store" }); }
+  try { r = await fetch(url, { ...(body ? { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) } : { headers }), signal: AbortSignal.timeout(timeout), cache: "no-store" }); }
   catch (e) { const late = (e as Error).name === "TimeoutError"; throw new AiError(late ? "Yanıt süresi aşıldı" : "Sağlayıcıya ulaşılamadı", !late); }
   const j = await r.json().catch(() => ({}));
   // Kota bitmesi de 429 döner ama tekrar denemek işe yaramaz.
@@ -47,3 +47,23 @@ export const IMAGE_PROVIDERS: Record<string, ImageCall> = {
     const j = await post(geminiUrl(a.model), { "x-goog-api-key": a.key }, { contents: [{ role: "user", parts: [{ text: a.prompt }] }], generationConfig: { responseModalities: ["TEXT", "IMAGE"], imageConfig: { aspectRatio: "1:1" } } }, 110_000); return bytes(geminiParts(j).find((p) => !p.thought && p.inlineData?.data)?.inlineData?.data);
   },
 };
+type Found = { id: string; ad?: string };
+/** Anahtarın erişebildiği modeller. Listeleme ücretsizdir, token harcamaz. */
+export async function fetchModels(provider: string, key: string): Promise<Found[]> {
+  const out: Found[] = []; let next = "";
+  for (let i = 0; i < 5; i++) {
+    if (provider === "gemini") {
+      const j = await once(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000${next && `&pageToken=${encodeURIComponent(next)}`}`, { "x-goog-api-key": key }, null, 15_000);
+      for (const m of (j.models ?? []) as { name: string; displayName?: string; supportedGenerationMethods?: string[] }[]) if (m.supportedGenerationMethods?.includes("generateContent")) out.push({ id: m.name.replace(/^models\//, ""), ad: m.displayName });
+      next = j.nextPageToken ?? "";
+    } else if (provider === "anthropic") {
+      const j = await once(`https://api.anthropic.com/v1/models?limit=1000${next && `&after_id=${encodeURIComponent(next)}`}`, { "x-api-key": key, "anthropic-version": "2023-06-01" }, null, 15_000);
+      for (const m of (j.data ?? []) as { id: string; display_name?: string }[]) out.push({ id: m.id, ad: m.display_name }); next = j.has_more ? j.last_id : "";
+    } else {
+      const j = await once(`${openaiUrl()}/models${next && `?after=${encodeURIComponent(next)}`}`, { authorization: `Bearer ${key}` }, null, 15_000);
+      for (const m of (j.data ?? []) as { id: string }[]) out.push({ id: m.id }); next = j.has_more ? j.last_id : "";
+    }
+    if (!next) break;
+  }
+  return out;
+}
