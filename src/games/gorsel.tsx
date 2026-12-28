@@ -27,9 +27,9 @@ export function PicView({ p, className, solved }: { p: Pic; className?: string; 
   if (p.foto) return <Foto k={p.foto} yedek={p.art} className={cx("rounded-[2vmin]", className)} />;
   if (p.bar) { const e = 100 * p.bar; return <svg viewBox="0 0 104 14" className={className} aria-hidden><path d={`M2 3h${e - 12}v8H2z`} fill={p.tint} stroke="#3B3A4A" strokeWidth={0.8} /><path d={`M${e - 10} 3l11 4-11 4z`} fill="#F6D9AE" stroke="#3B3A4A" strokeWidth={0.8} strokeLinejoin="round" /><path d={`M${e - 3} 5.6l4 1.4-4 1.4z`} fill="#3B3A4A" /></svg>; }
   if (p.yer) {
-    // Altında ve içinde duran nesne eşyanın arkasında kalır; ötekiler önünde
-    const { base, at } = p.yer, l = Object.entries(at) as [Yer, string][], arkada = (k: Yer) => k === "icinde" || k === "altinda", koy = ([k, a]: [Yer, string]) => { const [x, y] = PLACE[base][k]!; return <Cizim key={k} art={a} x={x} y={y} s={30} yer />; }, [esya, x, s] = yerEsya(p.yer);
-    return <svg viewBox="0 0 102 92" className={className} aria-hidden>{l.filter(([k]) => arkada(k)).map(koy)}<image href={cizimUrl(esya, { yedek: base })} x={x} y={88 - s} width={s} height={s} preserveAspectRatio="xMidYMax meet" />{l.filter(([k]) => !arkada(k)).map(koy)}</svg>;
+    // Masanın altındaki nesne masanın arkasında kalır; kutunun içindekinin ön yüzün altına gelen bölümü görünmez
+    const { base, at } = p.yer, l = Object.entries(at) as [Yer, string][], arkada = (k: Yer) => k === "altinda", koy = ([k, a]: [Yer, string]) => { const [x, y] = PLACE[base][k]!; return <Cizim key={k} art={a} x={x} y={y} s={30} yer />; }, [esya, x, s] = yerEsya(p.yer);
+    return <svg viewBox="0 0 102 92" className={className} aria-hidden>{l.filter(([k]) => arkada(k)).map(koy)}<image href={cizimUrl(esya, { yedek: base })} x={x} y={88 - s} width={s} height={s} preserveAspectRatio="xMidYMax meet" />{l.filter(([k]) => !arkada(k)).map((e) => (e[0] === "icinde" ? <svg key="icinde" width={102} height={52.6} viewBox="0 0 102 52.6">{koy(e)}</svg> : koy(e)))}</svg>;
   }
   if (p.yol) {
     const { n, start, steps, cells } = p.yol, c = 100 / n, pts = steps.reduce<[number, number][]>((l, d) => { const [x, y] = l.at(-1)!; return [...l, [x + ARROW[d][1], y + ARROW[d][2]]]; }, [start]);
