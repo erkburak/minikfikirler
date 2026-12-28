@@ -1,14 +1,14 @@
-import type { Metadata } from "next";
 import { listGames } from "@/server/games";
 import { UCRETSIZ_CIZIM } from "@/scene/cizimler";
 import Link from "next/link";
 import { Check } from "lucide-react";
 import { PageHead } from "@/components/ui";
+import { sayfaSeo } from "@/lib/seo";
 import { getViewer } from "@/server/auth";
 import { db, must } from "@/server/supabase";
 import { getSettings } from "@/server/system";
 import { fmtTL } from "@/lib/utils";
-export const metadata: Metadata = { title: "Üyelik ve Fiyatlandırma", description: "Ücretsiz başlayın; akıllı tahta oyunları, tüm çizimler ve sınırsız tasarım için Premium'a geçin. Üyelik kendiliğinden yenilenmez.", alternates: { canonical: "/fiyatlandirma" } };
+export const metadata = sayfaSeo("/fiyatlandirma");
 const L = ({ items }: { items: string[] }) => <ul className="my-6 space-y-2.5">{items.map((x) => <li key={x} className="flex gap-2.5"><Check size={20} className="mt-0.5 shrink-0 text-yaprak" />{x}</li>)}</ul>;
 export default async function Page() {
   const [v, st, games, lab, plans] = await Promise.all([getViewer(), getSettings(), listGames(), listGames({}, "laboratuvar"), (await db()).from("membership_plans").select("*").order("sort")]), l = st.ucretsiz_limitler;

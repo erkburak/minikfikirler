@@ -1,5 +1,5 @@
-import type { Metadata } from "next";
 import { Legal } from "@/components/legal";
-export const metadata: Metadata = { title: "Kullanım Koşulları", description: "Hizmeti kullanırken geçerli olan temel kurallar.", alternates: { canonical: "/kullanim-kosullari" } };
+import { sayfaSeo } from "@/lib/seo";
+export const metadata = sayfaSeo("/kullanim-kosullari");
 const ITEMS: [string, string][] = [["Hizmet", "minikfikirler okul öncesi öğretmenleri için planlama, materyal ve oyun araçları sunar. Evrak şablonları örnek niteliğindedir, resmî belge değildir."], ["Hesabınız", "Hesap bilgilerinizin güvenliğinden siz sorumlusunuz. Bir hesap tek bir öğretmen içindir."], ["Premium üyelik", "Ücret, seçtiğiniz dönem için bir kez alınır ve kendiliğinden yenilenmez. Dönem sonunda hesabınız ücretsiz üyeliğe döner, çalışmalarınız silinmez."], ["Yapay zekâ", "Yapay zekâ çıktıları taslaktır, hata içerebilir. Sınıfta kullanmadan önce gözden geçirin. Çocuklara ait kişisel bilgileri bu alanlara yazmayın."], ["Uygunsuz kullanım", "Hizmeti otomatik araçlarla toplu indirme, yeniden satış veya başkalarının haklarını ihlal etme amacıyla kullanan hesaplar askıya alınabilir."]];
 export default function Page() { return <Legal title="Kullanım Koşulları" desc="Hizmeti kullanırken geçerli olan temel kurallar." items={ITEMS} />; }

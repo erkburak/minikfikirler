@@ -16,6 +16,7 @@ import { GamePlayer } from "@/games/player";
 import { buildSheet, renkGerek } from "@/scene/sheets";
 import { SceneView } from "@/scene/SceneView";
 import { AGES, cx, fmtDate, siteUrl } from "@/lib/utils";
+import { labMetni, seo } from "@/lib/seo";
 import { createDesign } from "@/server/actions/work";
 import { getViewer } from "@/server/auth";
 import { favoriteIds, mappingState } from "@/server/contents";
@@ -23,7 +24,7 @@ import { gameFavIds, getGame, getGameCats, labPage, playable, relatedContents, s
 import { approvedFor } from "@/server/maarif";
 type P = { params: Promise<{ kategori: string; etkinlik: string }>; searchParams: Promise<{ yas?: string; sayfa?: string }> };
 const find = async (p: P["params"]) => { const { kategori, etkinlik } = await p, g = await getGame(etkinlik); return g?.module === "laboratuvar" ? { g, kategori } : null; };
-export async function generateMetadata({ params }: P): Promise<Metadata> { const f = await find(params); return f ? { title: `${f.g.name} – Okul Öncesi Kavram Etkinliği`, description: `${f.g.summary} 36–72 ay için yaşa göre uyarlanmış oyun, çalışma sayfası ve uygulama rehberi.`, alternates: { canonical: gameHref(f.g) }, robots: f.g.status === "yayinda" ? undefined : { index: false } } : {}; }
+export async function generateMetadata({ params }: P): Promise<Metadata> { const f = await find(params); return f ? seo({ ...labMetni(f.g), yol: gameHref(f.g), gorsel: "tahta", gizli: f.g.status !== "yayinda" }) : {}; }
 const List = ({ t, a, num }: { t: string; a?: string[]; num?: boolean }) => !a?.length ? null : <section><h3 className="text-xl">{t}</h3>{num ? <ol className="mt-2 list-decimal space-y-1.5 pl-5 marker:font-extrabold marker:text-nar">{a.map((x, i) => <li key={i}>{x}</li>)}</ol> : <ul className="mt-2 list-disc space-y-1.5 pl-5 marker:text-nar">{a.map((x, i) => <li key={i}>{x}</li>)}</ul>}</section>;
 const Text = ({ t, s }: { t: string; s?: string }) => !s ? null : <section><h3 className="text-xl">{t}</h3><p className="mt-1.5">{s}</p></section>;
 export default async function Page({ params, searchParams }: P) {

@@ -6,7 +6,7 @@ import { db, service } from "./supabase";
 
 export type Settings = {
   site: { ad: string; aciklama: string; iletisim: string; instagram: string; youtube: string; facebook: string; /** Ülke koduyla, yalnızca rakam. Boşsa destek düğmesi görünmez. */ whatsapp: string; logo?: string; favicon?: string };
-  seo: { baslik: string; aciklama: string }; anasayfa: { baslik: string; metin: string }; bakim: { acik: boolean; mesaj: string };
+  seo: { baslik: string; aciklama: string; /** Google Search Console doğrulama kodu */ google: string }; anasayfa: { baslik: string; metin: string }; bakim: { acik: boolean; mesaj: string };
   odeme: { saglayici: string; test: boolean }; ucretsiz_limitler: Record<string, number>;
   vitrin: { ornek_goster: boolean };
   ai_limitler: { kullanici_gunluk: number; kullanici_aylik: number; gorsel_gunluk: number; gorsel_aylik: number; genel_gunluk: number; genel_aylik: number; /** Tahminleri TL göstermek için; ödemeyi etkilemez. */ kur: number };
@@ -14,8 +14,8 @@ export type Settings = {
 };
 const DEF: Settings = {
   site: { ad: "minikfikirler.com", aciklama: "Okul öncesi öğretmenleri için dijital çalışma alanı.", iletisim: "", instagram: "", youtube: "", facebook: "", whatsapp: "905382020127" },
-  seo: { baslik: "Okul Öncesi Öğretmenleri İçin Dijital Çalışma Alanı", aciklama: "Plan, etkinlik, tasarım ve interaktif oyunlar tek yerde." },
-  anasayfa: { baslik: "Sınıfınız için ihtiyacınız olan her şey, tek yerde", metin: "Planınızı hazırlayın, etkinliğinizi bulun, kendi materyalinizi tasarlayın ve akıllı tahtada çocuklarla oynayın." },
+  seo: { baslik: "Okul Öncesi Etkinlikleri, Boyama ve Planlar", aciklama: "Okul öncesi etkinlikleri, boyama ve çalışma sayfaları, günlük plan örnekleri, pano ve akıllı tahta oyunları. 3-6 yaşa uygun, PDF indirip yazdırın.", google: "" },
+  anasayfa: { baslik: "Okul öncesi etkinlikleri, planlar ve oyunlar tek yerde", metin: "Boyama ve çalışma sayfalarını PDF indirin, günlük planınızı hazırlayın, sınıf panonuzu tasarlayın ve akıllı tahtada çocuklarla oynayın." },
   bakim: { acik: false, mesaj: "" }, odeme: { saglayici: "", test: true }, ucretsiz_limitler: {},
   vitrin: { ornek_goster: true },
   ai_limitler: { kullanici_gunluk: 10, kullanici_aylik: 100, gorsel_gunluk: 20, gorsel_aylik: 200, genel_gunluk: 500, genel_aylik: 10000, kur: 52 }, eposta: { sunucu: "", port: 587, kullanici: "", gonderen: "" },

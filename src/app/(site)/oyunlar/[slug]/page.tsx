@@ -10,12 +10,13 @@ import { ArtSvg, Badge, Crumbs, JsonLd } from "@/components/ui";
 import { gameHref } from "@/games/href";
 import { GamePlayer } from "@/games/player";
 import { AGES, fmtDate, siteUrl } from "@/lib/utils";
+import { oyunMetni, seo } from "@/lib/seo";
 import { getViewer } from "@/server/auth";
 import { favoriteIds } from "@/server/contents";
 import { gameFavIds, getGame, getGameCats, playable, relatedContents, similarGames } from "@/server/games";
 import { approvedFor } from "@/server/maarif";
 type P = { params: Promise<{ slug: string }>; searchParams: Promise<{ tam?: string }> };
-export async function generateMetadata({ params }: P): Promise<Metadata> { const g = await getGame((await params).slug); return g ? { title: `${g.name} – Okul Öncesi Akıllı Tahta Oyunu`, description: `${g.summary} Akıllı tahtada sınıfça, tam ekran oynanır.`, alternates: { canonical: gameHref(g) }, robots: g.status === "yayinda" ? undefined : { index: false } } : {}; }
+export async function generateMetadata({ params }: P): Promise<Metadata> { const g = await getGame((await params).slug); return g ? seo({ ...oyunMetni(g), yol: gameHref(g), gorsel: "tahta", gizli: g.status !== "yayinda" }) : {}; }
 const List = ({ t, a, num }: { t: string; a?: string[]; num?: boolean }) => !a?.length ? null : <section><h2 className="text-xl">{t}</h2>{num ? <ol className="mt-2 list-decimal space-y-1.5 pl-5 marker:font-extrabold marker:text-nar">{a.map((x, i) => <li key={i}>{x}</li>)}</ol> : <ul className="mt-2 list-disc space-y-1.5 pl-5 marker:text-nar">{a.map((x, i) => <li key={i}>{x}</li>)}</ul>}</section>;
 const Text = ({ t, s }: { t: string; s?: string }) => !s ? null : <section><h2 className="text-xl">{t}</h2><p className="mt-1.5">{s}</p></section>;
 export default async function Page({ params, searchParams }: P) {

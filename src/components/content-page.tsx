@@ -14,17 +14,20 @@ import { SceneView } from "@/scene/SceneView";
 import { MATERIAL_TYPES, PRINTABLE } from "@/content/types";
 import { getViewer } from "@/server/auth";
 import { db } from "@/server/supabase";
-import { coverUrl, favoriteIds, getCategories, getContent, getDetails, getThemes, listContents, mappingState } from "@/server/contents";
+import { coverUrl, favoriteIds, getCategories, getContent, getDetails, getThemes, listContents, mappingState, type Content } from "@/server/contents";
 import { approvedFor } from "@/server/maarif";
 import { MaarifCard } from "@/components/maarif";
 import { UsageGuide } from "@/components/atolye";
 import { visualUrl } from "@/lib/activity";
+import { icerikMetni, seo } from "@/lib/seo";
 import { AGES, contentHref, fmtDate, siteUrl } from "@/lib/utils";
 
+/** Paylaşım görseli: kapak varsa kapak, yazdırılabilir sayfada 1200×630 ön izleme. */
+const icerikResmi = (c: Content) => (c.cover_path ? { url: coverUrl(c.cover_path), alt: c.title } : PRINTABLE.includes(c.material_type) ? { url: `/api/onizleme/${c.id}?paylas=1`, width: 1200, height: 630, alt: `${c.title} sayfa ön izlemesi` } : undefined);
 export async function contentMetadata(slug: string): Promise<Metadata> {
   const c = await getContent(slug); if (!c) return {};
-  const title = c.seo_title || c.title, description = c.seo_description || c.summary;
-  return { title, description, alternates: { canonical: contentHref(c) }, robots: c.status === "yayinda" ? undefined : { index: false }, openGraph: { title, description, type: "article", ...(c.cover_path ? { images: [{ url: coverUrl(c.cover_path), alt: c.title }] } : {}) } };
+  const cat = (await getCategories()).find((x) => x.id === c.category_id);
+  return seo({ ...icerikMetni(c, cat?.slug), yol: contentHref(c), tur: "article", gizli: c.status !== "yayinda", gorsel: "etkinlik", resim: icerikResmi(c) });
 }
 const List = ({ t, a, num }: { t: string; a?: string[]; num?: boolean }) => !a?.length ? null : <section className="mt-7"><h2 className="text-xl">{t}</h2>{num ? <ol className="mt-3 space-y-2.5">{a.map((x, i) => <li key={i} className="flex gap-3"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-nar-l text-sm font-extrabold text-nar-d">{i + 1}</span><span className="pt-0.5">{x}</span></li>)}</ol> : <ul className="mt-2 list-disc space-y-1.5 pl-5 marker:text-nar">{a.map((x, i) => <li key={i}>{x}</li>)}</ul>}</section>;
 

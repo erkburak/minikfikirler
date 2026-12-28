@@ -12,10 +12,11 @@ import { favoriteIds, getDetails, getThemes, listContents } from "@/server/conte
 import { approvedFor } from "@/server/maarif";
 import { MaarifCard } from "@/components/maarif";
 import { AGES, cx } from "@/lib/utils";
+import { seo, seoBaslik, temaMetni } from "@/lib/seo";
 
 type P = { params: Promise<{ slug: string }>; searchParams: SP };
 const find = async (p: P["params"]) => { const s = (await p).slug; return (await getThemes()).find((t) => t.slug === s); };
-export async function generateMetadata({ params }: P): Promise<Metadata> { const t = await find(params); return t ? { title: `${t.name} Teması – Okul Öncesi Tema Paketi`, description: t.summary, alternates: { canonical: `/temalar/${t.slug}` } } : {}; }
+export async function generateMetadata({ params }: P): Promise<Metadata> { const t = await find(params); if (!t) return {}; const [, b, a] = temaMetni(t.slug, t.name, t.summary).paket; return seo({ baslik: seoBaslik(b), aciklama: a, yol: `/temalar/${t.slug}`, gorsel: "etkinlik" }); }
 const PARTS: [string, string[]][] = [["Hikâyeler", ["hikaye"]], ["Yazdırılabilir çalışma kâğıtları", ["calisma-kagidi"]], ["Kavram kartları ve panolar", ["kart"]], ["Sanat etkinlikleri", ["sanat"]], ["Drama, müzik ve hareket", ["drama", "muzik", "hareket", "turkce"]], ["Plan örnekleri", ["akis"]], ["Aile katılımı", ["aile"]]];
 export default async function Page({ params, searchParams }: P) {
   const t = await find(params); if (!t) notFound();
@@ -24,7 +25,7 @@ export default async function Page({ params, searchParams }: P) {
   const pack = items.find((c) => c.material_type === "tema-paketi"), body = pack ? (await getDetails(pack.id))?.body : null, games = await listGames(), game = games.find((g) => g.slug === t.game_slug) ?? games[0];
   return (
     <div className="pb-8">
-      <div style={{ background: t.color }}><div className="wrap py-8"><Crumbs items={[["Ana sayfa", "/"], ["Temalar", "/temalar"], [t.name]]} /><div className="flex flex-wrap items-center gap-8"><ArtSvg art={t.art} className="h-36 w-36 sm:h-48 sm:w-48" /><div className="max-w-2xl flex-1 basis-80"><h1 className="text-4xl">{t.name}</h1><p className="mt-3 text-lg">{t.intro}</p>
+      <div style={{ background: t.color }}><div className="wrap py-8"><Crumbs items={[["Ana sayfa", "/"], ["Temalar", "/temalar"], [t.name]]} /><div className="flex flex-wrap items-center gap-8"><ArtSvg art={t.art} className="h-36 w-36 sm:h-48 sm:w-48" /><div className="max-w-2xl flex-1 basis-80"><h1 className="text-4xl">{temaMetni(t.slug, t.name, t.summary).paket[0]}</h1><p className="mt-3 text-lg">{t.intro}</p>
         <div className="mt-5 flex flex-wrap gap-2">{pack && (body ? <AddToPlan id={pack.id} title={pack.title} signedIn={!!v} primary label="Bütün paketi planıma ekle" /> : <Link href="/fiyatlandirma" className="btn btn-1">Paketi Premium ile aç</Link>)}{game && <Link href={`/oyunlar/${game.slug}`} className="btn btn-2"><Gamepad2 size={20} />{game.name}</Link>}</div></div></div></div></div>
       <div className="wrap mt-8">
         <nav aria-label="Yaş grubu" className="mb-8 flex flex-wrap gap-2">{[["", "Tüm yaşlar"], ...Object.entries(AGES)].map(([k, n]) => <Link key={k} href={`/temalar/${t.slug}${k ? `?yas=${k}` : ""}`} scroll={false} aria-current={(yas ?? "") === k ? "page" : undefined} className={cx("rounded-lg border px-3.5 py-2 font-extrabold", (yas ?? "") === k ? "border-nar bg-nar text-white" : "border-line bg-card hover:text-nar")}>{n}</Link>)}</nav>

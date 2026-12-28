@@ -49,8 +49,8 @@ LIB.filter((c) => c.sheet && EK[c.sheet.g]).forEach((c) => o.push(`update public
 o.push(`insert into public.membership_plans (slug,name,description,price_kurus,interval_months) values ('aylik','Premium Aylık','Tüm içerik ve araçlara 1 ay erişim',9900,1) on conflict do nothing;`);
 const settings: [string, unknown, boolean][] = [
   ["site", { ad: "minikfikirler.com", aciklama: "Okul öncesi öğretmenleri için planlama, materyal, tasarım ve oyun platformu.", iletisim: "", instagram: "", youtube: "", facebook: "" }, true],
-  ["seo", { baslik: "Okul Öncesi Öğretmenleri İçin Dijital Çalışma Alanı", aciklama: "Günlük planınızı hazırlayın, yazdırılabilir etkinliklere ulaşın, kendi materyalinizi tasarlayın ve akıllı tahtada interaktif oyunlar oynatın." }, true],
-  ["anasayfa", { baslik: "Sınıfınız için ihtiyacınız olan her şey, tek yerde", metin: "Planınızı hazırlayın, etkinliğinizi bulun, kendi materyalinizi tasarlayın ve akıllı tahtada çocuklarla oynayın." }, true],
+  ["seo", { baslik: "Okul Öncesi Etkinlikleri, Boyama ve Planlar", aciklama: "Okul öncesi etkinlikleri, boyama ve çalışma sayfaları, günlük plan örnekleri, pano ve akıllı tahta oyunları. 3-6 yaşa uygun, PDF indirip yazdırın." }, true],
+  ["anasayfa", { baslik: "Okul öncesi etkinlikleri, planlar ve oyunlar tek yerde", metin: "Boyama ve çalışma sayfalarını PDF indirin, günlük planınızı hazırlayın, sınıf panonuzu tasarlayın ve akıllı tahtada çocuklarla oynayın." }, true],
   ["bakim", { acik: false, mesaj: "Kısa bir bakım çalışması yapıyoruz. Birazdan buradayız." }, true],
   ["odeme", { saglayici: "", test: true }, false], ["ucretsiz_limitler", { plans: 5, user_designs: 3, teacher_documents: 5, user_stories: 3, user_games: 3, activities: 5 }, true],
   ["ai_limitler", { kullanici_gunluk: 10, kullanici_aylik: 100, genel_gunluk: 500, genel_aylik: 10000 }, false], ["eposta", { sunucu: "", port: 587, kullanici: "", gonderen: "" }, false],

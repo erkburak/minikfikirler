@@ -10,7 +10,7 @@ import { Empty } from "./ui";
 export type SP = Promise<Record<string, string | string[] | undefined>>;
 const DAYS = ["29 Ekim Cumhuriyet Bayramı", "10 Kasım Atatürk'ü Anma", "24 Kasım Öğretmenler Günü", "Yerli Malı Haftası", "23 Nisan Ulusal Egemenlik ve Çocuk Bayramı", "Orman Haftası", "Hayvanları Koruma Günü", "Dünya Çocuk Hakları Günü"];
 /** Kategori adresi, kategorinin ait olduğu bölüme göre kanoniktir. */
-export const catHref = (c: Pick<Category, "section" | "slug">) => (c.slug === c.section || c.slug === "okul-oncesi-etkinlikleri" ? `/${c.slug}` : `/${c.section}/${c.slug}`);
+export const catHref = (c: Pick<Category, "section" | "slug">) => (c.slug === "egitim-planlari" ? "/planlar" : c.slug === c.section || c.slug === "okul-oncesi-etkinlikleri" ? `/${c.slug}` : `/${c.section}/${c.slug}`);
 
 export async function Explore({ base, sp, fixed = {}, cat, atolye }: { base: string; sp: SP; fixed?: Filters; cat?: Category; atolye?: boolean }) {
   const raw = await sp, g = (k: string) => { const v = raw[k]; return (Array.isArray(v) ? v[0] : v)?.slice(0, 100) || undefined; };
