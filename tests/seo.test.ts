@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { COK_ARANAN, ICERIK_ADI, KATEGORI_SEO, LAB_SEO, SAYFA_SEO, TAHTA_SEO, TEMA_SEO, YAS_SAYFA, type SeoMetni } from "@/content/seo";
 import { CATEGORIES } from "@/content/taxonomy";
+import { siteAdresi } from "@/lib/utils";
 import { ACIKLAMA_SINIRI, BASLIK_SINIRI, dogrulamaKodu, icerikMetni, kategoriMetni, kirp, labMetni, MARKA, oyunMetni, seo, seoBaslik, tamamla, temaMetni, yasAraligi } from "@/lib/seo";
 
 const temalar = Object.entries(TEMA_SEO).flatMap(([slug, [ad]]) => { const m = temaMetni(slug, ad, ""); return [[`/etkinlikler/${slug}`, m.etkinlik], [`/temalar/${slug}`, m.paket]] as [string, SeoMetni][]; });
@@ -27,6 +28,13 @@ describe("arama metinleri", () => {
     const yol = COK_ARANAN.flatMap(([, l]) => l.map(([, y]) => y)); expect(yinelenen(yol)).toEqual([]);
     expect(yol.filter((y) => !(y in SAYFA_SEO) && !KATEGORI_SEO[y.split("/")[2]])).toEqual([]);
   });
+});
+describe("site adresi", () => {
+  it("yayında localhost ya da boş ayar alan adına döner", () => {
+    for (const a of [undefined, "", " ", "http://localhost:3000", "http://127.0.0.1:3000/", "minikfikirler.com"]) expect(siteAdresi(a, true, true)).toBe("https://minikfikirler.com");
+    expect(siteAdresi("https://baska.example/", true, true)).toBe("https://baska.example"); expect(siteAdresi(undefined, false, true)).toBe("https://minikfikirler.com");
+  });
+  it("bilgisayarda yerel adres korunur", () => { expect(siteAdresi("http://localhost:3210", false, true)).toBe("http://localhost:3210"); expect(siteAdresi(undefined, false, false)).toBe("http://localhost:3000"); });
 });
 describe("arama metni kuralları", () => {
   it("marka yalnızca sığarsa eklenir", () => { expect(seoBaslik("Okul Öncesi Etkinlikleri, Boyama ve Planlar")).toBe("Okul Öncesi Etkinlikleri, Boyama ve Planlar | Minik Fikirler"); expect(seoBaslik("x".repeat(50))).toBe("x".repeat(50)); expect(seoBaslik("a".repeat(70), "kısa")).toBe(`kısa | ${MARKA}`); });

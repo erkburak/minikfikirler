@@ -1,5 +1,12 @@
 export const cx = (...a: (string | false | null | undefined)[]) => a.filter(Boolean).join(" ");
-export const siteUrl = () => (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+const ALAN_ADI = "https://minikfikirler.com";
+/** Yayındaki site hiçbir zaman localhost adresi üretmez: ayar eksik ya da yanlış kalmışsa alan adı kullanılır.
+ *  Bu adres arama motoru bağlantılarında, e-postalarda ve ödeme dönüşünde kullanılır. */
+export function siteAdresi(ayar: string | undefined, sunucuda: boolean, yayin: boolean) {
+  const u = (ayar ?? "").trim().replace(/\/+$/, ""), yerel = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:|$)/.test(u);
+  return /^https?:\/\/[^\s/]+$/.test(u) && !(yerel && sunucuda) ? u : sunucuda || yayin ? ALAN_ADI : "http://localhost:3000";
+}
+export const siteUrl = () => siteAdresi(process.env.NEXT_PUBLIC_SITE_URL, !!(process.env.VERCEL || process.env.VERCEL_ENV || process.env.AWS_LAMBDA_FUNCTION_NAME), process.env.NODE_ENV === "production");
 export const waHref = (no: string, metin = "Merhaba, minikfikirler.com hakkında bilgi almak istiyorum.") => (no ? `https://wa.me/${no}?text=${encodeURIComponent(metin)}` : "");
 export const fold = (s: string) => s.toLocaleLowerCase("tr").replace(/[ıçğöşüâîû]/g, (c) => "icgosuaiu"["ıçğöşüâîû".indexOf(c)]);
 export const slugify = (s: string) => fold(s).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
