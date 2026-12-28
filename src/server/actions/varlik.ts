@@ -7,7 +7,7 @@ import { imageProvider, runImage } from "../ai/run";
 import { duzelt, efektUret, mp3, sessizliktenBol, SESLENDIRME, type Okuma, type Ses } from "../ai/ses";
 import { getViewer } from "../auth";
 import { MINIK_ORNEK } from "../minik-ornek";
-import { CIZIMLER, cizimYonergesi, eksikIsler, kes, type CizimIsi } from "../oyun-cizim";
+import { CIZIMLER, cizimYonergesi, eksikIsler, kenarSil, kes, type CizimIsi } from "../oyun-cizim";
 import { EFEKTLER, harcanan, KOVA, SAYI_SESLERI, sesAnahtari, sesAyari, SOZLER, varliklar } from "../oyun-varlik";
 import { db, service, trError } from "../supabase";
 import { getSettings } from "../system";
@@ -69,4 +69,10 @@ export async function sesUret(x: z.input<typeof adimSema>): Promise<Result<Adim>
 export async function varlikYayinla(kind: "cizim" | "ses", ids: string[]): Promise<Result<number>> { if (!(await admin())) return NO; const p = z.object({ kind: z.enum(["cizim", "ses"]), ids: z.array(z.uuid()).max(300) }).safeParse({ kind, ids }); if (!p.success) return err("Geçersiz seçim."); const { data, error } = await (await db()).rpc("game_assets_publish", { p_ids: p.data.ids, p_kind: p.data.kind }); return error ? err(trError(error)) : { ok: true, data: Number(data) }; }
 /** Yayından kaldırılan çizimin yerini elle çizilmiş yedeği, sesin yerini cihazın sesi alır. Dosya silinmez. */
 export async function varlikKaldir(ids: string[]): Promise<Result> { if (!(await admin())) return NO; const p = z.array(z.uuid()).min(1).max(300).safeParse(ids); if (!p.success) return err("Geçersiz seçim."); const { error } = await (await db()).from("game_assets").update({ status: "arsiv" }).in("id", p.data); return error ? err(trError(error)) : ok; }
+/** Seçilen çizimlerin kenarındaki renk izini siler; sonuç onay bekleyen yeni kayıt olur. Yapay zekâ kullanmaz. */
+export async function cizimTemizle(ids: string[]): Promise<Result<number>> {
+  if (!(await admin())) return NO; const p = z.array(z.uuid()).min(1).max(60).safeParse(ids); if (!p.success) return err("En çok 60 çizim seçin."); const s = await db(), { data, error } = await s.from("game_assets").select("id,key,title,path,provider,model,status").eq("kind", "cizim").in("id", p.data); if (error) return err(trError(error)); let n = 0;
+  for (let i = 0; i < data.length; i += 5) await Promise.all(data.slice(i, i + 5).map(async (v) => { const d = (await s.storage.from(KOVA).download(v.path)).data, b = d && (await kenarSil(new Uint8Array(await d.arrayBuffer()))); if (!b || !(await kaydet({ kind: "cizim", key: v.key, title: v.title, bytes: b, provider: v.provider, model: v.model }))) return; n++; if (v.status === "bekliyor") await s.from("game_assets").update({ status: "arsiv" }).eq("id", v.id); }));
+  return n ? { ok: true, data: n } : err("Seçilenlerde temizlenecek kenar bulunamadı.");
+}
 export async function cizimTahmini(anahtarlar: string[] | null): Promise<Result<{ adet: number; tl: number }>> { if (!(await admin())) return NO; const [ip, set, v] = await Promise.all([imageProvider(), getSettings(), varliklar("cizim")]), varlar = new Set(v.map((c) => c.key)), n = eksikIsler(new Set(anahtarlar ?? CIZIMLER.map((c) => c.key).filter((k) => !varlar.has(k)))).length; return { ok: true, data: { adet: n, tl: n * (ip?.price ?? 0) * set.ai_limitler.kur } }; }

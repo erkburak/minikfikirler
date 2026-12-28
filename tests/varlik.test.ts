@@ -5,11 +5,19 @@ import { COL } from "@/games/engine";
 import { RENKLER, SAHNE, YAPBOZ, ZEMINLER } from "@/games/varlik";
 import { ART } from "@/scene/art";
 import { duzelt, mp3, sessizliktenBol } from "@/server/ai/ses";
-import { boya, CIZIMLER, cizimYonergesi, eksikIsler, golgele, ISLER, kes, type CizimIsi } from "@/server/oyun-cizim";
+import { boya, CIZIMLER, cizimYonergesi, eksikIsler, golgele, ISLER, kenarSil, kes, type CizimIsi } from "@/server/oyun-cizim";
 
 const svg = (w: number, h: number, ic: string, zemin = "#FC03F9") => sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="${zemin}"/>${ic}</svg>`)).png().toBuffer(), is = (o: Partial<CizimIsi> = {}): CizimIsi => ({ tur: "kesme", oran: "1:1", duzen: [2, 2], parcalar: ["a", "b", "c", "d"].map((key) => ({ key, ad: key, konu: key })), ...o });
 const raw = async (b: Buffer) => { const { data, info } = await sharp(b).ensureAlpha().raw().toBuffer({ resolveWithObject: true }); return { data, w: info.width, h: info.height }; };
 describe("oyun çizimlerinin kesilmesi", () => {
+  it("zeminin kenara vuran pembe yansıması silinir, dış çizgi ve mor çizim bozulmaz", async () => {
+    // Pembe yansımalı krem daire (dışında ince koyu çizgi), aynı yansımayla mor daire
+    const isikli = (x: number, renk: string, kenar: string) => `<circle cx="${x}" cy="256" r="170" fill="#2a1a18"/><circle cx="${x}" cy="256" r="165" fill="${kenar}"/><circle cx="${x}" cy="256" r="158" fill="${renk}"/>`, im = await svg(1024, 1024, isikli(256, "#F2E3C4", "#F4B4D2") + isikli(768, "#8656B0", "#9A48BE"));
+    const [krem, mor] = await kes(im, is()), bak = async (b: Buffer, pay: number) => { const { data, w, h } = await raw(b), i = (Math.floor(h / 2) * w + Math.round(w * pay)) * 4; return [...data.subarray(i, i + 4)]; };
+    const [r, g, b, s] = await bak(krem!, 0.03); expect(s).toBe(255); expect(Math.min(r, b) - g).toBeLessThan(14); const m = await bak(mor!, 0.5); expect(Math.abs(m[0] - 0x86) + Math.abs(m[1] - 0x56) + Math.abs(m[2] - 0xb0)).toBeLessThan(24);
+    const { data, w, h } = await raw(krem!); let koyu = 0, acili = 0; for (let aci = 0; aci < 360; aci += 3) { const R = w / 2 - 10, x = Math.round(w / 2 + R * Math.cos((aci * Math.PI) / 180)), y = Math.round(h / 2 + R * Math.sin((aci * Math.PI) / 180)), i = (y * w + x) * 4; acili++; if (data[i] < 120 && data[i + 3] > 150) koyu++; } expect(koyu / acili).toBeGreaterThan(0.9);
+    expect(await kenarSil(await sharp({ create: { width: 60, height: 60, channels: 3, background: "#abc" } }).png().toBuffer())).toBeNull(); expect(await kenarSil(krem!)).toBeInstanceOf(Buffer);
+  });
   it("dört çizim ayrılır, zemin saydam olur ve zeminin rengi kenarda kalmaz", async () => {
     // Sol üst: hücre sınırını biraz aşan elips; sağ üst: bulut ve ayrı damlaları; sol alt: beyaz kart; sağ alt: mor kare
     const im = await svg(1024, 1024, `<ellipse cx="270" cy="256" rx="250" ry="120" fill="#E5484D"/><ellipse cx="780" cy="180" rx="150" ry="80" fill="#9fb8d8"/><circle cx="720" cy="330" r="18" fill="#3F7FD0"/><circle cx="840" cy="340" r="18" fill="#3F7FD0"/><rect x="100" y="620" width="300" height="300" rx="30" fill="#fff" stroke="#333" stroke-width="8"/><rect x="640" y="640" width="260" height="260" fill="#8656B0"/>`);

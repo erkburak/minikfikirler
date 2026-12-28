@@ -56,7 +56,7 @@ export function cizimYonergesi(i: CizimIsi): string {
   const [c, r] = i.duzen, yer = YER(c, r), liste = yer.map((y, k) => `- ${y}: ${i.parcalar[k]?.konu ?? "leave completely empty"}`).join("\n");
   if (i.tur === "zemin") return `A wide background illustration for a preschool game played on a classroom smart board: ${i.parcalar[0].konu}. The whole middle area must be calm, bright, empty and low in detail because game cards will be placed on top of it. Soft pastel colours, low contrast. No people, no animals, no faces. Fill the entire image edge to edge.\n${USLUP}`;
   if (i.tur === "sahne") return `One square image divided into a 2x2 grid of four equal square picture panels with a thin straight white gap between them. Every panel is a complete full-colour scene that fills its square edge to edge. ${i.ortak ? `${i.ortak}. ` : ""}Each panel must be clearly understandable for a small child at first glance.\n${liste}\n${USLUP}`;
-  return `One ${i.oran === "1:1" ? "square" : "landscape"} image with ${c * r} SEPARATE illustrations arranged in a ${c}x${r} grid (${c} columns, ${r} rows). The background is one completely flat, uniform, pure magenta colour (#FF00FF) everywhere: no gradient, no texture, no ground shadow, no floor, no frame and no dividing lines. Every illustration is one complete subject, centred in its own cell, filling about 80% of the cell, never touching the edges or its neighbours. Never use magenta inside the subjects. ${i.ortak ? `${i.ortak}. ` : ""}\n${liste}\n${USLUP}`;
+  return `One ${i.oran === "1:1" ? "square" : "landscape"} image with ${c * r} SEPARATE illustrations arranged in a ${c}x${r} grid (${c} columns, ${r} rows). The background is one completely flat, uniform, pure magenta colour (#FF00FF) everywhere: no gradient, no texture, no ground shadow, no floor, no frame and no dividing lines. The background must not affect the subjects: neutral white daylight, no pink or purple rim light, glow or reflected colour on their edges. Every illustration is one complete subject, centred in its own cell, filling about 80% of the cell, never touching the edges or its neighbours. Never use magenta inside the subjects. ${i.ortak ? `${i.ortak}. ` : ""}\n${liste}\n${USLUP}`;
 }
 
 // ───── Kesme ─────
@@ -68,11 +68,28 @@ export function zeminiKaldir({ px, W, H }: Ham): boolean {
   const kenar: number[][] = [[], [], []], ekle = (x: number, y: number) => { for (let k = 0; k < 3; k++) kenar[k].push(px[(y * W + x) * 4 + k]); }; for (let x = 0; x < W; x += 3) { ekle(x, 2); ekle(x, H - 3); } for (let y = 0; y < H; y += 3) { ekle(2, y); ekle(W - 3, y); }
   const [kr, kg, kb] = kenar.map(orta), mor = Math.min(kr, kb) - kg; if (mor < 90) return false; // istenen düz zemin gelmemiş
   const n = W * H, a = new Uint8Array(n); for (let i = 0; i < n; i++) { const m = (Math.min(px[i * 4], px[i * 4 + 2]) - px[i * 4 + 1]) / mor, uzak = Math.abs(px[i * 4] - kr) + Math.abs(px[i * 4 + 2] - kb); a[i] = m <= 0.32 || (m < 0.75 && uzak > 190) ? 255 : m >= 0.72 ? 0 : Math.round(255 * (1 - (m - 0.32) / 0.4)); }
-  // Zemine 3 pikselden yakın her nokta, daha içerideki komşularının rengini alır.
-  let don = new Uint8Array(n); for (let i = 0; i < n; i++) don[i] = a[i] === 255 ? 1 : 0; const ic = (s: Uint8Array) => { const o = new Uint8Array(n); for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x; o[i] = s[i] & s[i - 1] & s[i + 1] & s[i - W] & s[i + W]; } return o; }; don = ic(ic(ic(don)));
+  // Zemine değen noktalar içerideki komşularının rengini alır; geri kalan yansımayı kenariTemizle giderir.
+  let don = new Uint8Array(n); for (let i = 0; i < n; i++) don[i] = a[i] === 255 ? 1 : 0; const ic = (s: Uint8Array) => { const o = new Uint8Array(n); for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x; o[i] = s[i] & s[i - 1] & s[i + 1] & s[i - W] & s[i + W]; } return o; }; don = ic(don);
   for (let t = 0; t < 7; t++) { const yeni: number[] = []; for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x; if (don[i] || !a[i]) continue; let r = 0, g = 0, b = 0, c = 0; for (const j of [i - 1, i + 1, i - W, i + W, i - W - 1, i - W + 1, i + W - 1, i + W + 1]) if (don[j]) { r += px[j * 4]; g += px[j * 4 + 1]; b += px[j * 4 + 2]; c++; } if (c) { px[i * 4] = r / c; px[i * 4 + 1] = g / c; px[i * 4 + 2] = b / c; yeni.push(i); } } if (!yeni.length) break; for (const i of yeni) don[i] = 1; }
   for (let i = 0; i < n; i++) px[i * 4 + 3] = !don[i] && a[i] < 255 ? 0 : a[i]; return true;
 }
+/** Zemin renginin çizimin kenarına vuran yansımasını, içerideki komşu renge bakarak geri alır. Mor çizimde içerisi de mor olduğu için renk değişmez. */
+export function kenariTemizle({ px, W, H }: Ham, k: [number, number, number] = [250, 10, 250]): void {
+  const D = 13, n = W * H, uz = new Uint8Array(n).fill(255), kat: number[][] = [[], []]; for (let i = 0; i < n; i++) if (px[i * 4 + 3] < 200) uz[i] = 0;
+  const yan = (i: number) => { const x = i % W, o: number[] = []; for (let dy = -W; dy <= W; dy += W) for (let dx = -1; dx <= 1; dx++) { const j = i + dy + dx; if ((dx || dy) && x + dx >= 0 && x + dx < W && j >= 0 && j < n) o.push(j); } return o; };
+  for (let i = 0; i < n; i++) if (!uz[i]) for (const j of [i - 1, i + 1, i - W, i + W]) if (j >= 0 && j < n && uz[j] === 255) { uz[j] = 1; kat[1].push(j); }
+  for (let d = 2; d <= D + 3; d++) { const y: number[] = []; for (const i of kat[d - 1]) for (const j of yan(i)) if (uz[j] === 255) { uz[j] = d; y.push(j); } kat.push(y); }
+  const mor = (r: number, g: number, b: number) => Math.min(r, b) - g, isik = (r: number, g: number, b: number) => r * 0.3 + g * 0.55 + b * 0.15 + 1, ic = new Float32Array(n * 3), renk = (i: number) => [px[i * 4], px[i * 4 + 1], px[i * 4 + 2]] as const;
+  for (let d = D + 3; d > D; d--) for (const i of kat[d]) ic.set(renk(i), i * 3);
+  // İç renk, dışa doğru katman katman taşınır.
+  for (let d = D; d > 0; d--) for (const i of kat[d]) { const l = yan(i).filter((j) => uz[j] > d && uz[j] !== 255); ic.set(l.length ? [0, 1, 2].map((c) => l.reduce((t, j) => t + ic[j * 3 + c], 0) / l.length) : renk(i), i * 3); }
+  for (let d = 1; d <= D; d++) for (const i of kat[d]) {
+    const c = renk(i), q = [ic[i * 3], ic[i * 3 + 1], ic[i * 3 + 2]] as const, hedef = mor(...q) * Math.min(1, isik(...c) / isik(...q)), fazla = mor(...c) - hedef - 3; if (fazla <= 0) continue;
+    const t = Math.min(0.7, fazla / (mor(...k) - hedef)) * Math.min(1, (D + 1 - d) / 4); for (let s = 0; s < 3; s++) px[i * 4 + s] = (c[s] - t * k[s]) / (1 - t);
+  }
+}
+/** Hazır bir çizimin kenarını temizler; arka planı dolu resimlerde yapacak iş yoktur. */
+export async function kenarSil(bytes: Uint8Array): Promise<Buffer | null> { const h = await oku(bytes); let dolu = true; for (let i = 3; i < h.px.length && dolu; i += 4) dolu = h.px[i] > 200; if (dolu) return null; kenariTemizle(h); return sharp(h.px, { raw: { width: h.W, height: h.H, channels: 4 } }).webp({ quality: 88, alphaQuality: 92 }).toBuffer(); }
 /** Birbirine değmeyen parçaları bulur ve ağırlık merkezinin düştüğü hücreye verir; yağmur damlası gibi ayrı parçalar kendi çizimiyle kalır. */
 function hucreler({ px, W, H }: Ham, c: number, r: number): Uint8Array {
   const K = 3, w = Math.ceil(W / K), h = Math.ceil(H / K), dolu = new Uint8Array(w * h), et = new Int32Array(w * h).fill(-1), sonuc = new Uint8Array(w * h).fill(255); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (px[(y * W + x) * 4 + 3] > 40) dolu[((y / K) | 0) * w + ((x / K) | 0)] = 1;
@@ -88,7 +105,7 @@ export async function kes(bytes: Uint8Array, is: CizimIsi): Promise<(Buffer | nu
     const { width: W, height: H } = await sharp(bytes).metadata(), w = Math.floor(W / c), h = Math.floor(H / r);
     return Promise.all(is.parcalar.map(async (_, i) => { const p = Math.round(w * 0.02), im = await sharp(bytes).extract({ left: (i % c) * w + p, top: Math.floor(i / c) * h + p, width: w - p * 2, height: h - p * 2 }).flatten({ background: "#ffffff" }).png().toBuffer(), k = await sharp(im).trim({ background: "#ffffff", threshold: 18 }).png().toBuffer().catch(() => im); return sharp(k).resize(720, 720, { fit: "cover", kernel: "lanczos3" }).webp({ quality: 84 }).toBuffer(); }));
   }
-  const ham = await oku(bytes); if (!zeminiKaldir(ham)) return Array.from({ length: n }, () => null); const { px, W, H } = ham, hc = hucreler(ham, c, r);
+  const ham = await oku(bytes); if (!zeminiKaldir(ham)) return Array.from({ length: n }, () => null); kenariTemizle(ham); const { px, W, H } = ham, hc = hucreler(ham, c, r);
   return Promise.all(Array.from({ length: n }, async (_, k) => {
     let l = W, t = H, R = -1, B = -1, say = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (hc[i] !== k || px[i * 4 + 3] < 40) continue; say++; if (x < l) l = x; if (x > R) R = x; if (y < t) t = y; if (y > B) B = y; }
     if (say < (W * H) / (c * r) * 0.03) return null; l = Math.max(0, l - 3); t = Math.max(0, t - 3); R = Math.min(W - 1, R + 3); B = Math.min(H - 1, B + 3); const w = R - l + 1, h = B - t + 1, o = Buffer.alloc(w * h * 4);
