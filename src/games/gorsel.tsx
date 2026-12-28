@@ -1,0 +1,43 @@
+"use client";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from "lucide-react";
+import { ArtSvg } from "@/components/ui";
+import { ElView } from "@/scene/SceneView";
+import { ART } from "@/scene/art";
+import { cx } from "@/lib/utils";
+import { PLACE, type Dir, type Pic, type Yer } from "./engine";
+import { cizimUrl, evet, RENKLER } from "./varlik";
+
+export const gameFile = (p: string) => `/api/oyun-dosya/${p}`;
+/** Çizim karesi: resim oranını korur; yerde duran nesneler alta, ötekiler ortaya hizalanır. */
+export const Cizim = ({ art, x = 0, y = 0, s = 100, tint, yer }: { art: string; x?: number; y?: number; s?: number; tint?: string; yer?: boolean }) => <image href={cizimUrl(art, { renk: tint && RENKLER.has(tint) ? tint : undefined })} x={x} y={y} width={s} height={s} preserveAspectRatio={yer ? "xMidYMax meet" : "xMidYMid meet"} />;
+/** Sahne resmi. Sahne henüz yayında değilse yerine tek çizim görünür. */
+// eslint-disable-next-line @next/next/no-img-element
+export const Foto = ({ k, yedek, className }: { k: string; yedek?: string; className?: string }) => <img src={cizimUrl(k, { yedek })} alt="" draggable={false} className={cx("object-contain", className)} />;
+/** Bulunan nesnenin söylenecek adı; büyüklük, yön veya parça sorularında ad söylenmez. */
+export const adi = (p?: Pic) => { const a = p?.art ? ART[p.art] : undefined; return a && p!.label === a.name && !["duygu", "ozel", "vucut"].includes(a.group) && p!.crop === undefined && p!.yari === undefined && !p!.scale && !p!.rot && !p!.flip && !p!.tint ? evet(a.name) : undefined; };
+/** Oyun başlamadan indirilecek çizimler */
+export const cizimleri = (p: Pic): string[] => [...(p.foto ? [cizimUrl(p.foto, { yedek: p.art })] : p.art ? [cizimUrl(p.art, { golge: p.mode === "golge", renk: p.tint && RENKLER.has(p.tint) ? p.tint : undefined })] : []), ...[p.many?.art, ...Object.values(p.yer?.at ?? {}), ...(p.sahne?.items.map((i) => i.art) ?? []), ...(p.yol ? ["tavsan", ...p.yol.cells.map((c) => c.art)] : [])].flatMap((a) => (a ? [cizimUrl(a)] : []))];
+const ARROW: Record<Dir, [typeof ArrowUp, number, number]> = { yukari: [ArrowUp, 0, -1], asagi: [ArrowDown, 0, 1], sag: [ArrowRight, 1, 0], sol: [ArrowLeft, -1, 0] };
+export function PicView({ p, className, solved }: { p: Pic; className?: string; solved?: boolean }) {
+  const st = p.rot || p.flip ? { transform: `${p.flip ? "scaleX(-1)" : ""} ${p.rot ? `rotate(${p.rot}deg)` : ""}` } : undefined;
+  // eslint-disable-next-line @next/next/no-img-element
+  if (p.img) return <span className={cx("grid place-items-center overflow-hidden rounded-xl", className)}><img src={gameFile(p.img)} alt="" draggable={false} className="h-full w-full object-contain" /></span>;
+  if (p.foto) return <Foto k={p.foto} yedek={p.art} className={cx("rounded-[2vmin]", className)} />;
+  if (p.bar) { const e = 100 * p.bar; return <svg viewBox="0 0 104 14" className={className} aria-hidden><path d={`M2 3h${e - 12}v8H2z`} fill={p.tint} stroke="#3B3A4A" strokeWidth={0.8} /><path d={`M${e - 10} 3l11 4-11 4z`} fill="#F6D9AE" stroke="#3B3A4A" strokeWidth={0.8} strokeLinejoin="round" /><path d={`M${e - 3} 5.6l4 1.4-4 1.4z`} fill="#3B3A4A" /></svg>; }
+  if (p.yer) {
+    const { base, at } = p.yer, inside = Object.entries(at).filter(([k]) => k === "icinde"), rest = Object.entries(at).filter(([k]) => k !== "icinde"), put = ([k, a]: [string, string]) => { const [x, y] = PLACE[base][k as Yer]!; return <Cizim key={k} art={a} x={x} y={y} s={30} yer />; };
+    return <svg viewBox="0 0 102 92" className={className} aria-hidden>{inside.map(put)}{base === "masa" ? <g fill="#C98F5A" stroke="#3B3A4A" strokeWidth={1.4}><rect x={4} y={46} width={62} height={7} rx={2} /><rect x={9} y={53} width={5} height={35} /><rect x={56} y={53} width={5} height={35} /></g> : <g fill="#D9A566" stroke="#3B3A4A" strokeWidth={1.4} strokeLinejoin="round"><rect x={8} y={48} width={54} height={40} rx={2} />{inside.length ? <path d="M8 48l-6 10M62 48l6 10" fill="none" strokeWidth={3} /> : <rect x={5} y={45} width={60} height={8} rx={2} />}</g>}{rest.map(put)}</svg>;
+  }
+  if (p.yol) {
+    const { n, start, steps, cells } = p.yol, c = 100 / n, pts = steps.reduce<[number, number][]>((l, d) => { const [x, y] = l.at(-1)!; return [...l, [x + ARROW[d][1], y + ARROW[d][2]]]; }, [start]);
+    return <span className="flex flex-col items-center gap-[1.5vmin] landscape:flex-row landscape:gap-[4vmin]"><svg viewBox="-1 -1 102 102" className={className} aria-hidden>{Array.from({ length: n * n }, (_, i) => <rect key={i} x={(i % n) * c + 1} y={Math.floor(i / n) * c + 1} width={c - 2} height={c - 2} rx={4} fill="#fff" stroke="#B9B4C2" strokeWidth={0.8} />)}{solved && <polyline points={pts.map(([x, y]) => `${(x + 0.5) * c},${(y + 0.5) * c}`).join(" ")} fill="none" stroke="#3D7D55" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" strokeDasharray="1 5" />}<Cizim art="tavsan" x={start[0] * c + c * 0.15} y={start[1] * c + c * 0.15} s={c * 0.7} />{cells.map((q) => <Cizim key={q.art} art={q.art} x={q.x * c + c * 0.18} y={q.y * c + c * 0.18} s={c * 0.64} />)}</svg><span className="flex gap-[1vmin]">{steps.map((d, i) => { const I = ARROW[d][0]; return <span key={i} className="grid h-[10vmin] w-[10vmin] place-items-center rounded-xl bg-lila text-white"><I className="h-3/4 w-3/4" strokeWidth={3} /></span>; })}</span></span>;
+  }
+  if (p.sahne) { const q = p.sahne; return <svg viewBox={`-1 -1 ${q.w + 2} ${q.h + 2}`} className={className} aria-hidden>{q.cizgi?.map((c, i) => <path key={`c${i}`} d={c.d} fill={c.fill ?? "none"} stroke={c.stroke} strokeWidth={c.sw} strokeDasharray={c.dash} strokeLinecap="round" strokeLinejoin="round" />)}{q.items.map((i, j) => i.art ? <g key={j} transform={i.flip ? `translate(${2 * i.x + i.s} 0) scale(-1 1)` : undefined}><Cizim art={i.art} x={i.x} y={i.y} s={i.s} tint={i.tint} yer /></g> : i.shape ? <ElView key={j} e={{ id: "s", t: "shape", shape: i.shape, x: i.x, y: i.y, w: i.s, h: i.s, fill: i.fill, stroke: "#3B3A4A", sw: 1.2, r: 1 }} /> : null)}</svg>; }
+  if (p.many) { const c = p.many.n > 4 ? Math.ceil(p.many.n / 2) : Math.min(p.many.n, 2); return <span className={cx("grid place-content-center gap-1", className)} style={{ gridTemplateColumns: `repeat(${c}, minmax(0, ${100 / Math.max(c, 3)}%))` }}>{Array.from({ length: p.many.n }, (_, i) => <ArtSvg key={i} art={p.many!.art} className="w-full" />)}</span>; }
+  if (p.shape) return <svg viewBox="-6 -6 112 112" className={className} aria-hidden><ElView e={{ id: "s", t: "shape", shape: p.shape, x: 0, y: 0, w: 100, h: 100, fill: p.fill, stroke: "#3B3A4A", sw: 3, dash: p.fill ? undefined : 7, r: 4 }} /></svg>;
+  if (p.yakin) return <svg viewBox={`${p.yakin[0]} ${p.yakin[1]} ${p.yakin[2]} ${p.yakin[2]}`} className={cx(className, "rounded-full")} aria-hidden><Cizim art={p.art!} /></svg>;
+  if (p.yari !== undefined) return <span className={cx("grid place-items-center", className)} style={st}><svg viewBox={`${p.yari * 50} 0 50 100`} className="h-full w-full" aria-hidden><Cizim art={p.art!} /></svg></span>;
+  if (p.crop !== undefined || p.hole !== undefined) { const q = p.crop ?? p.hole!, x = (q % 2) * 50, y = Math.floor(q / 2) * 50; return <svg viewBox={p.crop !== undefined ? `${x} ${y} 50 50` : "-3 -3 106 106"} className={cx(className, p.crop !== undefined && "rounded-xl")} aria-hidden><Cizim art={p.art!} />{p.hole !== undefined && !solved && <rect x={x} y={y} width={50} height={50} rx={4} fill="#fff" stroke="#6D5BA6" strokeWidth={1.6} strokeDasharray="4 3" />}</svg>; }
+  if (p.art) return <span className={cx("grid place-items-center", className)} style={st}><ArtSvg art={p.art} mode={p.mode} tint={p.tint} className={p.scale ? "" : "h-full w-full"} style={p.scale ? { width: `${p.scale * 100}%`, height: `${p.scale * 100}%` } : undefined} /></span>;
+  const t = p.text ?? p.label; return <svg viewBox="0 0 100 100" className={className} aria-hidden><text x={50} y={50} textAnchor="middle" dominantBaseline="central" fontSize={Math.min(64, 150 / Math.max(t.length, 1))} fontWeight={800} fill="#2F2E41">{t}</text></svg>;
+}

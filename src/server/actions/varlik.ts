@@ -1,0 +1,72 @@
+"use server";
+import sharp from "sharp";
+import { z } from "zod";
+import type { Result } from "@/lib/utils";
+import { AiError } from "../ai/providers";
+import { imageProvider, runImage } from "../ai/run";
+import { duzelt, efektUret, mp3, sessizliktenBol, SESLENDIRME, type Okuma, type Ses } from "../ai/ses";
+import { getViewer } from "../auth";
+import { MINIK_ORNEK } from "../minik-ornek";
+import { CIZIMLER, cizimYonergesi, eksikIsler, kes, type CizimIsi } from "../oyun-cizim";
+import { EFEKTLER, harcanan, KOVA, SAYI_SESLERI, sesAnahtari, sesAyari, SOZLER, varliklar } from "../oyun-varlik";
+import { db, service, trError } from "../supabase";
+import { getSettings } from "../system";
+
+const NO = { ok: false as const, error: "Bu işlem için yönetici yetkisi gerekir." }, err = (error: string) => ({ ok: false as const, error }), ok = { ok: true as const, data: undefined };
+const admin = async () => { const v = await getViewer(); return v?.profile.role === "admin" && v.profile.status === "active" ? v : null; };
+const ayarSema = z.object({ saglayici: z.enum(Object.keys(SESLENDIRME) as [string]), model: z.string().regex(/^[a-z0-9._-]{3,60}$/, "Model seçin."), ses: z.string().regex(/^[A-Za-z0-9_-]{2,60}$/, "Ses seçin."), tarz: z.string().trim().max(120), butce: z.number().min(1, "Bütçe en az 1 TL olmalı.").max(100_000) });
+export async function sesAyariKaydet(x: z.input<typeof ayarSema>): Promise<Result> { if (!(await admin())) return NO; const p = ayarSema.safeParse(x); if (!p.success) return err(p.error.issues[0].message); const { error } = await (await db()).from("system_settings").upsert({ key: "oyun_ses", value: p.data, is_public: false }, { onConflict: "key" }); return error ? err(trError(error)) : ok; }
+export async function sesleriListele(saglayici: string): Promise<Result<Ses[]>> { if (!(await admin()) || !Object.hasOwn(SESLENDIRME, saglayici)) return NO; const key = await sesAnahtari(saglayici); if (!key) return err("Önce API anahtarını kaydedin."); try { return { ok: true, data: await SESLENDIRME[saglayici].sesler(key) }; } catch (e) { return err(hata(e)); } }
+const hata = (e: unknown) => { const m = e instanceof AiError ? e.message : ""; if (!m) console.error("[oyun sesi]", (e as Error).message); return /quota|billing|credit|insufficient|limit: 0/i.test(m) ? `Sağlayıcı isteği bakiye veya kota nedeniyle geri çevirdi. ${m}` : m ? `Sağlayıcı yanıt vermedi. ${m}` : "İşlem tamamlanamadı."; };
+
+/** Tek kullanım kaydı altında bir grup ses isteği. */
+async function sesKaydi(uid: string, saglayici: string, model: string) {
+  const s = service(); if (!s) throw new Error("Sunucu anahtarı yok"); const l = (await getSettings()).ai_limitler, { data, error } = await s.rpc("reserve_ai_usage", { p_user: uid, p_feature: "oyun-ses", p_provider: saglayici, p_model: model, p_user_daily: 1_000_000, p_user_monthly: 1_000_000, p_global_daily: l.genel_gunluk, p_global_monthly: l.genel_aylik });
+  if (error) throw new AiError(error.message.includes("AI_GENEL") ? "Sitenin günlük yapay zekâ sınırı doldu." : "Kullanım kaydı açılamadı."); return (usd: number, durum: "ok" | "error", not = "") => s.from("ai_usage_logs").update({ cost_usd: usd, status: durum, error: not.slice(0, 300) || null, prompt_version: "oyun-ses-1" }).eq("id", data);
+}
+export async function sesDene(x: { saglayici: string; model: string; ses: string; tarz: string }): Promise<Result<string>> {
+  const v = await admin(); if (!v) return NO; const p = ayarSema.omit({ butce: true }).safeParse(x); if (!p.success) return err(p.error.issues[0].message); const key = await sesAnahtari(p.data.saglayici); if (!key) return err("Önce API anahtarını kaydedin.");
+  try { const kapat = await sesKaydi(v.profile.id, p.data.saglayici, p.data.model); try { const r = await SESLENDIRME[p.data.saglayici].oku({ ...p.data, key, metin: "Merhaba çocuklar, ben Minik! Tavşanı havucuna götürelim." }); await kapat(r.usd, "ok"); return { ok: true, data: `data:audio/mpeg;base64,${mp3(duzelt(r.pcm)).bytes.toString("base64")}` }; } catch (e) { await kapat(0, "error", (e as Error).message); throw e; } } catch (e) { return err(hata(e)); }
+}
+
+type Kayit = { kind: "cizim" | "ses"; key: string; title: string; bytes: Buffer; ms?: number; provider: string; model: string; voice?: string };
+async function kaydet(k: Kayit): Promise<boolean> {
+  const s = await db(), path = `${k.kind}/${k.key}/${crypto.randomUUID()}.${k.kind === "ses" ? "mp3" : "webp"}`, u = await s.storage.from(KOVA).upload(path, k.bytes, { contentType: k.kind === "ses" ? "audio/mpeg" : "image/webp" }); if (u.error) { console.error("[oyun varlığı]", u.error.message); return false; }
+  const { error } = await s.from("game_assets").insert({ kind: k.kind, key: k.key, title: k.title.slice(0, 400), path, duration_ms: k.ms ?? 0, provider: k.provider, model: k.model, voice: k.voice ?? "" }); if (error) { console.error("[oyun varlığı]", error.message); await s.storage.from(KOVA).remove([path]); return false; } return true;
+}
+export type Adim = { hazir: number; kalan: number; harcanan: number; kur: number; /** Bu adımda işlenen anahtarlar; aynı turda yeniden denenmez */ yapilan: string[]; olmadi: number; dur?: string };
+const adimSema = z.object({ butce: z.number().min(1).max(100_000), atla: z.array(z.string().max(80)).max(1500), yalniz: z.array(z.string().max(80)).max(200).optional(), adet: z.number().int().min(1).max(3).default(3), /** Seçili sesle okunmamış bütün kayıtları yenile */ yeniden: z.boolean().default(false) });
+/** Bir seferde en çok üç çizim üretir. Her çizim birkaç parçaya kesilip yayına alınmayı bekleyen kayıt olur. */
+export async function cizimUret(x: z.input<typeof adimSema>): Promise<Result<Adim>> {
+  if (!(await admin())) return NO; const p = adimSema.safeParse(x); if (!p.success) return err("Geçersiz istek."); const ip = await imageProvider(); if (!ip) return err("Çizim modeli seçilmemiş. Yapay zekâ sayfasından bir çizim modeli seçin.");
+  const [var_, h] = await Promise.all([varliklar("cizim"), harcanan()]), varlar = new Set(var_.map((c) => c.key)), atla = new Set(p.data.atla), eksik = new Set((p.data.yalniz ?? CIZIMLER.map((c) => c.key).filter((k) => !varlar.has(k))).filter((k) => !atla.has(k))), isler = eksikIsler(eksik), cevap = (o: Partial<Adim>): Result<Adim> => ({ ok: true, data: { hazir: 0, kalan: eksik.size, harcanan: h.usd, kur: h.kur, yapilan: [], olmadi: 0, ...o } });
+  if (!isler.length) return cevap({}); if (!(ip.price > 0)) return err("Çizim modelinin birim fiyatı yazılmamış; bütçe izlenemez."); const sigan = Math.floor((p.data.butce / h.kur - h.usd) / ip.price); if (sigan < 1) return cevap({ dur: "Bütçe sınırına gelindi." });
+  const logo = isler.some((i) => i.logo) ? await sharp(Buffer.from(MINIK_ORNEK, "base64")).resize(704, 672, { kernel: "lanczos3" }).png().toBuffer() : undefined;
+  const sonuc = await Promise.all(isler.slice(0, Math.min(p.data.adet, sigan)).map(async (is: CizimIsi) => {
+    const r = await runImage(cizimYonergesi(is), null, undefined, { oran: is.oran, ornek: is.logo ? logo : undefined, ozellik: "oyun-cizim", surum: "oyun-cizim-1" }), keys = is.parcalar.map((q) => q.key); if (!r.ok) return { hazir: 0, olmadi: keys, hata: r.error };
+    let l: (Buffer | null)[]; try { l = await kes(r.data.bytes, is); } catch (e) { console.error("[oyun çizimi]", (e as Error).message); l = []; }
+    const d = await Promise.all(is.parcalar.map(async (q, i) => (l[i] ? await kaydet({ kind: "cizim", key: q.key, title: q.ad, bytes: l[i]!, provider: ip.provider, model: r.data.model }) : false))); return { hazir: d.filter(Boolean).length, olmadi: keys.filter((_, i) => !d[i]), hata: "" };
+  }));
+  const yapilan = isler.slice(0, sonuc.length).flatMap((i) => i.parcalar.map((q) => q.key)), hepsi = sonuc.every((s) => s.hata); return cevap({ hazir: sonuc.reduce((t, s) => t + s.hazir, 0), kalan: [...eksik].filter((k) => !yapilan.includes(k)).length, harcanan: (await harcanan()).usd, yapilan, olmadi: sonuc.reduce((t, s) => t + s.olmadi.length, 0), ...(hepsi ? { dur: sonuc[0].hata } : {}) });
+}
+/** Bir seferde bir grup sözü seslendirir. Sayılar tek kayıtta okunup sessizlikten bölünür. */
+export async function sesUret(x: z.input<typeof adimSema>): Promise<Result<Adim>> {
+  const v = await admin(); if (!v) return NO; const p = adimSema.safeParse(x); if (!p.success) return err("Geçersiz istek."); const ayar = await sesAyari(), P = SESLENDIRME[ayar.saglayici], key = await sesAnahtari(ayar.saglayici); if (!key) return err("Seslendirme için önce API anahtarını kaydedin.");
+  const [var_, h] = await Promise.all([varliklar("ses"), harcanan()]), varlar = new Set(var_.filter((c) => !p.data.yeniden || c.key.startsWith("efekt-") || (c.voice === ayar.ses && c.model === ayar.model)).map((c) => c.key)), atla = new Set(p.data.atla), sec = p.data.yalniz && new Set(p.data.yalniz), gerek = (k: string) => !atla.has(k) && (sec ? sec.has(k) : !varlar.has(k)), soz = SOZLER.filter((s) => gerek(s.key)), sayi = SAYI_SESLERI.some((s) => gerek(s.key)), efektler = ayar.saglayici === "elevenlabs" ? EFEKTLER.filter((e) => gerek(e.key)) : [], toplam = soz.length + (sayi ? SAYI_SESLERI.length : 0) + efektler.length;
+  const cevap = (o: Partial<Adim>): Result<Adim> => ({ ok: true, data: { hazir: 0, kalan: toplam, harcanan: h.usd, kur: h.kur, yapilan: [], olmadi: 0, ...o } }); if (!toplam) return cevap({});
+  const grup = soz.slice(0, 36), tahmin = grup.reduce((t, s) => t + P.fiyat(ayar.model, s.metin.length), 0) + 0.002; if (h.usd + tahmin > p.data.butce / h.kur) return cevap({ dur: "Bütçe sınırına gelindi." });
+  const oku = (metin: string) => P.oku({ key, model: ayar.model, ses: ayar.ses, tarz: ayar.tarz, metin }), olmadi: string[] = [], yapilan: string[] = []; let usd = 0, hazir = 0, son = "", ustuste = 0;
+  const yaz = async (k: string, metin: string, pcm: Int16Array) => { const d = duzelt(pcm), m = mp3(d); if (m.ms < 150 || m.ms > 20_000 || !(await kaydet({ kind: "ses", key: k, title: metin, bytes: m.bytes, ms: m.ms, provider: ayar.saglayici, model: ayar.model, voice: ayar.ses }))) olmadi.push(k); else hazir++; };
+  type Is = { keys: string[]; yap: () => Promise<Okuma>; bitir: (o: Okuma) => Promise<void> }; const isler: Is[] = grup.map((s) => ({ keys: [s.key], yap: () => oku(s.okunan), bitir: (o) => yaz(s.key, s.metin, o.pcm) }));
+  if (sayi) isler.unshift({ keys: SAYI_SESLERI.map((s) => s.key), yap: () => oku(SAYI_SESLERI.map((s) => `${s.metin}.`).join(ayar.saglayici === "gemini" ? " <long pause> " : " ... ")), bitir: async (o) => { const l = sessizliktenBol(o.pcm, SAYI_SESLERI.length); if (!l) { olmadi.push(...SAYI_SESLERI.map((s) => s.key)); return; } for (const [i, s] of SAYI_SESLERI.entries()) await yaz(s.key, s.metin, l[i]); } });
+  if (!grup.length || efektler.length < 6) isler.push(...efektler.slice(0, 8).map((e): Is => ({ keys: [e.key], yap: () => efektUret(key, e.tarif), bitir: (o) => yaz(e.key, e.metin, o.pcm) })));
+  try {
+    const kapat = await sesKaydi(v.profile.id, ayar.saglayici, ayar.model), kuyruk = [...isler], isci = async () => { for (let i = kuyruk.shift(); i && ustuste < 4; i = kuyruk.shift()) { yapilan.push(...i.keys); try { const o = await i.yap(); usd += o.usd; await i.bitir(o); ustuste = 0; } catch (e) { ustuste++; son = hata(e); olmadi.push(...i.keys); } } };
+    await Promise.all(Array.from({ length: ayar.saglayici === "gemini" ? 6 : 2 }, isci)); await kapat(usd, hazir ? "ok" : "error", son);
+  } catch (e) { return err(hata(e)); }
+  return cevap({ hazir, kalan: Math.max(0, toplam - yapilan.length), harcanan: (await harcanan()).usd, yapilan, olmadi: olmadi.length, ...(ustuste >= 4 || (!hazir && son) ? { dur: son } : {}) });
+}
+export async function varlikYayinla(kind: "cizim" | "ses", ids: string[]): Promise<Result<number>> { if (!(await admin())) return NO; const p = z.object({ kind: z.enum(["cizim", "ses"]), ids: z.array(z.uuid()).max(300) }).safeParse({ kind, ids }); if (!p.success) return err("Geçersiz seçim."); const { data, error } = await (await db()).rpc("game_assets_publish", { p_ids: p.data.ids, p_kind: p.data.kind }); return error ? err(trError(error)) : { ok: true, data: Number(data) }; }
+/** Yayından kaldırılan çizimin yerini elle çizilmiş yedeği, sesin yerini cihazın sesi alır. Dosya silinmez. */
+export async function varlikKaldir(ids: string[]): Promise<Result> { if (!(await admin())) return NO; const p = z.array(z.uuid()).min(1).max(300).safeParse(ids); if (!p.success) return err("Geçersiz seçim."); const { error } = await (await db()).from("game_assets").update({ status: "arsiv" }).in("id", p.data); return error ? err(trError(error)) : ok; }
+export async function cizimTahmini(anahtarlar: string[] | null): Promise<Result<{ adet: number; tl: number }>> { if (!(await admin())) return NO; const [ip, set, v] = await Promise.all([imageProvider(), getSettings(), varliklar("cizim")]), varlar = new Set(v.map((c) => c.key)), n = eksikIsler(new Set(anahtarlar ?? CIZIMLER.map((c) => c.key).filter((k) => !varlar.has(k)))).length; return { ok: true, data: { adet: n, tl: n * (ip?.price ?? 0) * set.ai_limitler.kur } }; }

@@ -14,6 +14,9 @@ export const db = cache(async (): Promise<SupabaseClient> => {
     setAll: (list) => { try { list.forEach(({ name, value, options }) => jar.set(name, value, options)); } catch { /* Server Component içinde yazılamaz; proxy yeniler */ } },
   } });
 });
+let pub: SupabaseClient | null = null;
+/** Oturumsuz okuma: herkese açık kayıtlar için. Çerez okumadığından yanıtlar ara bellekte tutulabilir. */
+export const anon = (): SupabaseClient => (pub ??= createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } }));
 let svc: SupabaseClient | null = null;
 /** RLS'i aşar. Yalnızca webhook, şifreli ayar, AI sayacı ve cron için. */
 export function service(): SupabaseClient | null {

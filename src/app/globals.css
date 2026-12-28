@@ -30,6 +30,17 @@ button:disabled { cursor: not-allowed; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
 @media print { header, footer, nav { display: none !important; } }
+@keyframes belir { from { opacity: 0; transform: translateY(2.5vmin) scale(.86); } }
+@keyframes salin { 50% { transform: translateY(-3%) rotate(-2deg); } }
+@keyframes hopla { 25% { transform: translateY(-14%) scale(1.05); } 55% { transform: none; } 75% { transform: translateY(-6%); } }
+@keyframes konus { 25% { transform: rotate(-3deg) translateY(-2%); } 75% { transform: rotate(3deg); } }
+@keyframes patla { 30% { opacity: 1; transform: scale(1.25); } to { opacity: 0; transform: scale(1.6); } }
+@keyframes nabiz { 50% { transform: scale(1.12); } }
+/* Balon: kabın altından üstüne sürekli yükselir; --t balonun durağan yeridir (yüzde). */
+@keyframes yuksel { from { transform: translateY(calc((105 - var(--t)) * 1cqh)); } to { transform: translateY(calc((0 - 45 - var(--t)) * 1cqh)); } }
+.ucan { animation: yuksel var(--sure) linear infinite; animation-delay: calc(var(--sure) * (var(--f) - 105) / 150); }
+[inert] .ucan { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .ucan, .surekli { animation: none !important; } }
 @keyframes sars { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 
 fieldset { min-width: 0; }

@@ -1,10 +1,11 @@
 import { ART, artsIn, type ArtMode } from "@/scene/art";
 import type { ShapeKind } from "@/scene/types";
 import { derange, shuffle } from "@/scene/sheets";
+import { SAHNE, YAPBOZ } from "./varlik";
 export type Dir = "yukari" | "asagi" | "sag" | "sol";
 /** Bir oyun görseli. Tek bir tür alan dolu olur; label her zaman ekran okuyucu ve yedek metindir. */
 export type Pic = {
-  label: string; art?: string; mode?: ArtMode; tint?: string; shape?: ShapeKind; fill?: string; img?: string; text?: string;
+  label: string; art?: string; /** Yayında ise art yerine gösterilecek sahne */ foto?: string; mode?: ArtMode; tint?: string; shape?: ShapeKind; fill?: string; img?: string; text?: string;
   crop?: number; hole?: number; scale?: number; rot?: number; flip?: boolean; many?: { art: string; n: number };
   bar?: number; yer?: { base: "masa" | "kutu"; at: Partial<Record<Yer, string>> }; /** Resmin sol (0) veya sağ (1) yarısı */ yari?: 0 | 1; /** Yakından bakış: [x, y, kenar] */ yakin?: [number, number, number]; sahne?: Sahne; yol?: { n: number; start: [number, number]; steps: Dir[]; cells: { art: string; x: number; y: number }[] };
 };
@@ -14,15 +15,30 @@ export type Sahne = { w: number; h: number; items: SahneItem[]; cizgi?: { d: str
 export type Yer = "ustunde" | "altinda" | "yaninda" | "icinde";
 /** snd: öğretmenin eklediği ses dosyasının yolu. */
 export type Round = { snd?: string } & (
-  | { t: "sec"; ask: string; say: string; show?: Pic[]; gap?: number; opts: Pic[]; ok: number[]; cols?: number; hidden?: boolean; why?: string }
+  | { t: "sec"; ask: string; say: string; show?: Pic[]; gap?: number; opts: Pic[]; ok: number[]; cols?: number; hidden?: boolean; why?: string; /** Varsa yönergeden önce çalınacak gerçek ses */ efekt?: string }
   | { t: "esle"; ask: string; left: Pic[]; right: Pic[]; key: number[] }
   | { t: "hafiza"; ask: string; cards: { p: Pic; k: string }[] }
   | { t: "grupla"; ask: string; bins: { name: string; pic?: Pic }[]; items: { pic: Pic; bin: number }[] }
   | { t: "sirala"; ask: string; steps: Pic[]; order: number[]; tell?: boolean; ek?: Pic[] }
   | { t: "topla"; ask: string; items: { pic: Pic; k: string }[]; want: { k: string; n: number }[]; count: boolean }
-  | { t: "sohbet"; ask: string; show?: Pic; opts: Pic[]; sor: string[] });
+  | { t: "sohbet"; ask: string; show?: Pic; opts: Pic[]; sor: string[] }
+  | { t: "balon"; ask: string; balonlar: { renk: string; pic?: Pic; ad: string; ok: boolean }[] }
+  | { t: "yapboz"; ask: string; foto: string; yedek: string; ad: string; c: number; r: number; golge: number }
+  /** yol: 160×84 alanda sık aralıklı noktalar; pay: parmağın yoldan ne kadar uzaklaşabileceği */
+  | { t: "iz"; ask: string; kim: string; hedef: string; yol: [number, number][]; pay: number }
+  | { t: "zil"; ask: string; dizi: number[]; n: number });
 /** 102×92 kutuda nesnenin yeri (sol, üst); nesne 30 birimdir. */
 export const PLACE: Record<"masa" | "kutu", Partial<Record<Yer, [number, number]>>> = { masa: { ustunde: [20, 15], altinda: [20, 57], yaninda: [69, 59] }, kutu: { icinde: [20, 28], ustunde: [20, 15], yaninda: [67, 59] } };
+/** Yol çizme oyunu: [kim, nereye, yönerge] */
+const GIDIS: [string, string, string][] = [["tavsan", "havuc", "Tavşanı havucuna götürelim"], ["ari", "cicek", "Arıyı çiçeğe ulaştıralım"], ["araba", "ev", "Arabayı eve götürelim"], ["kopek", "top", "Köpeği topuna ulaştıralım"], ["roket", "ay", "Roketi Ay'a uçuralım"], ["balik", "gemi", "Balığı geminin yanına götürelim"], ["kelebek", "cicek", "Kelebeği çiçeğe ulaştıralım"], ["otobus", "agac", "Otobüsü ağacın yanına götürelim"]];
+/** Çizgi öncesi hareketler: 0 yumuşak dalga, 1 sık dalga ve köşeli yol, 2 halkalı ve sarmal yol */
+export function izYolu(L: number, i: number, r = Math.random): [number, number][] {
+  const n = 90, bas = 18, son = 142, y0 = 42, yon = r() < 0.5 ? 1 : -1, f: (t: number) => [number, number] =
+    L === 0 ? (t) => [bas + (son - bas) * t, y0 + yon * (i % 2 ? 20 : 12) * Math.sin(Math.PI * (i % 2 ? 1 : 2) * t)]
+    : L === 1 ? (i % 2 ? (t) => { const k = 4, u = t * k, a = Math.abs(((u + 0.5) % 2) - 1) * 2 - 1; return [bas + (son - bas) * t, y0 + yon * 22 * a]; } : (t) => [bas + (son - bas) * t, y0 + yon * 22 * Math.sin(Math.PI * 3 * t)])
+    : i % 2 ? (t) => { const a = Math.PI * 2 * 2 * t, R = 34 * (1 - t * 0.82); return [80 + yon * R * 1.7 * Math.cos(a), y0 + R * Math.sin(a)]; } : (t) => { const a = Math.PI * 2 * 3 * t; return [bas + 14 + (son - bas - 28) * t - 14 * Math.cos(a), y0 + yon * 20 * Math.sin(a)]; };
+  return Array.from({ length: n + 1 }, (_, j) => f(j / n));
+}
 /** Düzeyler yaş gruplarıyla aynı anahtarı kullanır; öğretmen isterse yaştan bağımsız değiştirir. */
 export const LEVELS = { "36-48": "Kolay", "48-60": "Orta", "60-72": "Zor" } as const;
 export type Level = keyof typeof LEVELS;
@@ -78,7 +94,7 @@ export function makeRounds(slug: string, level: Level): Round[] {
     case "az-cok": return times(6, (i) => { const more = i % 2 === 0, lo = 1 + Math.floor(R() * [2, 3, 5][L]), hi = lo + [3, 2, 1][L] + Math.floor(R() * 2), a = one(OBJ), p = (k: number): Pic => ({ many: { art: a, n: k }, label: `${k} ${ART[a].name}` }); return quiz([p(more ? hi : lo), p(more ? lo : hi)], more ? "Hangisinde daha çok var?" : "Hangisinde daha az var?"); });
     case "hayvanlari-siniflandir": { const bins = [{ name: "Çiftlik", art: "ev", l: ["inek", "koyun", "tavuk"] }, { name: "Orman", art: "agac", l: ["ayi", "kus", "tavsan"] }, { name: "Deniz", art: "balina", l: ["balik", "ahtapot", "balina"] }], use = L === 2 ? bins : [bins[0], bins[2]]; return times(2, () => ({ t: "grupla", ask: "Hayvanlar nerede yaşar?", bins: use.map(({ name, art }) => ({ name, pic: A(art) })), items: shuffle(use.flatMap((b, bin) => pick(b.l, L === 0 ? 2 : 3).map((a) => ({ pic: A(a), bin }))), R) })); }
     case "gruplandir": { const g: [string, string, string][] = [["Meyveler", "elma", "meyve"], ["Taşıtlar", "araba", "tasit"], ["Hayvanlar", "kedi", "hayvan"], ["Duygular", "mutlu", "duygu"], ["Sebzeler", "havuc", "sebze"]]; return times(3, () => { const u = pick(g.filter((x) => L === 2 || x[0] !== "Sebzeler"), L === 2 ? 3 : 2); return { t: "grupla", ask: "Doğru gruba koyalım", bins: u.map(([name, art]) => ({ name, pic: A(art) })), items: shuffle(u.flatMap(([, , k], bin) => pick(artsIn(k), L === 0 ? 2 : 3).map((a) => ({ pic: A(a), bin }))), R) }; }); }
-    case "hikaye-siralama": return pick(STORIES, 3).map((s) => { const st = (L === 0 ? s.slice(0, 3) : s).map(([a, label]) => A(a, { label })); return { t: "sirala", ask: "Önce ne oldu? Sırayla dokunalım", steps: st, order: derange(st.map((_, i) => i), R), tell: true }; });
+    case "hikaye-siralama": return pick(STORIES, 3).map((s) => { const st = (L === 0 ? s.slice(0, 3) : s).map(([a, label]) => A(a, { label, foto: SAHNE[label] })); return { t: "sirala", ask: "Önce ne oldu? Sırayla dokunalım", steps: st, order: derange(st.map((_, i) => i), R), tell: true }; });
     case "eksik-parca": return times(5, () => {
       const q = Math.floor(R() * 4); // Zor düzeyde parçalar aynı resimdendir; çocuk konuma ve çizginin devamına bakar.
       if (L === 2) { const a = one(YONLU); return quiz([q, ...[0, 1, 2, 3].filter((x) => x !== q)].map((x) => A(a, { crop: x, label: x === q ? "Uygun parça" : "Başka parça" })), "Eksik parçayı bulalım", { show: [A(a, { hole: q })] }); }
@@ -106,7 +122,7 @@ export function makeRounds(slug: string, level: Level): Round[] {
     case "duygulari-taniyorum": {
       const face = (a: string) => A(a), sen = (a: string) => `Biz buna “${nm(a)}” diyoruz. Sen ne zaman böyle hissedersin?`;
       if (L === 0) return ["mutlu", ...pick(["uzgun", "saskin", "kizgin"], 3)].map((a) => ({ t: "sohbet", ask: "Bu yüze birlikte bakalım", show: face(a), opts: [], sor: ["Sence nasıl hissediyor?", "Aynı yüzü sen de yapar mısın?", sen(a)] }));
-      return pick(L === 1 ? OLAY.slice(0, 6) : OLAY, 5).map(([a, olay, sor]) => ({ t: "sohbet", ask: `${olay} Sence nasıl hissetti?`, show: A(a), opts: (L === 1 ? ["mutlu", "uzgun", "korkmus", "saskin"] : ["mutlu", "uzgun", "kizgin", "saskin", "korkmus", "sakin"]).map(face), sor: L === 2 ? [...sor, "Aynı olayda başka biri farklı hissedebilir mi?"] : sor }));
+      return pick(L === 1 ? OLAY.slice(0, 6) : OLAY, 5).map(([a, olay, sor]) => ({ t: "sohbet", ask: `${olay} Sence nasıl hissetti?`, show: A(a, { foto: `o-${a}` }), opts: (L === 1 ? ["mutlu", "uzgun", "korkmus", "saskin"] : ["mutlu", "uzgun", "kizgin", "saskin", "korkmus", "sakin"]).map(face), sor: L === 2 ? [...sor, "Aynı olayda başka biri farklı hissedebilir mi?"] : sor }));
     }
     case "nerede": return times(5, () => {
       const [a, b] = pick(["kedi", "top", "kitap", "elma", "kus", "balon", "tavsan"], 2), P = (base: "masa" | "kutu", at: Partial<Record<Yer, string>>): Pic => ({ yer: { base, at }, label: Object.entries(at).map(([k, v]) => `${nm(v)} ${base === "masa" ? "masanın" : "kutunun"} ${SOZ[k as Yer]}`).join(", ") });
@@ -117,6 +133,15 @@ export function makeRounds(slug: string, level: Level): Round[] {
       const n = L === 2 ? 4 : 3, { start, steps, cells } = makePath(n, L === 0 ? 1 : L === 1 ? 2 : 3 + Math.floor(R() * 2)), arts = pick(["havuc", "cicek", "ev", "elma", "agac", "top"], 3), end = cells.at(-1)!, free = shuffle(times(n * n, (i) => [i % n, Math.floor(i / n)]).filter(([x, y]) => !cells.some((c) => c[0] === x && c[1] === y)), R), other = [...(L === 2 ? [cells.at(-2)!] : []), ...free].slice(0, 2);
       return quiz(arts.map((a) => A(a)), "Tavşan okları izlerse nereye varır?", { show: [{ yol: { n, start, steps, cells: [end, ...other].map(([x, y], i) => ({ art: arts[i], x, y })) }, label: `Tavşan önce ${steps.map((d) => DIR[d][2]).join(", sonra ")} gidiyor` }] });
     });
-    default: return pick(OBJ, 6).map((a) => quiz([A(a), ...pick(OBJ.filter((x) => x !== a), [1, 2, 3][L]).map((x) => A(x))], "Dinleyelim ve bulalım", { say: ART[a].sound ? `${ART[a].name}. ${ART[a].sound}!` : ART[a].name, hidden: true }));
+    case "balon-patlat": return times(4, (i) => {
+      const n = [7, 9, 11][L], k = [3, 4, 5][L], renk = () => one(COL)[1];
+      if (L === 0) { const [h, ...o] = pick(COL, 4); return { t: "balon", ask: `${h[0][0].toLocaleUpperCase("tr") + h[0].slice(1)} balonları patlatalım`, balonlar: shuffle(times(n, (j) => { const c = j < k ? h : one(o); return { renk: c[1], ad: `${c[0]} balon`, ok: j < k }; }), R) }; }
+      const g = ([["Meyve", "meyve"], ["Hayvan", "hayvan"], ["Taşıt", "tasit"], ["Sebze", "sebze"]] as const)[i % 4], iyi = artsIn(g[1]), a = one(["elma", "kedi", "araba", "yildiz", "cicek", "top", "balik", "muz"]), kotu = OBJ.filter((x) => !iyi.includes(x));
+      return { t: "balon", ask: L === 1 ? `Üzerinde ${nm(a)} olan balonları patlatalım` : `${g[0]} olan balonları patlatalım`, balonlar: shuffle(times(n, (j) => { const x = j < k ? (L === 1 ? a : iyi[j % iyi.length]) : one(L === 1 ? OBJ.filter((y) => y !== a) : kotu); return { renk: renk(), pic: A(x), ad: `${nm(x)} resimli balon`, ok: j < k }; }), R) };
+    });
+    case "resimli-yapboz": return pick(YAPBOZ, 3).map(([foto, ad, yedek], i) => { const [c, r] = ([[[2, 1], [2, 2], [2, 2]], [[2, 2], [3, 2], [3, 2]], [[3, 2], [3, 3], [4, 3]]] as const)[L][i]; return { t: "yapboz", ask: "Parçaları yerine koyalım", foto, ad, yedek, c, r, golge: [0.45, 0.25, 0.1][L] }; });
+    case "yolu-cizelim": return pick(GIDIS, 4).map(([kim, hedef, ask], i) => ({ t: "iz", ask, kim, hedef, yol: izYolu(L, i, R), pay: [15, 11, 9][L] }));
+    case "renkli-ziller": return times(4, (i) => { const n = [3, 4, 5][L], len = [2, 3, 3][L] + Math.floor(i / (L === 2 ? 1 : 2)); const dizi: number[] = []; while (dizi.length < len) { const x = Math.floor(R() * n); if (dizi.at(-1) !== x || (L === 2 && R() < 0.3)) dizi.push(x); } return { t: "zil", ask: "Dinleyelim, sonra aynısını çalalım", dizi, n }; });
+    default: return pick(OBJ, 6).map((a) => quiz([A(a), ...pick(OBJ.filter((x) => x !== a), [1, 2, 3][L]).map((x) => A(x))], "Dinleyelim ve bulalım", { say: ART[a].sound ? `${ART[a].sound}! ${ART[a].name} nerede?` : `${ART[a].name} nerede? Bulalım.`, hidden: true, efekt: a }));
   }
 }

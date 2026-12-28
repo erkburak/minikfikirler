@@ -29,7 +29,11 @@ function solvable(r: Round) {
   else if (r.t === "grupla") { expect(r.bins.length).toBeGreaterThan(1); for (const it of r.items) expect(r.bins[it.bin]).toBeTruthy(); }
   else if (r.t === "sirala") expect([...r.order].sort()).toEqual(r.steps.map((_, i) => i));
   else if (r.t === "topla") { for (const w of r.want) expect(r.items.filter((x) => x.k === w.k).length).toBeGreaterThanOrEqual(w.n); expect(r.items.length).toBeGreaterThan(r.want.reduce((a, w) => a + w.n, 0)); }
-  else { expect(r.sor.length).toBeGreaterThan(0); expect(r).not.toHaveProperty("ok"); }
+  else if (r.t === "sohbet") { expect(r.sor.length).toBeGreaterThan(0); expect(r).not.toHaveProperty("ok"); }
+  else if (r.t === "balon") { const ok = r.balonlar.filter((b) => b.ok).length; expect(ok).toBeGreaterThan(0); expect(ok).toBeLessThan(r.balonlar.length); }
+  else if (r.t === "yapboz") expect(r.c * r.r).toBeGreaterThan(1);
+  else if (r.t === "iz") for (const [x, y] of r.yol) expect(x > 4 && x < 156 && y > 4 && y < 80).toBe(true);
+  else { expect(r.dizi.length).toBeGreaterThan(1); for (const i of r.dizi) expect(i).toBeLessThan(r.n); }
 }
 describe("Oyunlar her yaşta çözülebilir", () => {
   for (const g of GAMES) it(g.name, () => { for (const l of ["36-48", "48-60", "60-72"] as const) for (let k = 0; k < 40; k++) { const rs = makeRounds(g.slug, l); expect(rs.length).toBeGreaterThan(0); rs.forEach(solvable); } });

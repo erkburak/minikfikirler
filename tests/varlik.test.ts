@@ -1,0 +1,39 @@
+import sharp from "sharp";
+import { describe, expect, it, vi } from "vitest";
+vi.mock("server-only", () => ({}));
+import { COL } from "@/games/engine";
+import { RENKLER, SAHNE, YAPBOZ, ZEMINLER } from "@/games/varlik";
+import { ART } from "@/scene/art";
+import { duzelt, mp3, sessizliktenBol } from "@/server/ai/ses";
+import { boya, CIZIMLER, cizimYonergesi, eksikIsler, golgele, ISLER, kes, type CizimIsi } from "@/server/oyun-cizim";
+
+const svg = (w: number, h: number, ic: string, zemin = "#FC03F9") => sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="${zemin}"/>${ic}</svg>`)).png().toBuffer(), is = (o: Partial<CizimIsi> = {}): CizimIsi => ({ tur: "kesme", oran: "1:1", duzen: [2, 2], parcalar: ["a", "b", "c", "d"].map((key) => ({ key, ad: key, konu: key })), ...o });
+const raw = async (b: Buffer) => { const { data, info } = await sharp(b).ensureAlpha().raw().toBuffer({ resolveWithObject: true }); return { data, w: info.width, h: info.height }; };
+describe("oyun çizimlerinin kesilmesi", () => {
+  it("dört çizim ayrılır, zemin saydam olur ve zeminin rengi kenarda kalmaz", async () => {
+    // Sol üst: hücre sınırını biraz aşan elips; sağ üst: bulut ve ayrı damlaları; sol alt: beyaz kart; sağ alt: mor kare
+    const im = await svg(1024, 1024, `<ellipse cx="270" cy="256" rx="250" ry="120" fill="#E5484D"/><ellipse cx="780" cy="180" rx="150" ry="80" fill="#9fb8d8"/><circle cx="720" cy="330" r="18" fill="#3F7FD0"/><circle cx="840" cy="340" r="18" fill="#3F7FD0"/><rect x="100" y="620" width="300" height="300" rx="30" fill="#fff" stroke="#333" stroke-width="8"/><rect x="640" y="640" width="260" height="260" fill="#8656B0"/>`);
+    const l = await kes(im, is()); expect(l.every(Boolean)).toBe(true); const [a, b, c, d] = await Promise.all(l.map((x) => raw(x!)));
+    expect(a.w / a.h).toBeCloseTo(500 / 240, 1); expect(b.h / b.w).toBeGreaterThan(0.75); /* damlalar bulutla birlikte */ expect(c.w / c.h).toBeCloseTo(1, 1); expect(d.data[(d.w * (d.h >> 1) + (d.w >> 1)) * 4 + 3]).toBe(255);
+    for (const q of [a, b, c, d]) { let kirli = 0, dolu = 0; for (let i = 0; i < q.data.length; i += 4) if (q.data[i + 3] > 60) { dolu++; const [R, G, B] = q.data.subarray(i, i + 3); if (Math.min(R, B) - G > 110) kirli++; } expect(dolu).toBeGreaterThan(5000); expect(kirli / dolu).toBeLessThan(0.002); }
+    expect(a.data[3]).toBe(0);
+  });
+  it("istenen düz zemin gelmemişse parça üretilmez, boş hücre atlanır", async () => { expect(await kes(await svg(512, 512, "<circle cx='128' cy='128' r='80' fill='red'/>", "#fff"), is())).toEqual([null, null, null, null]); const l = await kes(await svg(512, 512, "<circle cx='128' cy='128' r='80' fill='red'/>"), is()); expect(l.map(Boolean)).toEqual([true, false, false, false]); });
+  it("sahneler ortadan bölünür ve ara çizgi atılır", async () => { const l = await kes(await svg(1024, 1024, ["#E5484D", "#3F7FD0", "#4CA65A", "#F28B36"].map((f, i) => `<rect x="${(i % 2) * 518}" y="${(i >> 1) * 518}" width="506" height="506" fill="${f}"/>`).join(""), "#fff"), is({ tur: "sahne" })); const r = await raw(l[3]!); expect([r.w, r.h]).toEqual([720, 720]); for (const i of [0, r.w - 1, r.w * (r.h - 1), r.w * r.h - 1]) expect(r.data[i * 4 + 2]).toBeLessThan(120); });
+  it("gölge ve boyama dış hattı korur", async () => {
+    const [a] = await kes(await svg(512, 512, "<circle cx='128' cy='128' r='90' fill='#E5484D'/><circle cx='110' cy='100' r='16' fill='#fff'/>"), is()), g = await raw(await golgele(a!)), m = await raw(await boya(a!, "3f7fd0")), orta = (q: { data: Buffer; w: number; h: number }, x = 0.6, y = 0.7) => [...q.data.subarray((Math.floor(q.h * y) * q.w + Math.floor(q.w * x)) * 4, (Math.floor(q.h * y) * q.w + Math.floor(q.w * x)) * 4 + 4)];
+    expect(g.data[3]).toBe(0); expect(orta(g)[3]).toBeGreaterThan(240); expect(Math.abs(orta(g)[0] - 0x4a)).toBeLessThan(12); const [R, , B] = orta(m); expect(B - R).toBeGreaterThan(90); const beyaz = orta(m, 0.4, 0.345); expect(Math.min(...beyaz.slice(0, 3))).toBeGreaterThan(225);
+  });
+});
+describe("oyun çizimlerinin listesi", () => {
+  it("oyunların kullandığı her çizim, sahne ve zemin listede; anahtarlar tekil", () => { const k = CIZIMLER.map((c) => c.key); expect(new Set(k).size).toBe(k.length); const gerek = [...Object.keys(ART).filter((a) => a !== "bayrak"), ...Object.values(SAHNE), ...YAPBOZ.map((y) => y[0]), ...ZEMINLER.map((z) => `zemin-${z}`), ...["selam", "anlat", "sevin", "dusun"].map((d) => `minik-${d}`), "sepet", "madalya", "balonlar", "kart"]; expect(gerek.filter((x) => !k.includes(x))).toEqual([]); for (const x of k) expect(x).toMatch(/^[a-z0-9_-]{1,80}$/); });
+  it("yönergeler bütün parçaları adıyla ister", () => { for (const i of ISLER) { const y = cizimYonergesi(i); for (const p of i.parcalar) expect(y).toContain(p.konu); expect(i.parcalar.length).toBeLessThanOrEqual(i.duzen[0] * i.duzen[1]); } });
+  it("tek eksik için takım bozulmaz, dağınık eksikler birleştirilir", () => { expect(eksikIsler(new Set(["elma", "davul", "kedi"]))).toHaveLength(1); expect(eksikIsler(new Set(["mutlu"]))[0].parcalar).toHaveLength(6); expect(eksikIsler(new Set(CIZIMLER.map((c) => c.key)))).toHaveLength(ISLER.length); expect(eksikIsler(new Set())).toEqual([]); });
+  it("boyanabilen renkler oyun renkleriyle aynı", () => expect([...RENKLER].sort()).toEqual(COL.map((c) => c[1]).sort()));
+});
+describe("ses kayıtları", () => {
+  const HZ = 24_000, sin = (sn: number, g = 5000) => Int16Array.from({ length: Math.round(sn * HZ) }, (_, i) => Math.sin(i / 12) * g), bos = (sn: number) => new Int16Array(Math.round(sn * HZ)), bir = (...l: Int16Array[]) => { const o = new Int16Array(l.reduce((t, x) => t + x.length, 0)); let i = 0; for (const x of l) { o.set(x, i); i += x.length; } return o; };
+  it("baştaki ve sondaki sessizlik atılır, düzey eşitlenir", () => { const kisik = duzelt(bir(bos(0.8), sin(1, 900), bos(1.2))), gur = duzelt(bir(sin(1, 20000), bos(0.5))); expect(kisik.length / HZ).toBeGreaterThan(0.95); expect(kisik.length / HZ).toBeLessThan(1.3); const tepe = (p: Int16Array) => p.reduce((t, x) => Math.max(t, Math.abs(x)), 0); expect(Math.abs(tepe(kisik) - tepe(gur)) / tepe(gur)).toBeLessThan(0.1); expect(duzelt(bos(1))).toHaveLength(0); });
+  it("sayılar sessizlikten bölünür, sayı tutmazsa bölünmez", () => { const p = bir(bos(0.2), sin(0.3), bos(0.6), sin(0.4), bos(0.5), sin(0.35), bos(0.4)); expect(sessizliktenBol(p, 3)).toHaveLength(3); expect(sessizliktenBol(p, 4)).toBeNull(); expect(sessizliktenBol(p, 2)).toBeNull(); });
+  it("MP3 dosyası üretilir", () => { const m = mp3(sin(1)); expect(m.ms).toBe(1000); expect(m.bytes[0]).toBe(0xff); expect(m.bytes.length).toBeGreaterThan(6000); expect(m.bytes.length).toBeLessThan(11000); });
+});

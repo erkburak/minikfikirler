@@ -16,4 +16,4 @@ export async function proxy(req: NextRequest) {
   }
   return res;
 }
-export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico|icon|robots.txt|sitemap.xml|api/odeme/bildirim|api/cron|.*\\.(?:svg|png|jpg|webp)$).*)"] };
+export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico|icon|robots.txt|sitemap.xml|api/odeme/bildirim|api/cron|api/oyun-varlik|.*\\.(?:svg|png|jpg|webp)$).*)"] };

@@ -102,3 +102,11 @@ Resmî program `supabase/curriculum/okul-oncesi-2026.json` dosyasında, belge ad
 - Panelden eklenen etkinlikte her yaşın oyunu, sayfası, yönergesi ve beklenen düşünmesi ayrı hazırlanır (`/yonetim/laboratuvar`).
 - Yazdırılabilir sayfayı değiştirmek uzman onayını düşürür; eşleştirme silinmez, yeniden inceleme bekler.
 - Renge dayanan sayfalarda siyah-beyaz çıktı sunulmaz (`renkGerek`).
+
+## Oyun çizim ve sesleri
+
+Akıllı tahta oyunlarındaki çizimler, sahneler ve seslendirmeler `/yonetim/oyun-varliklari` sayfasında üretilir. Üretilen parça yönetici yayına alana kadar yalnızca yönetimde görünür; eski hâli silinmez, arşive geçer. Yayında çizim yoksa elle çizilmiş yedeği, yayında ses yoksa cihazın Türkçe sesi kullanılır.
+
+- Çizim için **Yapay zekâ** sayfasındaki çizim modeli, ses için Gemini veya aynı sayfadan anahtarı girilen ElevenLabs kullanılır. Toplam harcama, sayfadaki bütçeye yaklaşınca üretim durur.
+- Oyunlardaki cümleler değişirse `npm run soz:liste` ile `src/games/sozler.json` yenilenir; panel eksik sesleri gösterir.
+- Para harcamadan denemek için `node scripts/sahte-gemini.mjs` çalıştırılır ve yerel sunucu `GEMINI_BASE_URL=http://127.0.0.1:54401` ile açılır.

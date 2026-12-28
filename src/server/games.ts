@@ -48,7 +48,7 @@ export async function similarGames(g: GameRow, n = 4, mod: GameModule = g.module
 export async function relatedContents(cat: GameCategory | undefined, yas?: string, limit = 4) { return cat?.related.length ? (await listContents({ kategoriler: cat.related, yas, limit })).items : []; }
 /** Oyuncunun oynatacağı hâl. Yetki yoksa null; hazır oyunların turları tarayıcıda üretilir, gizli veri içermez. */
 export async function playable(g: GameRow, premium: boolean): Promise<PlayGame | null> {
-  if (g.is_premium && !premium) return null; const base = { slug: g.slug, name: g.name, how: g.instruction || g.summary, art: g.art, color: g.color, ages: g.age_groups }; if (g.engine === "hazir") return base;
+  if (g.is_premium && !premium) return null; const base = { slug: g.slug, name: g.name, how: g.instruction || g.summary, art: g.art, color: g.color, ages: g.age_groups, cat: g.cat_slug }; if (g.engine === "hazir") return base;
   if (g.module === "laboratuvar") { const d = await getLabData(g.id), kind = d?.tur, l = kind ? Object.entries(d.yaslar).filter(([a]) => g.age_groups.includes(a)) : []; return kind && l.length ? { ...base, ages: l.map(([a]) => a), yaslar: Object.fromEntries(l.map(([a, data]) => [a, { kind, data: data! }])) } : null; }
   const d = await getGameData(g.id); return d ? { ...base, custom: { kind: d.tur, data: d } } : null;
 }

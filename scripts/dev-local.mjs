@@ -101,7 +101,7 @@ async function auth(req, url, body, claims) {
 }
 async function storage(req, url, body, role, uid) {
   const path = decodeURIComponent(url.pathname.replace("/storage/v1", "")), file = (b, n) => join(ROOT, "storage", b, n), deny = { status: 400, data: { statusCode: "403", error: "Unauthorized", message: "new row violates row-level security policy" } };
-  const send = (b, n) => (existsSync(file(b, n)) ? { raw: readFileSync(file(b, n)), type: ({ pdf: "application/pdf", png: "image/png", mp3: "audio/mpeg", wav: "audio/wav", ogg: "audio/ogg", m4a: "audio/mp4" })[n.split(".").pop()] ?? "image/jpeg" } : { status: 404, data: { message: "Object not found" } });
+  const send = (b, n) => (existsSync(file(b, n)) ? { raw: readFileSync(file(b, n)), type: ({ pdf: "application/pdf", png: "image/png", webp: "image/webp", mp3: "audio/mpeg", wav: "audio/wav", ogg: "audio/ogg", m4a: "audio/mp4" })[n.split(".").pop()] ?? "image/jpeg" } : { status: 404, data: { message: "Object not found" } });
   let m;
   if ((m = path.match(/^\/object\/public\/([^/]+)\/(.+)$/))) return m[1] === "kapaklar" ? send(m[1], m[2]) : { status: 400, data: { message: "Bucket not public" } };
   if ((m = path.match(/^\/object\/sign\/([^/]+)\/(.+)$/))) {

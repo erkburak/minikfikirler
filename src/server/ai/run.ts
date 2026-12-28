@@ -4,7 +4,7 @@ import { activeViewer } from "../auth";
 import { service } from "../supabase";
 import { stripCodes } from "@/lib/maarif";
 import { getSecret, getSettings, secretsReady } from "../system";
-import { IMAGE_PROVIDERS, PROVIDERS } from "./providers";
+import { IMAGE_PROVIDERS, PROVIDERS, type Oran } from "./providers";
 
 const SYSTEM = `Türkiye'de çalışan bir okul öncesi öğretmenine yardım eden asistansın. Sade, doğal ve doğru Türkçe yaz.
 Kurallar: 36-72 ay çocuklara uygun, güvenli ve az malzemeli öneriler ver; küçük parça, alerji ve gözetim gerektiren durumları belirt. Korkutucu, ayrımcı veya cinsiyet kalıbı içeren ifade kullanma.
@@ -59,13 +59,13 @@ export async function runAi<T>(feature: string, prompt: string, parse: (t: strin
 /** Bakiye veya kota hatasını yönetime açıkça söyler; öğretmene genel ileti gider. */
 const quota = (e: unknown, staff: boolean) => staff && /HTTP (402|429)|quota|billing|credit|insufficient/i.test((e as Error).message) ? "Yapay zekâ sağlayıcısı isteği bakiye veya kota nedeniyle geri çevirdi. Sağlayıcı hesabınızdaki bakiyeyi kontrol edin." : null;
 /** Tek görsel üretir ve maliyetini kaydeder. */
-export async function runImage(prompt: string, activity: string | null, batch?: string): Promise<Result<{ bytes: Uint8Array; model: string }>> {
+export async function runImage(prompt: string, activity: string | null, batch?: string, o: { oran?: Oran; ornek?: Uint8Array; ozellik?: string; surum?: string } = {}): Promise<Result<{ bytes: Uint8Array; model: string }>> {
   const v = await activeViewer(); if (!v) return { ok: false, error: "Oturumunuz kapanmış. Tekrar giriş yapın." }; if (!v.premium) return { ok: false, error: "Çizim üretimi Premium üyelere açık." };
   const s = service(), p = await imageProvider(); if (!s || !p) return { ok: false, error: "Çizim üretimi kapalı. Kütüphaneden seçebilir veya kendi çiziminizi yükleyebilirsiniz." };
-  const l = (await getSettings()).ai_limitler, { data: log, error } = await s.rpc("reserve_ai_usage", { p_user: v.profile.id, p_feature: "gorsel", p_provider: p.provider, p_model: p.model, p_user_daily: v.staff ? 1_000_000 : l.gorsel_gunluk, p_user_monthly: v.staff ? 1_000_000 : l.gorsel_aylik, p_global_daily: l.genel_gunluk, p_global_monthly: l.genel_aylik });
+  const l = (await getSettings()).ai_limitler, { data: log, error } = await s.rpc("reserve_ai_usage", { p_user: v.profile.id, p_feature: o.ozellik ?? "gorsel", p_provider: p.provider, p_model: p.model, p_user_daily: v.staff ? 1_000_000 : l.gorsel_gunluk, p_user_monthly: v.staff ? 1_000_000 : l.gorsel_aylik, p_global_daily: l.genel_gunluk, p_global_monthly: l.genel_aylik });
   if (error) return { ok: false, error: (limitError(error.message, l) ?? OFF).replace(String(l.kullanici_gunluk), `${l.gorsel_gunluk} çizim`) };
-  const finish = (x: object) => s.from("ai_usage_logs").update({ activity_id: activity, prompt_version: "cizim-3", ...(batch ? { batch_id: batch } : {}), ...x }).eq("id", log);
-  try { const bytes = await IMAGE_PROVIDERS[p.provider]({ key: p.key, model: p.model, prompt }); await finish({ status: "ok", cost_usd: p.price }); return { ok: true, data: { bytes, model: p.model } }; }
+  const finish = (x: object) => s.from("ai_usage_logs").update({ activity_id: activity, prompt_version: o.surum ?? "cizim-3", ...(batch ? { batch_id: batch } : {}), ...x }).eq("id", log);
+  try { const bytes = await IMAGE_PROVIDERS[p.provider]({ key: p.key, model: p.model, prompt, oran: o.oran, ornek: o.ornek }); await finish({ status: "ok", cost_usd: p.price }); return { ok: true, data: { bytes, model: p.model } }; }
   catch (e) { console.error("[görsel]", (e as Error).message); await finish({ status: "error", error: (e as Error).message.slice(0, 300) }); return { ok: false, error: quota(e, v.staff) ?? "Çizim hazırlanamadı. Hakkınızdan düşülmedi; biraz sonra tekrar deneyin." }; }
 }
 export function parseJson(t: string): unknown { const a = t.indexOf("{"), b = t.lastIndexOf("}"); if (a < 0 || b < a) throw new Error("JSON yok"); return JSON.parse(t.slice(a, b + 1)); }

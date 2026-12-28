@@ -18,7 +18,8 @@ async function post(url: string, headers: Record<string, string>, body: object, 
   for (let i = 0; ; i++) try { return await once(url, headers, body, timeout); } catch (e) { if (!(e instanceof AiError) || !e.retry || i >= 2) throw e; await new Promise((ok) => setTimeout(ok, 800 * 3 ** i)); }
 }
 const openaiUrl = () => (process.env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, "");
-const geminiUrl = (model: string) => `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+export const geminiKok = () => (process.env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com/v1beta").replace(/\/$/, "");
+const geminiUrl = (model: string) => `${geminiKok()}/models/${encodeURIComponent(model)}:generateContent`;
 type GeminiPart = { text?: string; thought?: boolean; inlineData?: { data?: string } };
 function geminiParts(j: { promptFeedback?: { blockReason?: string }; candidates?: { finishReason?: string; content?: { parts?: GeminiPart[] } }[] }): GeminiPart[] {
   const c = j.candidates?.[0]; if (c?.finishReason === "MAX_TOKENS") throw new AiError("Yanıt yarıda kesildi");
@@ -37,15 +38,16 @@ export const PROVIDERS: Record<string, AiProvider> = {
     return { text: geminiParts(j).filter((p) => !p.thought).map((p) => p.text ?? "").join(""), input: j.usageMetadata?.promptTokenCount ?? 0, output: (j.usageMetadata?.candidatesTokenCount ?? 0) + (j.usageMetadata?.thoughtsTokenCount ?? 0) };
   } },
 };
-type ImageCall = (a: { key: string; model: string; prompt: string }) => Promise<Uint8Array>;
+export type Oran = "1:1" | "3:2" | "16:9";
+type ImageCall = (a: { key: string; model: string; prompt: string; oran?: Oran; /** Karakteri tutarlı çizmek için örnek PNG (yalnızca Gemini) */ ornek?: Uint8Array }) => Promise<Uint8Array>;
 const bytes = (b: unknown) => { if (typeof b !== "string" || !b) throw new AiError("Görsel yanıtı okunamadı"); return new Uint8Array(Buffer.from(b, "base64")); };
 /** Görseller base64 olarak döner; dışarıdaki bir adrese bağlanılmaz. */
 export const IMAGE_PROVIDERS: Record<string, ImageCall> = {
   openai: async (a) => {
-    const j = await post(`${openaiUrl()}/images/generations`, { authorization: `Bearer ${a.key}` }, { model: a.model, prompt: a.prompt, size: "1024x1024", n: 1 }, 110_000); return bytes(j.data?.[0]?.b64_json);
+    const j = await post(`${openaiUrl()}/images/generations`, { authorization: `Bearer ${a.key}` }, { model: a.model, prompt: a.prompt, size: a.oran && a.oran !== "1:1" ? "1536x1024" : "1024x1024", n: 1 }, 110_000); return bytes(j.data?.[0]?.b64_json);
   },
   gemini: async (a) => {
-    const j = await post(geminiUrl(a.model), { "x-goog-api-key": a.key }, { contents: [{ role: "user", parts: [{ text: a.prompt }] }], generationConfig: { responseModalities: ["TEXT", "IMAGE"], imageConfig: { aspectRatio: "1:1" } } }, 110_000); return bytes(geminiParts(j).find((p) => !p.thought && p.inlineData?.data)?.inlineData?.data);
+    const j = await post(geminiUrl(a.model), { "x-goog-api-key": a.key }, { contents: [{ role: "user", parts: [...(a.ornek ? [{ inlineData: { mimeType: "image/png", data: b64(a.ornek) } }] : []), { text: a.prompt }] }], generationConfig: { responseModalities: ["TEXT", "IMAGE"], imageConfig: { aspectRatio: a.oran ?? "1:1" } } }, 110_000); return bytes(geminiParts(j).find((p) => !p.thought && p.inlineData?.data)?.inlineData?.data);
   },
 };
 type Found = { id: string; ad?: string };
@@ -54,7 +56,7 @@ export async function fetchModels(provider: string, key: string): Promise<Found[
   const out: Found[] = []; let next = "";
   for (let i = 0; i < 5; i++) {
     if (provider === "gemini") {
-      const j = await once(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000${next && `&pageToken=${encodeURIComponent(next)}`}`, { "x-goog-api-key": key }, null, 15_000);
+      const j = await once(`${geminiKok()}/models?pageSize=1000${next && `&pageToken=${encodeURIComponent(next)}`}`, { "x-goog-api-key": key }, null, 15_000);
       for (const m of (j.models ?? []) as { name: string; displayName?: string; supportedGenerationMethods?: string[] }[]) if (m.supportedGenerationMethods?.includes("generateContent")) out.push({ id: m.name.replace(/^models\//, ""), ad: m.displayName });
       next = j.nextPageToken ?? "";
     } else if (provider === "anthropic") {
