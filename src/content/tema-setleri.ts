@@ -90,8 +90,8 @@ export const temaSeti = (t: { slug: string; name: string; summary: string; stil?
   return { ...d, stil: t.stil || d.stil, grup: t.grup && t.grup in TEMA_GRUP ? (t.grup as TemaGrup) : d.grup };
 };
 
-/** Verilen günün ayına uyan temalar, o aya en özgü olan önce; `doldur` verilirse liste diğer temalarla o sayıya tamamlanır. */
-export function ayinTemalari<T extends Parameters<typeof temaSeti>[0]>(l: T[], gun: string, doldur = 0): T[] { const ay = +gun.slice(5, 7), uyan = l.filter((t) => temaSeti(t).aylar.includes(ay)).sort((a, b) => temaSeti(a).aylar.length - temaSeti(b).aylar.length).slice(0, doldur || 4); return [...uyan, ...l.filter((t) => !uyan.includes(t)).slice(0, Math.max(0, doldur - uyan.length))]; }
+/** Verilen günün ayına uyan temalar, o aya en özgü olan (eşitlikte tek bir mevsimin teması) önce; `doldur` verilirse liste diğer temalarla o sayıya tamamlanır. */
+export function ayinTemalari<T extends Parameters<typeof temaSeti>[0]>(l: T[], gun: string, doldur = 0): T[] { const ay = +gun.slice(5, 7), ozgu = (t: T) => { const s = temaSeti(t); return s.aylar.length - (s.grup === "mevsim" && s.stil !== "mevsim" ? 0.5 : 0); }, uyan = l.filter((t) => temaSeti(t).aylar.includes(ay)).sort((a, b) => ozgu(a) - ozgu(b)).slice(0, doldur || 4); return [...uyan, ...l.filter((t) => !uyan.includes(t)).slice(0, Math.max(0, doldur - uyan.length))]; }
 
 /** Onaylanan stüdyo etkinliklerinin asıl teması */
 export const ETKINLIK_TEMA: Record<string, string> = {

@@ -30,6 +30,7 @@ describe("tema setleri", () => {
   it("yönetimden eklenen tema da hazır set alır; adı değişen temada eski önizleme gösterilmez", () => { expect(hazirOnizleme(yeni)).toBe(false); expect(hazirOnizleme({ ...tema("uzay"), name: "Uzay ve Ay" })).toBe(false); expect(hazirOnizleme({ ...tema("uzay"), stil: "deniz" })).toBe(false); expect(JSON.stringify(temaSahnesi(yeni, temaSayfasi("pano")!))).toContain("Yağmur"); });
   it("oyunlar gerçekten vardır; her ay önerilecek tema bulunur", () => {
     const sql = readFileSync("supabase/seed.sql", "utf8"); for (const [k, s] of Object.entries(TEMA_SETLERI)) for (const o of s.oyunlar) expect(sql.includes(`'${o}'`), `${k}: ${o}`).toBe(true);
+    expect(ayinTemalari(THEMES, "2027-01-05")[0].slug).toBe("kis"); expect(ayinTemalari(THEMES, "2027-09-05")[0].slug).toBe("okula-baslangic");
     for (let a = 1; a <= 12; a++) { const g = `2027-${String(a).padStart(2, "0")}-10`; expect(ayinTemalari(THEMES, g).length, g).toBeGreaterThan(1); expect(new Set(ayinTemalari(THEMES, g, 8)).size).toBe(8); }
   });
 });
