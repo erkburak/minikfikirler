@@ -4,7 +4,8 @@ vi.mock("server-only", () => ({}));
 import { COL } from "@/games/engine";
 import { RENKLER, SAHNE, YAPBOZ, ZEMINLER } from "@/games/varlik";
 import { ART } from "@/scene/art";
-import { duzelt, gunlukSinir, mp3, okumaSuresi, sessizliktenBol } from "@/server/ai/ses";
+import { duzelt, gunlukSinir, mp3, okumaSuresi, sessizliktenBol, sozlereBol, sozlereDagit } from "@/server/ai/ses";
+import { SOZLER } from "@/server/oyun-varlik";
 import { boya, CIZIMLER, cizimYonergesi, eksikIsler, golgele, ISLER, kenarSil, kes, type CizimIsi } from "@/server/oyun-cizim";
 
 const svg = (w: number, h: number, ic: string, zemin = "#FC03F9") => sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="${zemin}"/>${ic}</svg>`)).png().toBuffer(), is = (o: Partial<CizimIsi> = {}): CizimIsi => ({ tur: "kesme", oran: "1:1", duzen: [2, 2], parcalar: ["a", "b", "c", "d"].map((key) => ({ key, ad: key, konu: key })), ...o });
@@ -49,9 +50,18 @@ describe("ses kayıtları", () => {
   it("sayılar sessizlikten bölünür, sayı tutmazsa bölünmez", () => { const p = bir(bos(0.2), sin(0.3), bos(0.6), sin(0.4), bos(0.5), sin(0.35), bos(0.4)); expect(sessizliktenBol(p, 3)).toHaveLength(3); expect(sessizliktenBol(p, 4)).toBeNull(); expect(sessizliktenBol(p, 2)).toBeNull(); });
   it("grup hâlinde okunan sözler süreleriyle denetlenir: içteki kısa durak sorun olmaz, kayan parçalar reddedilir", () => {
     const soz = ["Kedi.", "Harika! Birlikte çok güzel saydık, devam edelim.", "Elma.", "Hangi resim ötekilerden farklı? Dikkatle bakalım."], sure = soz.map(okumaSuresi);
-    const iyi = bir(bos(0.2), sin(0.7), bos(1.1), sin(0.8), bos(0.4), sin(2.9), bos(1), sin(0.65), bos(1.2), sin(1.8), bos(0.45), sin(1.7), bos(0.3)), l = sessizliktenBol(iyi, 4, sure); expect(l).toHaveLength(4); expect(l![1].length / 24000).toBeGreaterThan(3.9); expect(l![2].length / 24000).toBeLessThan(1);
+    const iyi = bir(bos(0.2), sin(0.7), bos(1.1), sin(0.8), bos(0.4), sin(2.9), bos(1), sin(0.65), bos(1.2), sin(1.8), bos(0.45), sin(1.7), bos(0.3)), l = sozlereBol(iyi, sure); expect(l.every(Boolean)).toBe(true); expect(l[1]!.length / 24000).toBeGreaterThan(3.9); expect(l[2]!.length / 24000).toBeLessThan(1);
     // İlk iki söz birleşmiş, son söz bölünmüş: sayı tutsa da kabul edilmez
-    const kayik = bir(bos(0.2), sin(4.7), bos(1.1), sin(0.65), bos(1), sin(1.8), bos(1), sin(1.7), bos(0.3)); expect(sessizliktenBol(kayik, 4)).not.toBeUndefined(); expect(sessizliktenBol(kayik, 4, sure)).toBeNull();
+    const kayik = bir(bos(0.2), sin(4.7), bos(1.1), sin(0.65), bos(1), sin(1.8), bos(1), sin(1.7), bos(0.3)); expect(sozlereBol(kayik, sure).slice(0, 3)).toEqual([null, null, null]);
+  });
+  it("oyunların gerçek sözleri rastgele duraklarla okunduğunda hiçbir söz başkasının sesini almaz", () => {
+    let t = 7; const r = () => ((t = (t * 48271) % 2147483647) / 2147483647), nor = () => Math.sqrt(-2 * Math.log(r())) * Math.cos(6.283 * r()), ara = (a: number, b: number) => Math.round((a + r() * (b - a)) * 50); let yanlis = 0, bos_ = 0, hepsi = 0;
+    for (let tur = 0; tur < 400; tur++) {
+      const bas = Math.floor(r() * (SOZLER.length - 15)), l = SOZLER.slice(bas, bas + 15).map((x) => x.okunan), hiz = 0.75 + r() * 0.7, p: [number, number][] = [], gercek: [number, number][] = []; let i = 10;
+      for (const m of l) { const parca = m.split(/(?<=[.!?,:…])\s+/), sure = okumaSuresi(m) * 50 * hiz * Math.exp(nor() * 0.17), ic = parca.slice(1).map((_, q) => (/,$/.test(parca[q]) ? ara(0.14, 0.4) : ara(0.25, 0.75))), konus = Math.max(sure * 0.45, sure - ic.reduce((a, b) => a + b, 0)), ilk = i; parca.forEach((q, n) => { const d = Math.max(8, Math.round((konus * q.length) / m.length)); p.push([i, i + d]); i += d + (ic[n] ?? 0); }); gercek.push([ilk, i]); i += r() < 0.06 ? ara(0.35, 0.6) : ara(0.8, 1.8); }
+      sozlereDagit(p, l.map(okumaSuresi)).forEach((x, n) => { hepsi++; if (!x) bos_++; else if (x[0] !== gercek[n][0] || x[1] !== gercek[n][1]) yanlis++; });
+    }
+    expect(yanlis / hepsi).toBeLessThan(0.002); expect(bos_ / hepsi).toBeLessThan(0.15);
   });
   it("günlük sınır hatası tanınır ve ne zaman yenileneceği okunur", () => { const m = (s: string) => `HTTP 429: Rate limit exceeded (limit: 100 requests per day on Tier 1). Please retry in ${s} or upgrade`; expect(gunlukSinir(m("3h32m32s"))).toBe("3 saat 32 dakika"); expect(gunlukSinir(m("12m4s"))).toBe("12 dakika"); expect(gunlukSinir(m("40s"))).toBe("birkaç saat"); expect(gunlukSinir("limit: 10 requests per minute. Please retry in 12s")).toBeNull(); });
   it("MP3 dosyası üretilir", () => { const m = mp3(sin(1)); expect(m.ms).toBe(1000); expect(m.bytes[0]).toBe(0xff); expect(m.bytes.length).toBeGreaterThan(6000); expect(m.bytes.length).toBeLessThan(11000); });

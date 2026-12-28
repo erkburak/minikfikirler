@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { Result } from "@/lib/utils";
 import { AiError } from "../ai/providers";
 import { imageProvider, runImage } from "../ai/run";
-import { duzelt, efektUret, mp3, gunlukSinir, okumaSuresi, sessizliktenBol, SESLENDIRME, type Ses } from "../ai/ses";
+import { duzelt, efektUret, mp3, gunlukSinir, okumaSuresi, sessizliktenBol, sozlereBol, SESLENDIRME, type Ses } from "../ai/ses";
 import { getViewer } from "../auth";
 import { MINIK_ORNEK } from "../minik-ornek";
 import { CIZIMLER, cizimYonergesi, eksikIsler, kenarSil, kes, type CizimIsi } from "../oyun-cizim";
@@ -57,15 +57,17 @@ export async function sesUret(x: z.input<typeof adimSema>): Promise<Result<Adim>
   const gemini = ayar.saglayici === "gemini", grup = soz.slice(0, gemini ? 90 : 36), tahmin = grup.reduce((t, s) => t + P.fiyat(ayar.model, s.metin.length), 0) + 0.002; if (h.usd + tahmin > p.data.butce / h.kur) return cevap({ dur: "Bütçe sınırına gelindi." });
   const bas = Date.now(), olmadi: string[] = [], yapilan: string[] = []; let usd = 0, hazir = 0, son = "", ustuste = 0;
   const oku = async (metin: string) => { const o = await P.oku({ key, model: ayar.model, ses: ayar.ses, tarz: ayar.tarz, metin }); usd += o.usd; return o.pcm; };
-  type Soz = { key: string; metin: string; okunan: string }; const yaz = async (s: { key: string; metin: string }, pcm: Int16Array) => { const m = mp3(duzelt(pcm)); if (m.ms < 150 || m.ms > 20_000 || !(await kaydet({ kind: "ses", key: s.key, title: s.metin, bytes: m.bytes, ms: m.ms, provider: ayar.saglayici, model: ayar.model, voice: ayar.ses }))) olmadi.push(s.key); else hazir++; bitti.add(s.key); }, bitti = new Set<string>();
-  // Gemini dakikada az sayıda istek kabul eder: sözler gruplar hâlinde tek kayıtta okunur, duraklardan bölünür. Bölme tutmazsa grup küçültülüp yeniden okunur.
-  const paket = async (l: Soz[]): Promise<void> => { if (Date.now() - bas > 220_000) return; const pcm = await oku(l.map((s) => (/[.!?…]$/.test(s.okunan) ? s.okunan : `${s.okunan}.`)).join(" <long pause> ")), b = l.length === 1 ? [pcm] : sessizliktenBol(pcm, l.length, l.map((s) => okumaSuresi(s.okunan))); if (b) { await Promise.all(l.map((s, i) => yaz(s, b[i]))); return; } const y = l.length >> 1; await paket(l.slice(0, y)); await paket(l.slice(y)); };
-  type Is = { keys: string[]; yap: () => Promise<unknown> }; const isler: Is[] = []; for (let i = 0, n = gemini ? 15 : 1; i < grup.length; i += n) { const l = grup.slice(i, i + n); isler.push({ keys: l.map((s) => s.key), yap: gemini ? () => paket(l) : async () => yaz(l[0], await oku(l[0].okunan)) }); }
+  type Soz = { key: string; metin: string; okunan: string }; const yaz = async (s: { key: string; metin: string }, pcm: Int16Array) => { const m = mp3(duzelt(pcm)); if (m.ms < 150 || m.ms > 20_000 || !(await kaydet({ kind: "ses", key: s.key, title: s.metin, bytes: m.bytes, ms: m.ms, provider: ayar.saglayici, model: ayar.model, voice: ayar.ses }))) return; hazir++; bitti.add(s.key); }, bitti = new Set<string>(), artik: Soz[] = [];
+  // Gemini günde yalnızca 100 istek kabul eder: sözler gruplar hâlinde tek kayıtta okunur, sonra bölünür. Güvenle ayrılamayanlar toplanıp bir kez daha, yine topluca okunur.
+  const paket = async (l: Soz[]): Promise<void> => { const pcm = await oku(l.map((s) => (/[.!?…]$/.test(s.okunan) ? s.okunan : `${s.okunan}.`)).join(" <long pause> ")), b = l.length === 1 ? [pcm] : sozlereBol(pcm, l.map((s) => okumaSuresi(s.okunan))); await Promise.all(l.map((s, i) => { const x = b[i]; if (x) return yaz(s, x); artik.push(s); })); };
+  type Is = { keys: string[]; yap: () => Promise<unknown> }; const isler: Is[] = []; for (let i = 0, n = gemini && grup.length > 8 ? 15 : 1; i < grup.length; i += n) { const l = grup.slice(i, i + n); isler.push({ keys: l.map((s) => s.key), yap: gemini ? () => paket(l) : async () => yaz(l[0], await oku(l[0].okunan)) }); }
   if (sayi) isler.unshift({ keys: SAYI_SESLERI.map((s) => s.key), yap: async () => { const l = sessizliktenBol(await oku(SAYI_SESLERI.map((s) => `${s.metin}.`).join(gemini ? " <long pause> " : " ... ")), SAYI_SESLERI.length); if (l) await Promise.all(SAYI_SESLERI.map((s, i) => yaz(s, l[i]))); } });
   if (!grup.length || efektler.length < 6) isler.push(...efektler.slice(0, 8).map((e): Is => ({ keys: [e.key], yap: async () => { const o = await efektUret(key, e.tarif); usd += o.usd; await yaz(e, o.pcm); } })));
   try {
-    const kapat = await sesKaydi(v.profile.id, ayar.saglayici, ayar.model), kuyruk = [...isler], isci = async () => { while (ustuste < 4 && Date.now() - bas < 170_000) { const i = kuyruk.shift(); if (!i) return; yapilan.push(...i.keys); try { await i.yap(); ustuste = 0; } catch (e) { son = hata(e); ustuste += gunlukSinir((e as Error).message) ? 9 : 1; if (ustuste >= 9) return; } olmadi.push(...i.keys.filter((k) => !bitti.has(k))); } };
-    await Promise.all(Array.from({ length: gemini ? 4 : 2 }, isci)); await kapat(usd, hazir ? "ok" : "error", son);
+    const kapat = await sesKaydi(v.profile.id, ayar.saglayici, ayar.model), kuyruk = [...isler], isci = async () => { while (ustuste < 4 && Date.now() - bas < 170_000) { const i = kuyruk.shift(); if (!i) return; yapilan.push(...i.keys); try { await i.yap(); ustuste = 0; } catch (e) { son = hata(e); ustuste += gunlukSinir((e as Error).message) ? 9 : 1; if (ustuste >= 9) return; } } };
+    await Promise.all(Array.from({ length: gemini ? 4 : 2 }, isci));
+    if (artik.length && ustuste < 4 && Date.now() - bas < 200_000) { const l = artik.splice(0); for (let i = 0; i < l.length; i += 12) kuyruk.push({ keys: [], yap: () => paket(l.slice(i, i + 12)) }); await Promise.all([isci(), isci()]); }
+    olmadi.push(...yapilan.filter((k) => !bitti.has(k))); await kapat(usd, hazir ? "ok" : "error", son);
   } catch (e) { return err(hata(e)); }
   return cevap({ hazir, kalan: Math.max(0, toplam - yapilan.length), harcanan: (await harcanan()).usd, yapilan, olmadi: olmadi.length, ...(ustuste >= 4 || (!hazir && son) ? { dur: son } : {}) });
 }

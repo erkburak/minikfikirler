@@ -64,13 +64,36 @@ export function duzelt(p: Int16Array): Int16Array {
 }
 /** Bir sözün yaklaşık okunma süresi, saniye. */
 export const okumaSuresi = (metin: string) => 0.35 + metin.length / 14;
-/** Tek kayıtta sırayla okunan sözleri aradaki sessizlikten böler. Sayı ya da (verildiyse) beklenen süreler tutmazsa null: tahminle bölünmez. */
-export function sessizliktenBol(p: Int16Array, n: number, sure?: number[]): Int16Array[] | null {
-  const e = guc(p), top = Math.max(...e, 1), bos = e.map((x) => x < Math.max(top * 0.05, 70));
-  for (const enAz of [30, 22, 16, 12, 9, 7]) { const l: Int16Array[] = []; let bas = -1, sus = 0; for (let i = 0; i <= e.length; i++) { const b = i === e.length || bos[i]; if (!b) { if (bas < 0) bas = i; sus = 0; } else if (bas >= 0 && (++sus >= enAz || i === e.length)) { if (i - sus - bas >= 3) l.push(p.slice(Math.max(0, bas - 2) * ENERJI, Math.min(p.length, (i - sus + 5) * ENERJI))); bas = -1; sus = 0; } } const boy = l.map((x) => x.length).sort((a, b) => a - b); // iki sözcük tek parçada kaldıysa o parça ötekilerden çok uzundur
-    if (l.length === n && (sure ? uyar(l, sure) : boy[n - 1] <= boy[(n - 1) >> 1] * 2.2)) return l; if (l.length > n) return null; }
+/** Tek kayıtta sırayla okunan kısa sözleri (sayıları) aradaki sessizlikten böler. Sayı tutmazsa null: tahminle bölünmez. */
+export function sessizliktenBol(p: Int16Array, n: number): Int16Array[] | null {
+  for (const enAz of [30, 22, 16, 12, 9, 7]) { const l = konusmalar(p, enAz).map(([a, b]) => kes(p, a, b)), boy = l.map((x) => x.length).sort((a, b) => a - b); // iki sözcük tek parçada kaldıysa o parça ötekilerden çok uzundur
+    if (l.length === n && boy[n - 1] <= boy[(n - 1) >> 1] * 2.2) return l; if (l.length > n) return null; }
   return null;
 }
-/** Her parçanın süresi kendi metninin uzunluğuna uyuyor mu? Birleşen ya da ortadan bölünen söz burada yakalanır. */
-function uyar(l: Int16Array[], sure: number[]) { const o = l.map((x, i) => x.length / HZ / sure[i]), m = [...o].sort((a, b) => a - b)[o.length >> 1]; return m > 0.4 && m < 2.6 && o.every((x) => x > m * 0.5 && x < m * 1.9); }
+const kes = (p: Int16Array, a: number, b: number) => p.slice(Math.max(0, a - 2) * ENERJI, Math.min(p.length, (b + 5) * ENERJI));
+/** Kayıttaki konuşma parçaları [baş, son), 20 ms'lik adımlarla; en az enAz adımlık sessizlikle ayrılır. */
+function konusmalar(p: Int16Array, enAz: number): [number, number][] {
+  const e = guc(p), top = Math.max(...e, 1), bos = e.map((x) => x < Math.max(top * 0.05, 70)), l: [number, number][] = []; let bas = -1, sus = 0;
+  for (let i = 0; i <= e.length; i++) { const b = i === e.length || bos[i]; if (!b) { if (bas < 0) bas = i; sus = 0; } else if (bas >= 0 && (++sus >= enAz || i === e.length)) { if (i + 1 - sus - bas >= 3) l.push([bas, i + 1 - sus]); bas = -1; sus = 0; } } return l;
+}
+/** Konuşma parçalarını sözlere dağıtır: hem durakların uzunluğuna hem her sözün beklenen süresine en iyi uyan kesim aranır.
+ *  Cümle içindeki duraklar da olabileceği için parça sayısı söz sayısından çok olabilir. Emin olunamayan sözler null kalır. */
+export function sozlereDagit(l: [number, number][], sure: number[]): ([number, number] | null)[] {
+  const n = sure.length, K = l.length, yok = sure.map(() => null); if (K < n || !n) return yok; if (n === 1) return [[l[0][0], l[K - 1][1]]];
+  const sus = l.slice(1).map((x, i) => x[0] - l[i][1]), esik = [...sus].sort((a, b) => b - a)[n - 2], sapma = sure.map((x) => 0.2 + 0.1 / x), beklenen = sure.reduce((t, x) => t + x, 0) * 50;
+  const durak = sus.map((x) => (Math.max(0, Math.log(esik / x)) / 0.35) ** 2 / 2), boy = (a: number, b: number) => l[b - 1][1] - l[a][0]; let hiz = (l[K - 1][1] - l[0][0] - [...sus].sort((a, b) => b - a).slice(0, n - 1).reduce((t, x) => t + x, 0)) / beklenen;
+  const z = (j: number, a: number, b: number) => Math.log(boy(a, b) / (sure[j] * 50 * hiz)) / sapma[j];
+  /** yasak: kesilmeyecek durak */
+  const coz = (yasak = -1): { bedel: number; k: number[] } => {
+    let onc = Array.from({ length: K + 1 }, (_, b) => (b ? z(0, 0, b) ** 2 / 2 : Infinity)); const iz: number[][] = [];
+    for (let j = 1; j < n; j++) { const yeni = Array<number>(K + 1).fill(Infinity), y = Array<number>(K + 1).fill(-1); for (let b = j + 1; b <= K - (n - 1 - j); b++) for (let a = j; a < b; a++) { if (a - 1 === yasak || onc[a] === Infinity) continue; const c = onc[a] + durak[a - 1] + z(j, a, b) ** 2 / 2; if (c < yeni[b]) { yeni[b] = c; y[b] = a; } } onc = yeni; iz.push(y); }
+    const k = [K]; for (let j = n - 2; j >= 0; j--) k.unshift(iz[j]?.[k[0]] ?? -1); return { bedel: onc[K], k: [0, ...k] };
+  };
+  let en = coz(); if (en.bedel === Infinity) return yok; const oran = sure.map((x, j) => boy(en.k[j], en.k[j + 1]) / (x * 50)).sort((a, b) => a - b); hiz = oran[n >> 1]; if (hiz < 0.4 || hiz > 2.6) return yok; en = coz(); if (en.bedel === Infinity) return yok;
+  // Kesim başka yere de konabiliyorsa iki yanındaki söz, süresi tutmayan sözün komşuları da şüphelidir.
+  const kesik = Math.max(1, [...sus].sort((a, b) => b - a)[(n - 1) >> 1]), iyi = sure.map((_, j) => Math.abs(z(j, en.k[j], en.k[j + 1])) < 2.1), sinir = Array.from({ length: n - 1 }, (_, j) => { const q = en.k[j + 1] - 1; return sus[q] > kesik * 0.3 && coz(q).bedel - en.bedel > 3; });
+  const l2 = sure.map((_, j): [number, number] | null => (iyi[j] && iyi[j - 1] !== false && iyi[j + 1] !== false && sinir[j - 1] !== false && sinir[j] !== false ? [l[en.k[j]][0], l[en.k[j + 1] - 1][1]] : null)); return l2.filter(Boolean).length * 2 >= n ? l2 : yok;
+}
+/** Tek kayıtta okunan sözleri böler; güvenle ayrılamayan sözün yerinde null döner. */
+export function sozlereBol(p: Int16Array, sure: number[]): (Int16Array | null)[] { return sozlereDagit(konusmalar(p, 7), sure).map((x) => x && kes(p, x[0], x[1])); }
 export function mp3(p: Int16Array): { bytes: Buffer; ms: number } { const enc = new Mp3Encoder(1, HZ, 64), l: Buffer[] = []; for (let i = 0; i < p.length; i += 1152) l.push(Buffer.from(enc.encodeBuffer(p.subarray(i, i + 1152)))); l.push(Buffer.from(enc.flush())); return { bytes: Buffer.concat(l), ms: Math.round((p.length / HZ) * 1000) }; }
