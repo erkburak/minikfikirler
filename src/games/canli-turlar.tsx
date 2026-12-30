@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronsUp, Hand, Music, Play, Plus, Undo2, Volume2 } from "lucide-react";
 import { cx } from "@/lib/utils";
-import { BOYA, DUR, ESIT, karistir, KARISIM, KENDI, KIM, KIMLER, KOMUT, OLMADI, olduSozu, TAHMIN_EVET, TAHMIN_HAYIR, TERSI, YAGMUR, YONLER, type Boya, type CanliRound, type Komut, type Yonu, type Yuk } from "./canli";
+import { BOYA, DUR, DURDUK, ESIT, karistir, KARISIM, KENDI, KIM, KIMLER, KOMUT, OLMADI, olduSozu, TAHMIN_EVET, TAHMIN_HAYIR, TERSI, YAGMUR, YONLER, type Boya, type CanliRound, type Komut, type Yonu, type Yuk } from "./canli";
 import { Cizim, Foto } from "./gorsel";
 import { bekle, bitince, davulCal, efekt, muzik, soyle, trampet } from "./ses";
 import { ad, buyuk, gir, kucuk, Next, sonra, tile, useSaat, yazi, type Ekran, type Fb } from "./turlar";
@@ -10,16 +10,16 @@ import { BIR_DAHA, cizimUrl, DINLEYIN, evet, SAYILAR } from "./varlik";
 
 type CP<T extends CanliRound["t"]> = { r: Extract<CanliRound, { t: T }>; fb: Fb; done: () => void; duran: boolean };
 
-/** Müzik çalarken dans, durunca heykel. Müziği tahtadaki çocuk da durdurabilir. */
+/** Müzik çalarken dans, durunca resimdeki gibi kıpırdamadan durma. Müziği tahtadaki çocuk da durdurabilir. */
 const PIST = ["#E5484D", "#F9CF3A", "#3F7FD0", "#4CA65A", "#F28B36", "#8656B0", "#F28FB0"];
 function Dans({ r, fb, done, duran }: CP<"dans">) {
   const [asama, setAsama] = useState<"sec" | "hazir" | "dans" | "dondu" | "bitti">(r.sec ? "sec" : "hazir"), [poz, setPoz] = useState(r.sec ? null : r.pozlar[0]), [sure] = useState(() => 11_000 + Math.random() * 7000), kendi = r.pozlar[0].soz === KENDI;
   const dur = () => { if (asama !== "dans") return; setAsama("dondu"); void soyle(poz ? [DUR, poz.soz] : DUR); };
-  const gecen = useSaat(asama === "dans" && !duran, sure, "dans", dur), don = useSaat(asama === "dondu" && !duran, 6500, "don", () => { setAsama("bitti"); fb(true, { son: true, t: "Harika heykeller!" }); sonra(done, 1600); });
+  const gecen = useSaat(asama === "dans" && !duran, sure, "dans", dur), don = useSaat(asama === "dondu" && !duran, 6500, "don", () => { setAsama("bitti"); fb(true, { son: true, t: "Kıpırdamadan durduk!", soz: DURDUK }); sonra(done, 1600); });
   const bolum = Math.min(r.tempo.length - 1, Math.floor((gecen / sure) * r.tempo.length)), tempo = r.tempo[bolum], dans = asama === "dans", vurus = `${60 / tempo}s`;
   useEffect(() => (dans && !duran ? muzik(tempo, r.ezgi) : undefined), [dans, duran, tempo, r.ezgi]);
   const pozAdi = (p: { soz: string }) => p.soz.replace(/\.$/, "");
-  if (asama === "sec") return <div className="flex flex-col items-center gap-[3vmin]"><p className={yazi}>Sıradaki heykeli seçelim</p><div className="flex flex-wrap justify-center gap-[3vmin]">{r.pozlar.map((p, i) => <button key={p.art} type="button" data-g aria-label={pozAdi(p)} style={gir(i)} onClick={() => { efekt("koy"); setPoz(p); setAsama("hazir"); }} className={cx(tile, "border-white hover:border-gunes")}><Foto k={p.art} yedek="yildiz" className="h-[34vmin] w-[34vmin] max-sm:portrait:h-[38vw] max-sm:portrait:w-[38vw]" /><span className="block max-w-[34vmin] text-[clamp(1rem,2.8vmin,1.7rem)] font-extrabold leading-tight">{pozAdi(p)}</span></button>)}</div></div>;
+  if (asama === "sec") return <div className="flex flex-col items-center gap-[3vmin]"><p className={yazi}>Müzik durunca hangisi olalım?</p><div className="flex flex-wrap justify-center gap-[3vmin]">{r.pozlar.map((p, i) => <button key={p.art} type="button" data-g aria-label={pozAdi(p)} style={gir(i)} onClick={() => { efekt("koy"); setPoz(p); setAsama("hazir"); }} className={cx(tile, "border-white hover:border-gunes")}><Foto k={p.art} yedek="yildiz" className="h-[34vmin] w-[34vmin] max-sm:portrait:h-[38vw] max-sm:portrait:w-[38vw]" /><span className="block max-w-[34vmin] text-[clamp(1rem,2.8vmin,1.7rem)] font-extrabold leading-tight">{pozAdi(p)}</span></button>)}</div></div>;
   return <div className="flex flex-col items-center gap-[2.5vmin]"><div className="relative grid h-[56vmin] w-[min(94vw,120vmin)] place-items-center overflow-hidden rounded-[4vmin] bg-ink shadow-lift" style={{ "--vurus": vurus, "--vurus2": `${120 / tempo}s` } as React.CSSProperties}>
     <div className={cx("absolute inset-x-0 bottom-0 grid h-[46%] grid-cols-7 gap-[.6vmin] p-[.6vmin] [transform-origin:50%_100%] [transform:perspective(90vmin)_rotateX(48deg)_scale(1.25)]", !dans && "opacity-40 transition-opacity duration-300")} aria-hidden>{Array.from({ length: 21 }, (_, i) => <span key={i} className={cx("rounded-[1vmin]", dans && "surekli animate-[pist_var(--vurus2)_ease-in-out_infinite]")} style={{ background: PIST[(i * 3 + Math.floor(i / 7)) % 7], animationDelay: `calc(var(--vurus) * ${-((i * 5) % 7) / 3.5})` }} />)}</div>
     {dans && ["♪", "♫", "♩", "♬", "♪", "♫"].map((n, i) => <span key={i} aria-hidden className="surekli pointer-events-none absolute text-[7vmin] font-extrabold opacity-0 motion-safe:animate-[notalar_3s_ease-out_infinite]" style={{ left: `${[8, 20, 32, 64, 78, 90][i]}%`, bottom: "24%", color: PIST[i], animationDelay: `${i * 0.5}s` }}>{n}</span>)}
@@ -29,7 +29,7 @@ function Dans({ r, fb, done, duran }: CP<"dans">) {
     {dans && poz && r.sec && <span className="absolute right-[2vmin] top-[2vmin] rounded-[2vmin] bg-white/95 p-[1vmin]"><Foto k={poz.art} yedek="yildiz" className="h-[13vmin] w-[13vmin]" /></span>}
     {dans && r.tempo.length > 1 && <span className="absolute left-[2vmin] top-[2vmin] flex items-center gap-2 rounded-[2vmin] bg-white/95 px-[1.6vmin] py-[.6vmin] text-[clamp(1.1rem,3.2vmin,2rem)] font-extrabold" role="status"><Foto k={tempo < 110 ? "kaplumbaga" : "tavsan"} className="h-[9vmin] w-[9vmin]" />{tempo < 110 ? "Yavaş" : "Hızlı"}</span>}
     {asama === "dondu" && <span className="absolute inset-x-[4%] bottom-[2vmin] h-[1.6vmin] overflow-hidden rounded-full bg-white/25" aria-hidden><i className="block h-full rounded-full bg-gunes" style={{ width: `${100 - (don / 6500) * 100}%` }} /></span>}</div>
-    {dans ? <button type="button" data-g disabled={gecen < 2500} onClick={dur} className={cx(buyuk, "!bg-ink")}><Hand />Müziği durdur!</button> : <p className={yazi}>{asama === "hazir" ? (kendi ? "Bu kez heykeli herkes kendisi bulacak" : r.sec ? "Bu heykeli aklımızda tutalım" : "Heykel, müzik durunca ortaya çıkacak") : "Hiç kıpırdamadan duralım"}</p>}</div>;
+    {dans ? <button type="button" data-g disabled={gecen < 2500} onClick={dur} className={cx(buyuk, "!bg-ink")}><Hand />Müziği durdur!</button> : <p className={yazi}>{asama === "hazir" ? (kendi ? "Bu kez herkes kendi duruşunu bulacak" : r.sec ? "Müzik durunca hepimiz böyle duracağız" : "Müzik durunca bir resim çıkacak, onun gibi duracağız") : "Hiç kıpırdamadan duralım"}</p>}</div>;
 }
 
 const OK = { yukari: ArrowUp, asagi: ArrowDown, zipla: ChevronsUp } as const, HAREKET = { yukari: "motion-safe:animate-[uzan_.9s_ease-out_both]", asagi: "motion-safe:animate-[comel_.9s_ease-out_both]", zipla: "motion-safe:animate-[zipla_.7s_ease-out_2]" } as const;

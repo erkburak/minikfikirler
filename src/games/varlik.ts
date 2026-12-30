@@ -41,7 +41,8 @@ export type Durus = "selam" | "anlat" | "sevin" | "dusun";
 export const minik = (d: Durus) => cizimUrl(`minik-${d}`, { yedek: "yildiz" });
 
 // ───── Seslendirilen sözler ─────
-export const OVGU = ["Birlikte bulduk!", "Harika gidiyoruz!", "İşte bu!", "Çok dikkatli baktınız!", "Güzel düşündünüz!", "Aferin size!"], TEKRAR = ["Bir daha bakalım.", "Acele yok, birlikte düşünelim.", "Başka birini deneyelim mi?"], BITIS = ["Birlikte tamamladık! Hepimize kocaman bir alkış.", "Oyunu bitirdik! Çok güzel çalıştınız."];
+/** Övgü yapılan işe uyar: aranıp bulunan bir şey yoksa "Birlikte bulduk!" denmez. */
+export const OVGU = ["Birlikte bulduk!", "Harika gidiyoruz!", "İşte bu!", "Çok dikkatli baktınız!", "Güzel düşündünüz!", "Aferin size!"], OVGU_HAREKET = ["Birlikte yaptık!", "Harika gidiyoruz!", "İşte bu!", "Aferin size!"], TEKRAR = ["Bir daha bakalım.", "Acele yok, birlikte düşünelim.", "Başka birini deneyelim mi?"], BITIS = ["Birlikte tamamladık! Hepimize kocaman bir alkış.", "Oyunu bitirdik! Çok güzel çalıştınız."];
 export const SELAM = "Merhaba çocuklar, ben Minik! Hadi birlikte oynayalım.", BIR_DAHA = "Bir tane daha var!", BASKA = "Başka var mı?", SAYALIM = "Birlikte bir daha sayalım.", ANLATALIM = "Şimdi hikâyeyi birlikte anlatalım.", SIRA_SIZDE = "Şimdi sıra sizde!", DINLEYIN = "Önce dinleyelim.";
 export const SAYILAR = ["Bir", "İki", "Üç", "Dört", "Beş", "Altı", "Yedi", "Sekiz", "Dokuz", "On"];
 /** Bulunan nesnenin adı da söylenir; çocuk sözcüğü resimle birlikte duyar. */

@@ -9,7 +9,7 @@ export type Yonu = "yukari" | "asagi" | "sag" | "sol";
 export type Boya = "k" | "s" | "m" | "b";
 export type Poz = { art: string; soz: string };
 export type CanliRound =
-  /** sec: heykeli çocuk seçer ve dans boyunca görür; değilse müzik durunca ortaya çıkar. tempo: dansın bölümleri (dakikadaki vuruş) */
+  /** sec: duruşu çocuk seçer ve dans boyunca görür; değilse müzik durunca ortaya çıkar. tempo: dansın bölümleri (dakikadaki vuruş) */
   | { t: "dans"; ask: string; pozlar: Poz[]; sec: boolean; tempo: number[]; ezgi: number }
   /** ters: söylenenin tersi yapılır. lider: komutları tahtadaki çocuk verir */
   | { t: "komut"; ask: string; dizi: Komut[]; ters: boolean; sure: number; lider: boolean }
@@ -28,7 +28,7 @@ export type Yuk = { art: string; kg: number; /** Terazideki boyu; büyük olan h
 const R = Math.random, pick = <T,>(a: readonly T[], n: number) => shuffle(a, R).slice(0, n), one = <T,>(a: readonly T[]) => a[Math.floor(R() * a.length)], times = <T,>(n: number, f: (i: number) => T) => Array.from({ length: n }, (_, i) => f(i));
 
 // ───── Müzik Durunca ─────
-export const DUR = "Dur!", KENDI = "Şimdi herkes kendi heykelini yapsın!";
+export const DUR = "Dur!", KENDI = "Şimdi herkes istediği gibi dursun!", DURDUK = "Kıpırdamadan durduk! Aferin bize.";
 const TEK: Poz[] = [["agac", "Ağaç olalım."], ["yildiz", "Yıldız gibi açılalım."], ["ucak", "Kanatlarını açmış uçak olalım."], ["kelebek", "Kelebek olalım."], ["fil", "Uzun hortumlu fil olalım."], ["aslan", "Kükreyen aslan olalım."], ["top", "Top gibi yuvarlanıp duralım."], ["kus", "Tek ayak üstünde kuş olalım."], ["cicek", "Yeni açan çiçek olalım."], ["ahtapot", "Sekiz kollu ahtapot olalım."], ["at", "Şaha kalkmış at olalım."], ["penguen", "Paytak yürüyen penguen olalım."], ["maymun", "Dala uzanan maymun olalım."], ["baykus", "Kocaman gözlü baykuş olalım."], ["denizyildizi", "Kolları açık deniz yıldızı olalım."], ["semsiye", "Kocaman açılmış şemsiye olalım."]].map(([art, soz]) => ({ art, soz }));
 const BIRLIKTE: Poz[] = [["ev", "İki arkadaş bir ev olalım."], ["gemi", "İki arkadaş bir gemi olalım."], ["tren", "Arka arkaya tren olalım."], ["gunes", "Birlikte kocaman bir güneş olalım."], ["masa", "İki arkadaş bir masa olalım."], ["balina", "Hep birlikte dev bir balina olalım."], ["bisiklet", "İki arkadaş bir bisiklet olalım."]].map(([art, soz]) => ({ art, soz }));
 
@@ -93,8 +93,8 @@ const ile = <T extends CanliRound>(r: T, sozler: string[]): T & { sozler: string
 export function canliTurlar(slug: string, L: number): (CanliRound & { sozler: string[] })[] | null {
   switch (slug) {
     case "muzik-durunca": {
-      const p = pick(L === 2 ? [...pick(BIRLIKTE, 3), ...pick(TEK, 3)] : TEK, 6), ask = "Müzik çalınca dans edelim, durunca heykel olalım!";
-      return [...times(L ? 4 : 3, (i) => { const sec = L === 0 || (L === 1 && i % 2 === 1), pozlar = sec ? (L === 0 ? p.slice(i * 2, i * 2 + 2) : pick(p, 3)) : [p[i]]; return ile({ t: "dans", ask, pozlar, sec, tempo: L === 0 ? [104] : L === 1 ? [i % 2 ? 132 : 100] : i % 2 ? [84, 148] : [148, 84], ezgi: i }, [DUR, ...pozlar.map((x) => x.soz)]); }), ile({ t: "dans", ask, pozlar: [{ art: "minik-dusun", soz: KENDI }], sec: false, tempo: [120], ezgi: 4 }, [DUR, KENDI])];
+      const p = pick(L === 2 ? [...pick(BIRLIKTE, 3), ...pick(TEK, 3)] : TEK, 6), ask = "Müzik çalınca dans edelim, durunca resimdeki gibi duralım!";
+      return [...times(L ? 4 : 3, (i) => { const sec = L === 0 || (L === 1 && i % 2 === 1), pozlar = sec ? (L === 0 ? p.slice(i * 2, i * 2 + 2) : pick(p, 3)) : [p[i]]; return ile({ t: "dans", ask, pozlar, sec, tempo: L === 0 ? [104] : L === 1 ? [i % 2 ? 132 : 100] : i % 2 ? [84, 148] : [148, 84], ezgi: i }, [DUR, DURDUK, ...pozlar.map((x) => x.soz)]); }), ile({ t: "dans", ask: "Son dans! Müzik durunca herkes istediği gibi dursun.", pozlar: [{ art: "minik-dusun", soz: KENDI }], sec: false, tempo: [120], ezgi: 4 }, [DUR, KENDI])];
     }
     case "zurafa-mi-fare-mi": {
       const iki: Komut[] = ["zurafa", "fare"], uc: Komut[] = [...iki, "kurbaga"], s = [3800, 3200, 2700][L], tur = (ask: string, l: Komut[], n: number, o: Partial<Extract<CanliRound, { t: "komut" }>> = {}) => ile({ t: "komut", ask, dizi: komutDizisi(l, n, R), ters: false, sure: s, lider: false, ...o }, l.map((k) => KOMUT[k].soz));
