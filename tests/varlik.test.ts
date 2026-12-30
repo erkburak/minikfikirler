@@ -2,9 +2,9 @@ import sharp from "sharp";
 import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { COL } from "@/games/engine";
-import { RENKLER, SAHNE, YAPBOZ, ZEMINLER } from "@/games/varlik";
+import { gecer, okunusla, RENKLER, SAHNE, YAPBOZ, ZEMINLER } from "@/games/varlik";
 import { ART } from "@/scene/art";
-import { duzelt, gunlukSinir, mp3, okumaSuresi, sessizliktenBol, sozlereBol, sozlereDagit } from "@/server/ai/ses";
+import { duzelt, gunlukSinir, mp3, okumaSuresi, sessizliktenBol, sozlereBol, sozlereDagit, SESLENDIRME } from "@/server/ai/ses";
 import { SOZLER } from "@/server/oyun-varlik";
 import { boya, CIZIMLER, cizimYonergesi, eksikIsler, golgele, ISLER, kenarSil, kes, type CizimIsi } from "@/server/oyun-cizim";
 
@@ -72,4 +72,17 @@ describe("ses kayıtları", () => {
   });
   it("günlük sınır hatası tanınır ve ne zaman yenileneceği okunur", () => { const m = (s: string) => `HTTP 429: Rate limit exceeded (limit: 100 requests per day on Tier 1). Please retry in ${s} or upgrade`; expect(gunlukSinir(m("3h32m32s"))).toBe("3 saat 32 dakika"); expect(gunlukSinir(m("12m4s"))).toBe("12 dakika"); expect(gunlukSinir(m("40s"))).toBe("birkaç saat"); expect(gunlukSinir("limit: 10 requests per minute. Please retry in 12s")).toBeNull(); });
   it("MP3 dosyası üretilir", () => { const m = mp3(sin(1)); expect(m.ms).toBe(1000); expect(m.bytes[0]).toBe(0xff); expect(m.bytes.length).toBeGreaterThan(6000); expect(m.bytes.length).toBeLessThan(11000); });
+});
+
+describe("okunuş düzeltmeleri", () => {
+  it("sözlükteki sözcük ekiyle ve büyük harfiyle birlikte değişir, benzer sözcüklere dokunulmaz", () => {
+    const s = { "zürafa": "züraafa", at: "aat", "ışık": "ışşık" };
+    expect(okunusla("Zürafa deyince uzanalım, zürafanın boynu!", s)).toBe("Züraafa deyince uzanalım, züraafanın boynu!"); expect(okunusla("At atladı, atı bul. Işık yandı.", s)).toBe("Aat atladı, atı bul. Işşık yandı.");
+    expect(okunusla("Evet, fare!", s)).toBe("Evet, fare!"); expect(gecer("Evet, zürafa!", "zürafa")).toBe(true); expect(gecer("Zürafalar nerede?", "zürafa")).toBe(true); expect(gecer("Atkı", "at")).toBe(false);
+  });
+  it("Gemini'ye dil Türkçe diye bildirilir; değer geri çevrilirse sıradaki denenir", async () => {
+    const eski = globalThis.fetch, giden: unknown[] = []; const ses = Buffer.alloc(24_000, 1).toString("base64");
+    globalThis.fetch = (async (_: string, o: RequestInit) => { const l = JSON.parse(String(o.body)).generation_config.speech_config[0].language; giden.push(l); return l === "tr-TR" ? new Response(JSON.stringify({ error: { message: "Invalid value at speech_config.language" } }), { status: 400 }) : new Response(JSON.stringify({ steps: [{ content: [{ type: "audio", data: ses }] }] })); }) as typeof fetch;
+    try { const i = { key: "k", model: "gemini-3.8-flash-tts", ses: "Sulafat", tarz: "", metin: "Zürafa!" }; expect((await SESLENDIRME.gemini.oku(i)).pcm.length).toBe(12_000); await SESLENDIRME.gemini.oku(i); expect(giden).toEqual(["tr-TR", "tr", "tr"]); } finally { globalThis.fetch = eski; }
+  });
 });

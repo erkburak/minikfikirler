@@ -2,13 +2,14 @@
 import sharp from "sharp";
 import { z } from "zod";
 import type { Result } from "@/lib/utils";
+import { okunusla, okunus, type Okunuslar } from "@/games/varlik";
 import { AiError } from "../ai/providers";
 import { imageProvider, runImage } from "../ai/run";
 import { duzelt, efektUret, mp3, gunlukSinir, okumaSuresi, sessizliktenBol, sozlereBol, SESLENDIRME, type Ses } from "../ai/ses";
 import { getViewer } from "../auth";
 import { MINIK_ORNEK } from "../minik-ornek";
 import { CIZIMLER, cizimYonergesi, eksikIsler, kenarSil, kes, type CizimIsi } from "../oyun-cizim";
-import { EFEKTLER, harcanan, KOVA, SAYI_SESLERI, sesAnahtari, sesAyari, SOZLER, varliklar } from "../oyun-varlik";
+import { EFEKTLER, ELLE, harcanan, KOVA, okunusAyari, SAYI_SESLERI, sesAnahtari, sesAyari, SOZLER, varliklar } from "../oyun-varlik";
 import { db, service, trError } from "../supabase";
 import { getSettings } from "../system";
 
@@ -30,9 +31,10 @@ export async function sesDene(x: { saglayici: string; model: string; ses: string
 }
 
 type Kayit = { kind: "cizim" | "ses"; key: string; title: string; bytes: Buffer; ms?: number; provider: string; model: string; voice?: string };
-async function kaydet(k: Kayit): Promise<boolean> {
-  const s = await db(), path = `${k.kind}/${k.key}/${crypto.randomUUID()}.${k.kind === "ses" ? "mp3" : "webp"}`, u = await s.storage.from(KOVA).upload(path, k.bytes, { contentType: k.kind === "ses" ? "audio/mpeg" : "image/webp" }); if (u.error) { console.error("[oyun varlığı]", u.error.message); return false; }
-  const { error } = await s.from("game_assets").insert({ kind: k.kind, key: k.key, title: k.title.slice(0, 400), path, duration_ms: k.ms ?? 0, provider: k.provider, model: k.model, voice: k.voice ?? "" }); if (error) { console.error("[oyun varlığı]", error.message); await s.storage.from(KOVA).remove([path]); return false; } return true;
+/** Kaydı onay bekleyen olarak ekler; numarasını, olmadıysa null döndürür. */
+async function kaydet(k: Kayit): Promise<string | null> {
+  const s = await db(), path = `${k.kind}/${k.key}/${crypto.randomUUID()}.${k.kind === "ses" ? "mp3" : "webp"}`, u = await s.storage.from(KOVA).upload(path, k.bytes, { contentType: k.kind === "ses" ? "audio/mpeg" : "image/webp" }); if (u.error) { console.error("[oyun varlığı]", u.error.message); return null; }
+  const { data, error } = await s.from("game_assets").insert({ kind: k.kind, key: k.key, title: k.title.slice(0, 400), path, duration_ms: k.ms ?? 0, provider: k.provider, model: k.model, voice: k.voice ?? "" }).select("id").single(); if (error) { console.error("[oyun varlığı]", error.message); await s.storage.from(KOVA).remove([path]); return null; } return (data as { id: string }).id;
 }
 export type Adim = { hazir: number; kalan: number; harcanan: number; kur: number; /** Bu adımda işlenen anahtarlar; aynı turda yeniden denenmez */ yapilan: string[]; olmadi: number; dur?: string };
 const adimSema = z.object({ butce: z.number().min(1).max(100_000), atla: z.array(z.string().max(80)).max(1500), yalniz: z.array(z.string().max(80)).max(200).optional(), adet: z.number().int().min(1).max(3).default(3), /** Seçili sesle okunmamış bütün kayıtları yenile */ yeniden: z.boolean().default(false) });
@@ -52,16 +54,16 @@ export async function cizimUret(x: z.input<typeof adimSema>): Promise<Result<Adi
 /** Bir seferde bir grup sözü seslendirir. Sayılar tek kayıtta okunup sessizlikten bölünür. */
 export async function sesUret(x: z.input<typeof adimSema>): Promise<Result<Adim>> {
   const v = await admin(); if (!v) return NO; const p = adimSema.safeParse(x); if (!p.success) return err("Geçersiz istek."); const ayar = await sesAyari(), P = SESLENDIRME[ayar.saglayici], key = await sesAnahtari(ayar.saglayici); if (!key) return err("Seslendirme için önce API anahtarını kaydedin.");
-  const [var_, h] = await Promise.all([varliklar("ses"), harcanan()]), varlar = new Set(var_.filter((c) => !p.data.yeniden || c.key.startsWith("efekt-") || (c.voice === ayar.ses && c.model === ayar.model)).map((c) => c.key)), atla = new Set(p.data.atla), sec = p.data.yalniz && new Set(p.data.yalniz), gerek = (k: string) => !atla.has(k) && (sec ? sec.has(k) : !varlar.has(k)), soz = SOZLER.filter((s) => gerek(s.key)), sayi = SAYI_SESLERI.some((s) => gerek(s.key)), efektler = ayar.saglayici === "elevenlabs" ? EFEKTLER.filter((e) => gerek(e.key)) : [], toplam = soz.length + (sayi ? SAYI_SESLERI.length : 0) + efektler.length;
+  const [var_, h, oku_] = await Promise.all([varliklar("ses"), harcanan(), okunusAyari()]), varlar = new Set(var_.filter((c) => !p.data.yeniden || c.voice === ELLE || c.key.startsWith("efekt-") || (c.voice === ayar.ses && c.model === ayar.model)).map((c) => c.key)), atla = new Set(p.data.atla), sec = p.data.yalniz && new Set(p.data.yalniz), gerek = (k: string) => !atla.has(k) && (sec ? sec.has(k) : !varlar.has(k)), soz = SOZLER.filter((s) => gerek(s.key)).map((s) => ({ ...s, okunan: oku_.soz[s.key] ?? okunusla(s.okunan, oku_.sozcuk) })), sayi = SAYI_SESLERI.some((s) => gerek(s.key)), efektler = ayar.saglayici === "elevenlabs" ? EFEKTLER.filter((e) => gerek(e.key)) : [], toplam = soz.length + (sayi ? SAYI_SESLERI.length : 0) + efektler.length;
   const cevap = (o: Partial<Adim>): Result<Adim> => ({ ok: true, data: { hazir: 0, kalan: toplam, harcanan: h.usd, kur: h.kur, yapilan: [], olmadi: 0, ...o } }); if (!toplam) return cevap({});
   const gemini = ayar.saglayici === "gemini", grup = soz.slice(0, gemini ? 90 : 36), tahmin = grup.reduce((t, s) => t + P.fiyat(ayar.model, s.metin.length), 0) + 0.002; if (h.usd + tahmin > p.data.butce / h.kur) return cevap({ dur: "Bütçe sınırına gelindi." });
   const bas = Date.now(), olmadi: string[] = [], yapilan: string[] = []; let usd = 0, hazir = 0, son = "", ustuste = 0;
   const oku = async (metin: string) => { const o = await P.oku({ key, model: ayar.model, ses: ayar.ses, tarz: ayar.tarz, metin }); usd += o.usd; return o.pcm; };
   type Soz = { key: string; metin: string; okunan: string }; const yaz = async (s: { key: string; metin: string }, pcm: Int16Array) => { const m = mp3(duzelt(pcm)); if (m.ms < 150 || m.ms > 20_000 || !(await kaydet({ kind: "ses", key: s.key, title: s.metin, bytes: m.bytes, ms: m.ms, provider: ayar.saglayici, model: ayar.model, voice: ayar.ses }))) return; hazir++; bitti.add(s.key); }, bitti = new Set<string>(), artik: Soz[] = [];
   // Gemini günde yalnızca 100 istek kabul eder: sözler gruplar hâlinde tek kayıtta okunur, sonra bölünür. Güvenle ayrılamayanlar toplanıp bir kez daha, yine topluca okunur.
-  // "Ev." gibi çok kısa bir söz tek başına okutulunca model fazladan ses ekler; iki tanıdık sözün arasında okutulup ortası alınır.
-  const kisa = async (s: Soz): Promise<void> => { const l = ["Top.", s.okunan, "Kuş."], x = sozlereBol(await oku(l.join(" <long pause> ")), l.map(okumaSuresi))[1]; if (x) await yaz(s, x); };
-  const paket = async (l: Soz[]): Promise<void> => { if (l.length === 1 && l[0].okunan.length < 6) return kisa(l[0]); const pcm = await oku(l.map((s) => (/[.!?…]$/.test(s.okunan) ? s.okunan : `${s.okunan}.`)).join(" <long pause> ")), b = l.length === 1 ? [pcm] : sozlereBol(pcm, l.map((s) => okumaSuresi(s.okunan))); await Promise.all(l.map((s, i) => { const x = b[i]; if (x) return yaz(s, x); artik.push(s); })); };
+  // "Ev." gibi tek sözcük kendi başına okutulunca model fazladan ses ekler ya da yabancı aksana kayar; iki tanıdık sözün arasında okutulup ortası alınır.
+  const kisa = async (s: Soz): Promise<void> => { const l = ["Top.", s.okunan, "Kuş."], x = sozlereBol(await oku(l.join(" <long pause> ")), l.map(okumaSuresi))[1]; await yaz(s, x ?? (await oku(s.okunan))); };
+  const paket = async (l: Soz[]): Promise<void> => { if (l.length === 1 && !/\s/.test(l[0].okunan)) return kisa(l[0]); const pcm = await oku(l.map((s) => (/[.!?…]$/.test(s.okunan) ? s.okunan : `${s.okunan}.`)).join(" <long pause> ")), b = l.length === 1 ? [pcm] : sozlereBol(pcm, l.map((s) => okumaSuresi(s.okunan))); await Promise.all(l.map((s, i) => { const x = b[i]; if (x) return yaz(s, x); artik.push(s); })); };
   type Is = { keys: string[]; yap: () => Promise<unknown> }; const isler: Is[] = []; for (let i = 0, n = gemini && grup.length > 8 ? 15 : 1; i < grup.length; i += n) { const l = grup.slice(i, i + n); isler.push({ keys: l.map((s) => s.key), yap: gemini ? () => paket(l) : async () => yaz(l[0], await oku(l[0].okunan)) }); }
   if (sayi) isler.unshift({ keys: SAYI_SESLERI.map((s) => s.key), yap: async () => { const l = sessizliktenBol(await oku(SAYI_SESLERI.map((s) => `${s.metin}.`).join(gemini ? " <long pause> " : " ... ")), SAYI_SESLERI.length); if (l) await Promise.all(SAYI_SESLERI.map((s, i) => yaz(s, l[i]))); } });
   if (!grup.length || efektler.length < 6) isler.push(...efektler.slice(0, 8).map((e): Is => ({ keys: [e.key], yap: async () => { const o = await efektUret(key, e.tarif); usd += o.usd; await yaz(e, o.pcm); } })));
@@ -72,6 +74,46 @@ export async function sesUret(x: z.input<typeof adimSema>): Promise<Result<Adim>
     olmadi.push(...yapilan.filter((k) => !bitti.has(k))); await kapat(usd, hazir ? "ok" : "error", son);
   } catch (e) { return err(hata(e)); }
   return cevap({ hazir, kalan: Math.max(0, toplam - yapilan.length), harcanan: (await harcanan()).usd, yapilan, olmadi: olmadi.length, ...(ustuste >= 4 || (!hazir && son) ? { dur: son } : {}) });
+}
+// ───── Tek bir sesi düzenleme ─────
+const HZ = 24_000, SOZ = new Map([...SOZLER.map((s) => [s.key, s.metin] as const), ...SAYI_SESLERI.map((s) => [s.key, s.metin] as const), ...EFEKTLER.map((e) => [e.key, e.metin] as const)]), anahtarS = z.string().regex(/^[a-z0-9_-]{1,80}$/).refine((k) => SOZ.has(k), "Bu ses oyunlarda kullanılmıyor.");
+const TARZ = { normal: "", yavas: "very slow, every syllable clear", neseli: "very cheerful and excited", sakin: "calm, soft and gentle", soru: "curious, asking a question" };
+const b64 = (p: Int16Array) => Buffer.from(p.buffer, p.byteOffset, p.byteLength).toString("base64");
+export type SesHali = { id: string; status: "bekliyor" | "yayinda" | "arsiv"; voice: string; created_at: string };
+/** Bir sözün bütün kayıtları, yeniden eskiye. */
+export async function sesGecmisi(key: string): Promise<Result<SesHali[]>> { if (!(await admin())) return NO; if (!anahtarS.safeParse(key).success) return err("Ses bulunamadı."); const { data, error } = await (await db()).from("game_assets").select("id,status,voice,created_at").eq("kind", "ses").eq("key", key).order("created_at", { ascending: false }).limit(40); return error ? err(trError(error)) : { ok: true, data: data as SesHali[] }; }
+/** Bir sözü yazıldığı gibi okutur ve dinlenecek seçenekleri döndürür (24 kHz ham ses). Seçilen `sesYayinla` ile kaydedilir. */
+export async function sesOkut(x: { key: string; metin: string; tarz: keyof typeof TARZ }): Promise<Result<string[]>> {
+  const v = await admin(); if (!v) return NO; const p = z.object({ key: anahtarS, metin: z.string().trim().min(1, "Okunacak metni yazın.").max(300, "Metin en çok 300 harf olabilir."), tarz: z.enum(Object.keys(TARZ) as [keyof typeof TARZ]) }).safeParse(x); if (!p.success) return err(p.error.issues[0].message); if (p.data.key.startsWith("efekt-")) return err("Bu bir ses efekti. Kendi kaydınızı ya da dosyanızı ekleyin.");
+  const [ayar, h] = await Promise.all([sesAyari(), harcanan()]), P = SESLENDIRME[ayar.saglayici], key = await sesAnahtari(ayar.saglayici); if (!key) return err("Seslendirme için önce API anahtarını kaydedin."); const m = p.data.metin.replace(/[<>]/g, ""), kac = m.length > 120 ? 1 : 3;
+  if (h.usd + P.fiyat(ayar.model, m.length) * (kac + 1) > ayar.butce / h.kur) return err("Oyunlar için ayırdığınız bütçe doldu. Sınırı seslendirme ayarlarından yükseltebilirsiniz.");
+  let usd = 0; const oku = async (metin: string) => { const o = await P.oku({ key, model: ayar.model, ses: ayar.ses, tarz: [ayar.tarz, TARZ[p.data.tarz]].filter(Boolean).join(", "), metin }); usd += o.usd; return o.pcm; };
+  try {
+    const kapat = await sesKaydi(v.profile.id, ayar.saglayici, ayar.model); let l: Int16Array[] = [], son = "";
+    try {
+      // Gemini'de üç okuma tek istekte alınır; baştaki Türkçe cümle hem dili belli eder hem de atılır.
+      if (ayar.saglayici === "gemini" && kac > 1) { const s = ["Haydi söyleyelim.", ...Array<string>(kac).fill(/[.!?…]$/.test(m) ? m : `${m}.`)]; const hepsi = await oku(s.join(" <long pause> ")); l = (sessizliktenBol(hepsi, s.length) ?? sozlereBol(hepsi, s.map(okumaSuresi))).slice(1).filter((q) => q !== null); if (!l.length) l = [await oku(m)]; }
+      else l = await Promise.all(Array.from({ length: ayar.saglayici === "gemini" ? 1 : kac }, () => oku(m)));
+    } catch (e) { son = hata(e); }
+    l = l.map(duzelt).filter((q) => q.length > HZ * 0.15); await kapat(usd, l.length ? "ok" : "error", son); return l.length ? { ok: true, data: l.map(b64) } : err(son || "Okuma anlaşılamadı. Yeniden deneyin.");
+  } catch (e) { return err(hata(e)); }
+}
+/** Seçilen ya da kaydedilen sesi yayına alır; önceki hâli arşivde kalır. `kimden`: kırpılan kaydın numarası. */
+export async function sesYayinla(x: { key: string; pcm: string; tur: "okuma" | "elle" | "kirpma"; kimden?: string; metin?: string }): Promise<Result> {
+  if (!(await admin())) return NO; const p = z.object({ key: anahtarS, pcm: z.string().max(2_800_000, "Kayıt en çok 20 saniye olabilir.").regex(/^[A-Za-z0-9+/]+={0,2}$/), tur: z.enum(["okuma", "elle", "kirpma"]), kimden: z.uuid().optional(), metin: z.string().trim().max(300).optional() }).safeParse(x); if (!p.success) return err(p.error.issues[0].message);
+  const d = p.data, b = Buffer.from(d.pcm, "base64"), ham = new Int16Array(b.length >> 1); for (let i = 0; i < ham.length; i++) ham[i] = b.readInt16LE(i * 2); if (ham.length > HZ * 20) return err("Kayıt en çok 20 saniye olabilir."); const pcm = duzelt(ham); if (pcm.length < HZ * 0.15) return err("Kayıtta ses duyulmuyor.");
+  const s = await db(), ayar = await sesAyari(); let kim = { provider: ELLE, model: "", voice: ELLE };
+  if (d.tur === "okuma") kim = { provider: ayar.saglayici, model: ayar.model, voice: ayar.ses }; else if (d.tur === "kirpma") { const { data } = await s.from("game_assets").select("provider,model,voice").eq("id", d.kimden ?? "").eq("key", d.key).maybeSingle(); if (!data) return err("Kırpılan kayıt bulunamadı."); kim = data; }
+  const m = mp3(pcm), id = await kaydet({ kind: "ses", key: d.key, title: SOZ.get(d.key)!, bytes: m.bytes, ms: m.ms, ...kim }); if (!id) return err("Ses kaydedilemedi. Yeniden deneyin.");
+  // Yazılan okunuş saklanır; ileride toplu seslendirmede de böyle okunur.
+  if (d.tur === "okuma" && d.metin) { const o = await okunusAyari(), oz = okunusla(okunus(SOZ.get(d.key)!), o.sozcuk); if (d.metin !== (o.soz[d.key] ?? oz)) { const soz = { ...o.soz }; if (d.metin === oz) delete soz[d.key]; else soz[d.key] = d.metin; await okunusYaz({ ...o, soz }); } }
+  const r = await varlikYayinla("ses", [id]); return r.ok ? ok : r;
+}
+const okunusYaz = async (value: Okunuslar): Promise<Result> => { const { error } = await (await db()).from("system_settings").upsert({ key: "oyun_okunus", value, is_public: false }, { onConflict: "key" }); return error ? err(trError(error)) : ok; };
+/** Okunuş sözlüğüne sözcük ekler; okunuş boşsa sözcüğü çıkarır. */
+export async function okunusKaydet(x: { sozcuk: string; okunus: string }): Promise<Result> {
+  if (!(await admin())) return NO; const p = z.object({ sozcuk: z.string().trim().regex(/^\p{L}{2,40}$/u, "Tek bir sözcük yazın."), okunus: z.string().trim().max(60).regex(/^[\p{L}' -]*$/u, "Okunuşta yalnızca harf kullanın.") }).safeParse(x); if (!p.success) return err(p.error.issues[0].message);
+  const o = await okunusAyari(), k = p.data.sozcuk.toLocaleLowerCase("tr"), sozcuk = { ...o.sozcuk }; if (p.data.okunus) sozcuk[k] = p.data.okunus.toLocaleLowerCase("tr"); else delete sozcuk[k]; if (Object.keys(sozcuk).length > 200) return err("Sözlükte en çok 200 sözcük olabilir."); return okunusYaz({ ...o, sozcuk });
 }
 export async function varlikYayinla(kind: "cizim" | "ses", ids: string[]): Promise<Result<number>> { if (!(await admin())) return NO; const p = z.object({ kind: z.enum(["cizim", "ses"]), ids: z.array(z.uuid()).max(300) }).safeParse({ kind, ids }); if (!p.success) return err("Geçersiz seçim."); const { data, error } = await (await db()).rpc("game_assets_publish", { p_ids: p.data.ids, p_kind: p.data.kind }); return error ? err(trError(error)) : { ok: true, data: Number(data) }; }
 /** Yayından kaldırılan çizimin yerini elle çizilmiş yedeği, sesin yerini cihazın sesi alır. Dosya silinmez. */

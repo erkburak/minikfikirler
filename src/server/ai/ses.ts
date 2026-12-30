@@ -27,6 +27,8 @@ const ELEVEN = () => (process.env.ELEVENLABS_BASE_URL || "https://api.elevenlabs
 function sesBlogu(j: unknown): string | null { if (!j || typeof j !== "object") return null; const o = j as Record<string, unknown>; if (typeof o.data === "string" && o.data.length > 400 && (o.type === "audio" || /audio/.test(String(o.mime_type ?? o.mimeType ?? "")))) return o.data; for (const v of Object.values(o)) { const x = sesBlogu(v); if (x) return x; } return null; }
 /** [28.12.2026 fiyatı, 1.1.2027 sonrası], 1 milyon ses birimi için dolar; saniyede 25 birim */
 const G_FIYAT: Record<string, [number, number]> = { "gemini-3.8-flash-tts": [9, 18], "gemini-3.8-flash-lite-tts": [6, 12] }, E_FIYAT: Record<string, number> = { eleven_v4: 0.08, eleven_v4_turbo: 0.04, eleven_v3: 0.08, eleven_multilingual_v2: 0.08, eleven_flash_v2_5: 0.04 };
+/** Model kısa sözlerin dilini kendi tahmin edip yabancı aksanla okuyabiliyor; Türkçe olduğu açıkça söylenir. Belgede değerin yazımı verilmediğinden, geri çevrilirse sıradaki denenir. */
+const DILLER = ["tr-TR", "tr", undefined]; let dil = 0;
 const birim = (m: string, now: Date) => (G_FIYAT[m] ?? [9, 18])[now.toISOString() >= "2027" ? 1 : 0] / 1e6;
 export const SESLENDIRME: Record<string, Saglayici> = {
   gemini: {
@@ -34,7 +36,8 @@ export const SESLENDIRME: Record<string, Saglayici> = {
     fiyat: (m, harf, now = new Date()) => (harf / 11 + 3.5) * 25 * birim(m, now), // sözler arasındaki durak ve yeniden okunanlar da ücrete girer (28 Aralık 2026 ölçümü)
     sesler: async () => ([["Sulafat", "sıcak"], ["Vindemiatrix", "yumuşak"], ["Leda", "genç"], ["Laomedeia", "neşeli"], ["Aoede", "ferah"], ["Achernar", "sakin"], ["Autonoe", "parlak"], ["Zephyr", "parlak"], ["Kore", "net"], ["Despina", "akıcı"], ["Achird", "arkadaşça"], ["Puck", "neşeli"], ["Sadachbia", "canlı"], ["Iapetus", "net"]] as const).map(([id, not]) => ({ id, ad: id, not })),
     oku: async ({ key, model, ses, tarz, metin }) => {
-      const r = await istek(`${GEMINI()}/interactions`, { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key }, body: JSON.stringify({ model, input: [{ type: "user_input", content: [{ type: "text", text: metin, ...(tarz ? { annotations: [{ type: "speech_metadata", style: tarz }] } : {}) }] }], response_format: { type: "audio", mime_type: "audio/l16", sample_rate: HZ }, generation_config: { speech_config: [{ voice: ses }] } }) });
+      const gonder = () => istek(`${GEMINI()}/interactions`, { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key }, body: JSON.stringify({ model, input: [{ type: "user_input", content: [{ type: "text", text: metin, ...(tarz ? { annotations: [{ type: "speech_metadata", style: tarz }] } : {}) }] }], response_format: { type: "audio", mime_type: "audio/l16", sample_rate: HZ }, generation_config: { speech_config: [{ voice: ses, language: DILLER[dil] }] } }) }); let r: Response;
+      for (;;) { const d = dil; try { r = await gonder(); break; } catch (e) { if (d >= DILLER.length - 1 || !(e instanceof AiError) || !/^HTTP 400.*language/i.test(e.message)) throw e; if (dil === d) dil++; } }
       const d = sesBlogu(await r.json()); if (!d) throw new AiError("Ses yanıtı okunamadı"); const pcm = pcmOku(Buffer.from(d, "base64")); return { pcm, usd: (pcm.length / HZ) * 25 * birim(model, new Date()) + (metin.length / 3) * 0.5e-6 };
     },
   },

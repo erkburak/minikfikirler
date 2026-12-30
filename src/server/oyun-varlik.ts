@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { ART } from "@/scene/art";
 import kayit from "@/games/sozler.json";
-import { ANLATALIM, BASKA, BIR_DAHA, BITIS, DINLEYIN, evet, okunus, OVGU, ozet, SAYALIM, SAYILAR, SELAM, SIRA_SIZDE, TEKRAR } from "@/games/varlik";
+import { ANLATALIM, BASKA, BIR_DAHA, BITIS, DINLEYIN, evet, okunus, OVGU, ozet, SAYALIM, SAYILAR, SELAM, SIRA_SIZDE, TEKRAR, type Okunuslar } from "@/games/varlik";
 import { providerKey } from "./ai/run";
 import { SESLENDIRME, type SesAyar } from "./ai/ses";
 import { CIZIMLER } from "./oyun-cizim";
@@ -20,6 +20,9 @@ export const SAYI_SESLERI = SAYILAR.map((metin) => ({ key: ozet(metin), metin })
 export const EFEKTLER = Object.entries({ kedi: "one short cute cat meow", kopek: "a small friendly dog barking twice", inek: "one cow mooing", koyun: "one sheep bleating", tavuk: "a hen clucking softly", kus: "a small songbird chirping happily", ari: "a bee buzzing past", aslan: "a gentle cartoon lion roar, not scary", fil: "one elephant trumpeting", tren: "an old steam train whistle and chuffing", araba: "a friendly small car horn, two short beeps", davul: "a children's drum, three beats", zil: "one hand bell ringing clearly", otobus: "a school bus horn, one short beep" }).map(([art, tarif]) => ({ key: `efekt-${art}`, metin: `${ART[art].name} sesi`, tarif }));
 export const SES_VARSAYILAN: SesAyar = { saglayici: "gemini", model: "gemini-3.8-flash-tts", ses: "Sulafat", tarz: "warm and playful, speaking slowly and clearly", butce: 200 };
 export const sesAyari = async (): Promise<SesAyar> => ({ ...SES_VARSAYILAN, ...((must(await (service() ?? (await db())).from("system_settings").select("value").eq("key", "oyun_ses").maybeSingle()) as { value: Partial<SesAyar> } | null)?.value ?? {}) });
+export const okunusAyari = async (): Promise<Okunuslar> => ({ sozcuk: {}, soz: {}, ...((must(await (service() ?? (await db())).from("system_settings").select("value").eq("key", "oyun_okunus").maybeSingle()) as { value: Partial<Okunuslar> } | null)?.value ?? {}) });
+/** Yönetimin kendi sesiyle eklediği kayıtlar bu adla tutulur; toplu seslendirme onlara dokunmaz. */
+export const ELLE = "elle";
 export const sesAnahtari = async (saglayici: string) => (saglayici === "gemini" ? providerKey("gemini") : getSecret(SESLENDIRME[saglayici]?.gizli ?? "-"));
 /** Kayıtlar 1000'erli sayfalarla okunur; ses kaydı sayısı bunu aşabilir. */
 export const varliklar = cache(async (kind: Varlik["kind"]): Promise<Varlik[]> => { const s = await db(), l: Varlik[] = []; for (let i = 0; ; i += 1000) { const r = must(await s.from("game_assets").select("id,kind,key,title,path,status,model,voice,created_at").eq("kind", kind).neq("status", "arsiv").order("created_at", { ascending: false }).order("id").range(i, i + 999)) as Varlik[]; l.push(...r); if (r.length < 1000) return l; } });
@@ -27,6 +30,6 @@ export const varliklar = cache(async (kind: Varlik["kind"]): Promise<Varlik[]> =
 export const cizimKatalogu = cache(async () => { const { data, error } = await anon().from("game_assets").select("key,title").eq("kind", "cizim").eq("status", "yayinda").order("key").limit(1000); if (error) console.error("[çizim kataloğu]", error.message); return cizimListesi((data ?? []) as { key: string; title: string }[]); });
 export async function harcanan() { const [{ data }, set] = await Promise.all([(await db()).rpc("game_assets_spent"), getSettings()]); return { usd: Number(data ?? 0), kur: set.ai_limitler.kur }; }
 export async function durum() {
-  const [c, s, h, ayar] = await Promise.all([varliklar("cizim"), varliklar("ses"), harcanan(), sesAyari()]), ck = new Set(c.map((x) => x.key)), sk = new Set(s.map((x) => x.key)), eksikSoz = [...SOZLER, ...SAYI_SESLERI].filter((x) => !sk.has(x.key)), P = SESLENDIRME[ayar.saglayici];
-  return { cizimler: c, sesler: s, eksikCizim: CIZIMLER.filter((x) => !ck.has(x.key)).map((x) => x.key), eksikSoz: eksikSoz.length, sesUsd: eksikSoz.reduce((t, x) => t + P.fiyat(ayar.model, x.metin.length), 0), ...h, ayar };
+  const [c, s, h, ayar, okunuslar] = await Promise.all([varliklar("cizim"), varliklar("ses"), harcanan(), sesAyari(), okunusAyari()]), ck = new Set(c.map((x) => x.key)), sk = new Set(s.map((x) => x.key)), eksikSoz = [...SOZLER, ...SAYI_SESLERI].filter((x) => !sk.has(x.key)), P = SESLENDIRME[ayar.saglayici];
+  return { cizimler: c, sesler: s, eksikCizim: CIZIMLER.filter((x) => !ck.has(x.key)).map((x) => x.key), eksikSoz: eksikSoz.length, sesUsd: eksikSoz.reduce((t, x) => t + P.fiyat(ayar.model, x.metin.length), 0), ...h, ayar, okunuslar, /** Bir sözü okutmanın tahmini tutarı (TL): sabit ve harf başına */ okumaTl: [P.fiyat(ayar.model, 0) * h.kur, ((P.fiyat(ayar.model, 100) - P.fiyat(ayar.model, 0)) / 100) * h.kur] as [number, number] };
 }

@@ -48,4 +48,14 @@ export const evet = (ad: string) => `Evet, ${ad.toLocaleLowerCase("tr")}!`;
 /** Birbirinden bağımsız iki bölümü olan yönergeler ayrı kayıtlardan art arda çalınır; yoksa binlerce birleşim gerekir. */
 export function parca(t: string): string[] { const son = t.match(/^(.+) (Fenerle bulalım!|Haydi davulla söyleyelim!)$/); if (son) return [son[1], son[2]]; return /^Sepete .+, |^(Önce|En sona) .+(, |\. )|^En üstte .+, | masanın .+, .+ Hangi resim/.test(t) ? t.split(/(?<=[,.])\s+/) : [t]; }
 /** Rakam ve tırnaklar okunuşuyla yazılır. */
+/** Yönetimin yazdığı okunuşlar: bir sözcüğün her yerdeki okunuşu ve tek bir sözün (anahtarıyla) okunuşu */
+export type Okunuslar = { sozcuk: Record<string, string>; soz: Record<string, string> };
+const kucuk = (t: string) => t.toLocaleLowerCase("tr"), uyar = (s: string, sozcuk: string) => { const k = kucuk(s); return k === sozcuk || (sozcuk.length >= 4 && k.startsWith(sozcuk)); };
+/** Sözcük metinde geçiyor mu? Dört harften uzun sözcükler ekleriyle de aranır: zürafa, zürafanın. */
+export const gecer = (t: string, sozcuk: string) => (t.match(/\p{L}+/gu) ?? []).some((s) => uyar(s, sozcuk));
+/** Sözlükteki sözcükleri okunuşuyla değiştirir; ek ve büyük harf korunur. */
+export function okunusla(t: string, sozluk: Record<string, string>): string {
+  const l = Object.keys(sozluk).sort((a, b) => b.length - a.length);
+  return t.replace(/\p{L}+/gu, (s) => { const k = l.find((x) => uyar(s, x)); if (!k) return s; const y = sozluk[k] + s.slice(k.length); return s[0] === kucuk(s[0]) ? y : y[0].toLocaleUpperCase("tr") + y.slice(1); });
+}
 export const okunus = (t: string) => t.replace(/\d+/g, (n) => SAYILAR[+n - 1]?.toLocaleLowerCase("tr") ?? n).replace(/[“”"]/g, "").trim();

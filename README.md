@@ -123,3 +123,5 @@ Akıllı tahta oyunlarındaki çizimler, sahneler ve seslendirmeler `/yonetim/oy
 - Çizim için **Yapay zekâ** sayfasındaki çizim modeli, ses için Gemini veya aynı sayfadan anahtarı girilen ElevenLabs kullanılır. Toplam harcama, sayfadaki bütçeye yaklaşınca üretim durur.
 - Oyunlardaki cümleler değişirse `npm run soz:liste` ile `src/games/sozler.json` yenilenir; panel eksik sesleri gösterir.
 - Para harcamadan denemek için `node scripts/sahte-gemini.mjs` çalıştırılır ve yerel sunucu `GEMINI_BASE_URL=http://127.0.0.1:54401` ile açılır.
+
+Tek bir sesi düzeltmek için aynı sayfada sesi arayıp **Düzenle**'ye basın: başka bir yazılışla yeniden okutabilir (oyunda görünen yazı değişmez), kendi sesinizi kaydedebilir, dosya yükleyebilir, kırpabilir ya da eski kayda dönebilirsiniz. Hep yanlış okunan sözcükler **Okunuş sözlüğü**'ne yazılır (`system_settings.oyun_okunus`). Yönetimin kendi eklediği sesler `voice = 'elle'` ile tutulur; toplu seslendirme onlara dokunmaz. Mikrofon izni yalnızca `/yonetim` altında açıktır.
