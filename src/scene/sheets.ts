@@ -1,4 +1,4 @@
-import { ART, artsIn, type ArtMode } from "./art.ts";
+import { ART, SAYFA_DISI, artsIn, type ArtMode } from "./art.ts";
 import { ZEMIN, type El, type Page, type Scene, type ShapeKind } from "./types.ts";
 import { textWidth, wrap } from "./draw.ts";
 import type { Pic, Round } from "../games/engine.ts";
@@ -235,7 +235,7 @@ export function buildSheet(spec: SheetSpec, title: string, note = ""): Scene {
     case "ayni": {
       const step = H / spec.arts.length, s = Math.min(82, step - 32);
       return out([page(spec.arts.flatMap((a, i) => {
-        const y = top + i * step + (step - s) / 2, g = ART[a]?.group, pool = shuffle(artsIn(g).filter((x) => x !== a), r).slice(0, 3), opt = shuffle([a, ...pool], r);
+        const y = top + i * step + (step - s) / 2, g = ART[a]?.group, pool = shuffle(artsIn(g).filter((x) => x !== a && !SAYFA_DISI.has(x)), r).slice(0, 3), opt = shuffle([a, ...pool], r);
         return [box(40, y - 12, 112, s + 24, { fill: "#FDF3DF", stroke: "#E9C58B" }), art(a, 40 + (112 - s) / 2, y, s), ...opt.map((o, j) => art(o, 172 + j * 98, y, s))];
       }))]);
     }

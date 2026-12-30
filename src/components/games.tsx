@@ -9,18 +9,19 @@ import { gameApprovals, gameFavIds, getGameCats, listGames, type GameCategory, t
 import { activeVersion, getOutcomes } from "@/server/maarif";
 import type { SP } from "./explore";
 import { GameFav } from "./games-client";
-import { ArtSvg, Badge, Empty } from "./ui";
+import { OyunEkrani } from "./oyun-ekrani";
+import { Badge, Empty } from "./ui";
 
 export const ageRange = (a: string[]) => { const l = [...a].sort(); return l.length ? `${l[0].split("-")[0]}–${l.at(-1)!.split("-")[1]} ay` : "Yaş belirtilmedi"; };
 export const LEVEL: Record<string, string> = { ayarlanir: "Kolay, orta, zor", kolay: "Kolay", orta: "Orta", zor: "Zor" };
 export function GameCard({ g, fav, signedIn, ok }: { g: GameRow; fav: boolean; signedIn: boolean; ok?: boolean }) {
   const href = gameHref(g), lab = g.module === "laboratuvar";
-  return <article className="group flex flex-col rounded-3xl p-5 transition hover:shadow-lift" style={{ background: g.color }}>
-    <Link href={href} tabIndex={-1} aria-hidden><ArtSvg art={g.art} className="mx-auto h-28 w-28 transition group-hover:scale-105" /></Link>
-    <h3 className="mt-3 text-xl"><Link href={href} className="hover:text-nar-d">{g.name}</Link></h3><p className="text-sm">{g.summary}</p>
+  return <article className="group flex flex-col rounded-3xl p-3 pb-4 transition hover:shadow-lift" style={{ background: g.color }}>
+    <Link href={href} tabIndex={-1} aria-hidden className="block overflow-hidden rounded-2xl"><OyunEkrani g={g} className="transition duration-300 group-hover:scale-[1.03]" /></Link>
+    <div className="flex flex-1 flex-col px-2 pt-3"><h3 className="text-xl"><Link href={href} className="hover:text-nar-d">{g.name}</Link></h3><p className="text-sm">{g.summary}</p>
     <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-bold"><span>{ageRange(g.age_groups)}</span>{g.skill_area && <span>{g.skill_area}</span>}{g.duration_min && <span className="flex items-center gap-1"><Clock size={14} aria-hidden />{g.duration_min} dk</span>}</p><p className="text-sm">{lab ? (g.is_premium ? "Tahtada Premium, ilk sayfası ücretsiz" : "Tahtada ve kâğıtta") : `Zorluk: ${LEVEL[g.difficulty]}`}</p>
     {(g.is_premium || ok) && <p className="mt-2 flex flex-wrap gap-1.5">{g.is_premium && <Badge tone="gunes"><Lock size={12} />Premium</Badge>}{ok && <Badge tone="yaprak">Maarif Modeli ile eşleştirilmiştir</Badge>}</p>}
-    <div className="mt-auto flex items-center justify-between gap-1 pt-4">{lab ? <Link href={href} className="btn btn-1 btn-s" aria-label={`${g.name}: etkinliği aç`}>Etkinliği aç<ArrowRight size={17} /></Link> : <Link href={`${href}?tam=1`} className="btn btn-1 btn-s" aria-label={`${g.name}: tam ekran başlat`}><Maximize size={17} />Tam ekran başlat</Link>}<GameFav id={g.id} name={g.name} fav={fav} signedIn={signedIn} /></div></article>;
+    <div className="mt-auto flex items-center justify-between gap-1 pt-4">{lab ? <Link href={href} className="btn btn-1 btn-s" aria-label={`${g.name}: etkinliği aç`}>Etkinliği aç<ArrowRight size={17} /></Link> : <Link href={`${href}?tam=1`} className="btn btn-1 btn-s" aria-label={`${g.name}: tam ekran başlat`}><Maximize size={17} />Tam ekran başlat</Link>}<GameFav id={g.id} name={g.name} fav={fav} signedIn={signedIn} /></div></div></article>;
 }
 export const GameGrid = ({ items, favs, signedIn, ok }: { items: GameRow[]; favs: Set<string>; signedIn: boolean; ok?: Map<string, string[]> }) => <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{items.map((g) => <GameCard key={g.id} g={g} fav={favs.has(g.id)} signedIn={signedIn} ok={ok?.has(g.slug)} />)}</div>;
 /** Ortak süzgeç. Seçimler adreste durur; bağlantı paylaşılabilir. */

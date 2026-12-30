@@ -2,19 +2,23 @@ import Link from "next/link";
 import { Clock, Lock } from "lucide-react";
 import type { Card } from "@/server/contents";
 import { coverUrl } from "@/server/contents";
+import { cizimUrl } from "@/games/varlik";
+import { kapakCizimi, kapakSrc, kapakSrcSet } from "@/lib/kapak";
 import { MATERIAL_TYPES, PRINTABLE } from "@/content/types";
 import { AGES, contentHref } from "@/lib/utils";
+import { paketKapagi } from "@/scene/tema-seti";
 import { ArtSvg, Badge } from "./ui";
 import { CardActions, CoverImage } from "./content-client";
 
 export function Cover({ c, big }: { c: Card; big?: boolean }) {
-  // Çizimi olmayan stüdyo etkinliğinde yer tutucu resim yerine başlıkla sade bir kapak gösterilir.
-  if (c.origin === "studyo" && !c.cover_path) return <div className="flex aspect-[4/3] flex-col justify-end p-5" style={{ background: c.cover.color ?? "#E3F1E3" }} aria-hidden><span className="text-sm font-bold">{c.skill_area}</span><span className={big ? "text-4xl font-extrabold leading-tight" : "line-clamp-4 text-2xl font-extrabold leading-tight"}>{c.title}</span></div>;
-  const sheet = PRINTABLE.includes(c.material_type);
+  // Kapağı henüz çizilmemiş etkinlikte konusuna uygun bir çizim gösterilir; aynı çizim, resim indirilemezse de yedektir.
+  const art = kapakCizimi(c), yedek = cizimUrl(art), paket = c.material_type === "tema-paketi" ? paketKapagi(c.slug) : null;
   return (
-    <div className="relative grid aspect-[4/3] place-items-center overflow-hidden" style={{ background: c.cover.color ?? "#FDE9C9" }}>
-      {c.origin !== "studyo" && <ArtSvg art={c.cover.art ?? "kitap"} className={big ? "h-[62%]" : "h-[66%]"} label={c.title} />}
-      {c.cover_path ? <CoverImage src={coverUrl(c.cover_path)} alt={c.title} fill /> : sheet && <CoverImage src={`/api/onizleme/${c.id}`} alt={`${c.title} sayfa ön izlemesi`} color={c.cover.color} />}
+    <div className="relative grid aspect-[4/3] place-items-center overflow-hidden [grid-template:100%/100%]" style={{ background: c.cover.color ?? "#FDE9C9" }}>
+      {c.cover_path ? <CoverImage src={kapakSrc(c.cover_path)} srcSet={kapakSrcSet(c.cover_path)} sizes={big ? "(min-width: 1024px) 46vw, 94vw" : "(min-width: 1280px) 300px, (min-width: 1024px) 31vw, (min-width: 640px) 46vw, 92vw"} ikinci={coverUrl(c.cover_path)} yedek={yedek} alt={c.title} fill hemen={big} />
+        : paket ? <CoverImage src={paket} yedek={yedek} alt={c.title} fill hemen={big} />
+        : PRINTABLE.includes(c.material_type) ? <CoverImage src={`/api/onizleme/${c.id}`} yedek={yedek} alt={`${c.title} sayfa ön izlemesi`} color={c.cover.color} />
+          : <ArtSvg art={art} className={big ? "h-[62%]" : "h-[66%]"} label={c.title} />}
     </div>
   );
 }

@@ -44,5 +44,7 @@ export function temaIstegi(t: TemaBilgi, p: TemaSayfa): Istek {
 }
 /** Yönetim adını ya da stilini değiştirmediyse sayfaların önceden hazırlanmış önizleme resmi kullanılır. */
 export const hazirOnizleme = (t: TemaBilgi) => TEMA_ADI[t.slug] === t.name && (!t.stil || t.stil === TEMA_SETLERI[t.slug].stil);
+/** Tema paketinin kartında temanın resimli kapağı kullanılır (adresi "<tema>-tema-paketi"). */
+export const paketKapagi = (slug: string) => { const t = slug.replace(/-tema-paketi$/, ""); return t !== slug && Object.hasOwn(TEMA_ADI, t) ? `/temalar/${t}-k.webp` : null; };
 export const kapakResmi = (t: TemaBilgi, boy: "" | "-k" = "-k") => (TEMA_ADI[t.slug] === t.name ? `/temalar/${t.slug}${boy}.webp` : null);
 export const temaSahnesi = (t: TemaBilgi, p: TemaSayfa, ad?: Istek["ad"]): Scene => kur({ ...temaIstegi(t, p), ad });

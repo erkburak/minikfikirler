@@ -20,10 +20,13 @@ export const SAHNE: Record<string, string> = {
   "Gökyüzü bulutlandı": "s1-1", "Yağmur yağdı": "s1-2", "Güneş açtı": "s1-3", "Çiçek büyüdü": "s1-4", "Sabah uyandık": "s2-1", "Ellerimizi yıkadık": "s2-2", "Kahvaltı yaptık": "s2-3", "Okula gittik": "s2-4",
   "İlkbahar geldi": "s3-1", "Yaz oldu": "s3-2", "Sonbahar geldi": "s3-3", "Kış oldu": "s3-4", "Kutuyu bulduk": "s4-1", "Kutuyu boyadık": "s4-2", "Roket yaptık": "s4-3", "Ay'a uçtuk": "s4-4", "Bahçede oynadık": "s5-1", "Dişlerimizi fırçaladık": "s5-2", "Hikâye dinledik": "s5-3", "Uyuduk": "s5-4",
   "Boyaları hazırlarız": "s6-1", "Resim yaparız": "s6-2", "Pastayı hazırladık": "s6-3", "Mumları üfledik": "s6-4", "Gökkuşağı çıktı": "s7-1", "Kutuyu kestik": "s7-2",
+  "Tohumu ektik": "s8-1", "Tohumu suladık": "s8-2", "Filiz çıktı": "s8-3", "Çiçek açtı": "s8-4", "Kar yağdı": "s9-1", "Kartopu yuvarladık": "s9-2", "Kardan adam yaptık": "s9-3", "Güneşte eridi": "s9-4", "Hamuru yoğurduk": "s10-1", "Kurabiyeleri kestik": "s10-2", "Fırında pişirdik": "s10-3", "Birlikte yedik": "s10-4",
+  "Tavuk yumurtladı": "s11-1", "Yumurta çatladı": "s11-2", "Civciv çıktı": "s11-3", "Civciv büyüdü": "s11-4", "Tırtıl yaprak yedi": "s12-1", "Koza ördü": "s12-2", "Kozadan çıktı": "s12-3", "Kelebek uçtu": "s12-4",
   "Ellerimizi yıkarız": "s2-2", "Yemeğimizi yeriz": "s2-3", "Masal dinleriz": "s5-3", "Uyuruz": "s5-4", "Bulutlar gelir": "s1-1", "Yağmur yağar": "s1-2", "Gece uyuduk": "s5-4", "Roketle oynadık": "s4-3", "İlkbahar": "s3-1", "Yaz": "s3-2", "Sonbahar": "s3-3", "Kış": "s3-4",
 };
 /** Yapbozda kullanılan sahneler: [anahtar, ad, yedek çizim] */
-export const YAPBOZ: [string, string, string][] = [["s1-3", "Güneş açtı", "gunes"], ["s2-4", "Okula gidiyoruz", "otobus"], ["s3-1", "İlkbahar", "cicek"], ["s3-4", "Kış", "kar"], ["s4-3", "Kutudan roket", "roket"], ["s4-4", "Uzayda", "ay"], ["s5-1", "Bahçede oyun", "top"], ["s6-2", "Resim yapıyoruz", "boya"], ["s6-4", "Doğum günü", "pasta"], ["s7-1", "Gökkuşağı", "gokkusagi"], ["s7-3", "Çiftlik", "inek"], ["s7-4", "Denizin altı", "balik"]];
+export const YAPBOZ: [string, string, string][] = [["s1-3", "Güneş açtı", "gunes"], ["s2-4", "Okula gidiyoruz", "otobus"], ["s3-1", "İlkbahar", "cicek"], ["s3-4", "Kış", "kar"], ["s4-3", "Kutudan roket", "roket"], ["s4-4", "Uzayda", "ay"], ["s5-1", "Bahçede oyun", "top"], ["s6-2", "Resim yapıyoruz", "boya"], ["s6-4", "Doğum günü", "pasta"], ["s7-1", "Gökkuşağı", "gokkusagi"], ["s7-3", "Çiftlik", "inek"], ["s7-4", "Denizin altı", "balik"],
+  ["s1-4", "Çiçekli bahçe", "cicek"], ["s2-2", "Ellerimizi yıkıyoruz", "sabun"], ["s3-2", "Yaz", "gunes"], ["s3-3", "Sonbahar", "yaprak"], ["s5-3", "Masal saati", "kitap"], ["s6-1", "Boya hazırlığı", "kalem"], ["s6-3", "Pasta yapıyoruz", "pasta"], ["s9-3", "Kardan adam", "sapka"], ["s10-2", "Kurabiye yapıyoruz", "asci"], ["s11-3", "Yumurtadan çıkan civciv", "ordek"], ["s12-4", "Uçan kelebek", "kelebek"]];
 
 /** Kategori → arka plan sahnesi */
 const Z: Record<string, string> = {

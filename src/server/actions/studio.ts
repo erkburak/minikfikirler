@@ -76,6 +76,17 @@ const fresh = (a: Activity) => evaluate({ id: a.id, title: a.title, yas: a.age_g
 export async function withdrawActivity(id: string): Promise<Result> { if (!(await activeViewer())) return err(OUT); const { error } = await (await db()).rpc("activity_withdraw", { p_id: id }); return error ? err(actError(error)) : ok; }
 
 // ───────────── Uzman kararı ve yayın ─────────────
+/** Stüdyodaki kapak çizimini herkese açık kapak alanına kopyalar. */
+async function kapakKopyala(cover: string): Promise<string | null> {
+  const s = await db(), f = await s.storage.from("gorseller").download(cover); if (!f.data) { console.error("[kapak]", f.error?.message); return null; }
+  const tur = cover.endsWith("png") ? "png" : "jpeg", path = `etkinlik/${crypto.randomUUID()}.${tur}`, u = await s.storage.from("kapaklar").upload(path, new Uint8Array(await f.data.arrayBuffer()), { contentType: `image/${tur}` }); if (u.error) { console.error("[kapak]", u.error.message); return null; } return path;
+}
+/** Kapaksız yayımlanmış etkinliğin sonradan çizilen kapağını siteye koyar. */
+export async function publishCover(id: string): Promise<Result<{ slug: string }>> {
+  if (!(await reviewer())) return err(NO); const a = await getActivity(id); if (!a?.content_id) return err(GONE); const cover = a.data.images[imageKey(a.data.cover.subject)]; if (!cover) return err("Bu etkinliğin kapağı henüz çizilmemiş.");
+  const path = await kapakKopyala(cover); if (!path) return err("Kapak kopyalanamadı. Biraz sonra yeniden deneyin."); const s = await db(), { data, error } = await s.rpc("activity_publish_cover", { p_id: id, p_image: cover, p_path: path });
+  if (error) { await s.storage.from("kapaklar").remove([path]); return err(actError(error)); } return { ok: true, data: { slug: String(data) } };
+}
 const reviewSchema = z.object({ id: uuid, revision: z.number().int(), karar: z.enum(["onaylandi", "duzeltme", "reddedildi"]), pedagoji: z.number().int().min(1).max(5), yas: z.enum(["uygun", "uygun-degil"]), guvenlik: z.enum(["uygun", "uygun-degil"]), mufredat: z.enum(["uygun", "uygun-degil", "eslestirme-yok"]), not: z.string().trim().max(1500), premium: z.boolean(), yayimla: z.boolean() });
 export async function reviewActivity(input: z.input<typeof reviewSchema>): Promise<Result<{ slug: string | null }>> {
   const v = await reviewer(); if (!v) return err(NO); const p = reviewSchema.safeParse(input); if (!p.success) return issue(p.error); const x = p.data, a = await getActivity(x.id); if (!a) return err(GONE); const s = await db(), q = await fresh(a); let content: Record<string, unknown> = {};
@@ -85,8 +96,7 @@ export async function reviewActivity(input: z.input<typeof reviewSchema>): Promi
   }
   if (x.karar === "onaylandi") {
     const scene = activitySheet(a.data), paths = scene ? scenePaths(scene) : []; if (scene) { const { data } = paths.length ? await s.from("visual_assets").select("path,source_id,attribution,status").in("path", paths) : { data: [] }, have = new Set((data ?? []).map((r) => r.path)), bad = sheetProblems(scene, (t) => have.has(t)); if (bad.length) return err(`Yazdırılabilir sayfada sorun var: ${bad[0]}.`); }
-    const cat = (await getCategories()).find((c) => c.slug === a.category); if (!cat) return err("Kategori bulunamadı."); const cover = a.data.images[imageKey(a.data.cover.subject)]; let cover_path: string | null = null;
-    if (cover) { const f = await s.storage.from("gorseller").download(cover); if (f.data) { const path = `etkinlik/${crypto.randomUUID()}.${cover.endsWith("png") ? "png" : "jpeg"}`, u = await s.storage.from("kapaklar").upload(path, new Uint8Array(await f.data.arrayBuffer()), { contentType: cover.endsWith("png") ? "image/png" : "image/jpeg" }); if (!u.error) cover_path = path; else console.error("[kapak]", u.error.message); } }
+    const cat = (await getCategories()).find((c) => c.slug === a.category); if (!cat) return err("Kategori bulunamadı."); const cover = a.data.images[imageKey(a.data.cover.subject)], cover_path = cover ? await kapakKopyala(cover) : null;
     const { data: who } = await s.from("profiles").select("role").eq("id", a.user_id).maybeSingle(), teacher = !a.staff_made && who?.role === "teacher";
     content = { slug: contentSlug(a.title), summary: a.data.description.slice(0, 400), category_id: cat.id, tags: a.data.tags, duration_min: a.data.duration, is_premium: x.premium, cover: { color: a.data.cover.color }, cover_path, prepared_by: `${teacher ? "Bir minikfikirler öğretmeni" : "minikfikirler ekibi"}${a.origin === "ai" ? ", yapay zekâ desteğiyle" : ""}`, license_note: `Sınıf içi kullanım içindir; çoğaltılıp satılamaz.${a.origin === "ai" ? " Yapay zekâ desteğiyle hazırlandı, uzman tarafından incelendi." : ""}`, seo_title: a.data.seo.title, seo_description: a.data.seo.description, body: activityBody(a.data), sheet: activitySpec(a.data), images: [...paths, ...(cover ? [cover] : [])] };
   }

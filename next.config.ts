@@ -27,7 +27,7 @@ const nextConfig: NextConfig = {
     return [{ source: "/(.*)", headers: [
       { key: "Content-Security-Policy", value: csp }, { key: "X-Content-Type-Options", value: "nosniff" },
       { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" }, { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
-    ] }, { source: "/arka-plan/(.*)", headers: [{ key: "Content-Security-Policy", value: kutu }, { key: "Cache-Control", value: "public, max-age=604800" }, { key: "X-Robots-Tag", value: "noindex" }] }];
+    ] }, { source: "/oyun-ekran/(.*)", headers: [{ key: "Cache-Control", value: "public, max-age=86400, s-maxage=604800, stale-while-revalidate=2592000" }] }, { source: "/arka-plan/(.*)", headers: [{ key: "Content-Security-Policy", value: kutu }, { key: "Cache-Control", value: "public, max-age=604800" }, { key: "X-Robots-Tag", value: "noindex" }] }];
   },
 };
 export default nextConfig;

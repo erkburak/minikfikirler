@@ -2,10 +2,11 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { emptyPlan, PLAN_NAMES, readPlan, type AlanKey, type PlanData, type PlanItem, type PlanRow, type PlanType } from "@/lib/plans";
+import { kapakCizimi, kapakSrc } from "@/lib/kapak";
 import { addDays, fmtDate, fold, mondayOf, type Result } from "@/lib/utils";
 import { hazirOnizleme, kapakResmi, TEMA_SAYFALARI } from "@/scene/tema-seti";
 import { activeViewer } from "../auth";
-import { coverUrl, getDetails, getContentById, getThemes, listContents, type Card } from "../contents";
+import { getDetails, getContentById, getThemes, listContents, type Card } from "../contents";
 import { listGames } from "../games";
 import { planBaglari, type PlanRef } from "../maarif";
 import { alanKey, aylikKur, ETKINLIK_TURLERI, gunlukKur, haftalikKur, icerikParcasi, kartSatiri, konuKaynagi, malzemeListesi, malzemeMetni, merkezAdi, merkezKur, merkezSatiri, oyunSatiri, paketSatiri, satirMalzemesi, sayfaSatiri, temaKaynagi, type Kaynak } from "../plan-uret";
@@ -68,7 +69,7 @@ export async function planSecenekleri(input: { tur: "etkinlik" | "sayfa" | "oyun
     const paket: Secenek[] = (k?.alanlar ?? []).filter((a) => !["Aile", "Değerlendirme", "Öğrenme merkezleri"].includes(a.alan) && uygun(alanKey(a.alan)) && uyar(a.baslik, a.metin, a.alan)).map((a) => ({ anahtar: `p-${a.alan}`, item: paketSatiri(a), baslik: a.baslik, ozet: a.metin, etiket: a.alan === "Drama" ? "Oyun ve drama" : a.alan, gorsel: kapakResmi(t!) ?? undefined, art: t!.art, renk: t!.color, kilit: false, paket: a.alan }));
     if (k) for (const [m, [e]] of Object.entries(k.plan.merkez)) { const item = merkezSatiri(k.plan, m); if (uygun(item.alan as AlanKey) && uyar(e, merkezAdi(m))) paket.push({ anahtar: `m-${m}`, item, baslik: merkezAdi(m), ozet: e, etiket: "Merkez etkinliği", gorsel: kapakResmi(t!) ?? undefined, art: t!.art, renk: t!.color, kilit: false, paket: `m-${m}` }); }
     const kart = [...new Map([...(k?.kartlar ?? []).filter((c) => uyar(c.title, c.summary, ...c.tags)), ...genel.items].map((c) => [c.id, c])).values()].filter((c) => uygun(alanKey(c.skill_area)));
-    return { ok: true, data: [...paket, ...kart.slice(0, 60).map((c) => ({ anahtar: c.id, item: kartSatiri(c), baslik: c.title, ozet: c.summary, etiket: c.skill_area ?? "Etkinlik", gorsel: c.cover_path ? coverUrl(c.cover_path) : undefined, art: c.origin === "studyo" ? undefined : (c.cover.art ?? "kitap"), renk: c.cover.color ?? "#FDE9C9", kilit: c.is_premium && !v.premium, icerik: c.id }))] };
+    return { ok: true, data: [...paket, ...kart.slice(0, 60).map((c) => ({ anahtar: c.id, item: kartSatiri(c), baslik: c.title, ozet: c.summary, etiket: c.skill_area ?? "Etkinlik", gorsel: c.cover_path ? kapakSrc(c.cover_path, 480) : undefined, art: c.origin === "studyo" ? kapakCizimi(c) : (c.cover.art ?? "kitap"), renk: c.cover.color ?? "#FDE9C9", kilit: c.is_premium && !v.premium, icerik: c.id }))] };
   } catch (e) { return { ok: false, error: trError(e) }; }
 }
 /** Seçilen etkinliğin günlük plana yazılacak ayrıntısı: adımlar, malzemeler, aile katılımı ve değerlendirme */

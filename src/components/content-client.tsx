@@ -9,12 +9,16 @@ import { DAYS } from "@/lib/plans";
 import { cx, fmtDate } from "@/lib/utils";
 import { Modal, useAction, useToast } from "./client";
 
-export function CoverImage({ src, alt, color, fill }: { src: string; alt: string; color?: string; fill?: boolean }) {
-  const [bad, set] = useState(false);
-  if (bad) return null;
+/** Resim inmezse önce `ikinci` adresten yeniden denenir, o da olmazsa yerine `yedek` çizim gelir; kart hiçbir durumda boş kalmaz. */
+export function CoverImage({ src, srcSet, sizes, ikinci, yedek, alt, color, fill, hemen }: { src: string; srcSet?: string; sizes?: string; ikinci?: string; yedek: string; alt: string; color?: string; fill?: boolean; hemen?: boolean }) {
+  const [n, set] = useState(0), bozuk = () => set((k) => k + 1);
+  // eslint-disable-next-line @next/next/no-img-element
+  if (n > 1) return <img src={yedek} alt={alt} className="h-[62%] object-contain" />;
   return <span className="absolute inset-0 grid place-items-center overflow-hidden" style={{ background: color }}>
     {/* eslint-disable-next-line @next/next/no-img-element */}
-    <img src={src} alt={alt} loading="lazy" decoding="async" onError={() => set(true)} className={fill ? "h-full w-full object-cover" : "mt-[16%] w-[62%] self-start rounded-md bg-white shadow-lift transition duration-300 group-hover:-translate-y-1.5"} /></span>;
+    <img key={n} src={n ? (ikinci ?? `${src}${src.includes("?") ? "&" : "?"}yeniden=1`) : src} srcSet={n ? undefined : srcSet} sizes={n ? undefined : sizes} alt={alt} loading={hemen ? "eager" : "lazy"} decoding="async" onError={bozuk}
+      // Sayfa hazır olmadan başarısız olan resmin hata olayı kaçar; durumuna bir kez de burada bakılır.
+      ref={(i) => { if (i?.complete && i.currentSrc && !i.naturalWidth) bozuk(); }} className={fill ? "h-full w-full object-cover" : "mt-[16%] w-[62%] self-start rounded-md bg-white shadow-lift transition duration-300 group-hover:-translate-y-1.5"} /></span>;
 }
 export function FavButton({ id, fav, signedIn, label }: { id: string; fav: boolean; signedIn: boolean; label?: boolean }) {
   const [on, setOn] = useOptimistic(fav), [, start] = useTransition(), [run] = useAction(), router = useRouter();
