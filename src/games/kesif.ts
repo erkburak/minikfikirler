@@ -120,10 +120,11 @@ export function kesifTurlar(slug: string, L: number): (KesifRound & { sozler: st
 export const YER_YEDEK: Record<string, string> = { orman: "agac", deniz: "balik", gece: "ay", cayir: "cicek", kasaba: "ev", pazar: "elma", oda: "masa", sinif: "kitap" };
 /** Tur başlarken indirilecek çizimler */
 export function kesifResimler(r: KesifRound): string[] {
-  const u = (...l: string[]) => l.map((a) => cizimUrl(a, { yedek: "yildiz" }));
+  // Adres, ekrandakiyle aynı olmalıdır; farklı olursa resim oyun sırasında ikinci kez iner.
+  const u = (...l: string[]) => l.map((a) => cizimUrl(a));
   switch (r.t) {
     case "oylama": return r.opts.map((x) => cizimUrl(x.foto ?? x.art, x.foto ? { yedek: x.art } : { renk: x.renk })); case "su": return r.dizi.map((x) => cizimUrl(x.art)); case "kayik": return [cizimUrl("bilye")];
-    case "harita": return [...u(...r.esyalar.map((e) => e.art)), cizimUrl("sandik"), cizimUrl("sandik-acik", { yedek: "sandik" })]; case "kukla": return [...u(...r.kimler, ...r.olaylar), ...r.yerler.map((z) => cizimUrl(z, { yedek: YER_YEDEK[z.slice(6)] }))];
-    case "orkestra": case "kulak": return r.calgilar.map((c) => cizimUrl(c)); default: return [];
+    case "harita": return [...u(...r.esyalar.map((e) => e.art), r.yer === "bahce" ? "zemin-cayir" : "zemin-sinif"), cizimUrl("sandik-acik", { yedek: "sandik" })]; case "kukla": return [...u(...r.kimler, ...r.olaylar, ...(r.bolumler.includes(2) ? ["mutlu", "uzgun", "saskin", "korkmus", "kizgin"] : [])), ...r.yerler.map((z) => cizimUrl(z, { yedek: YER_YEDEK[z.slice(6)] }))];
+    case "orkestra": return u(...r.calgilar, "kaplumbaga", "tavsan"); case "kulak": return u(...r.calgilar); case "el": return u("musluk", "sabun", "havlu"); default: return [];
   }
 }
