@@ -40,7 +40,8 @@ export async function googleGiris(input: { next?: string }): Promise<Result<{ ur
   if (error || !data.url) { console.error("[google]", error?.message); return fail("Google girişi şu an açılamadı. E-postanızla giriş yapabilirsiniz."); }
   return { ok: true, data: { url: data.url } };
 }
-export async function signOut() { await (await db()).auth.signOut(); redirect("/"); }
+/** Yalnızca bu cihazdan çıkar: akıllı tahtada çıkış yapan öğretmenin telefonundaki oturumu açık kalır. */
+export async function signOut() { await (await db()).auth.signOut({ scope: "local" }); redirect("/"); }
 export async function requestReset(input: { email: string }): Promise<Result> {
   const p = email.safeParse(input.email); if (!p.success) return fail(p.error.issues[0].message);
   if (!(await rateLimit(`sifre:${await clientIp()}`, 5, 3600))) return fail(LIMIT);
