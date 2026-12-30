@@ -15,6 +15,13 @@ describe("oyun çizimlerinin kesilmesi", () => {
     const im = await svg(1024, 1024, '<path d="M4 4H1020V1020H4ZM512 0V500M0 512H300M340 512H420" fill="none" stroke="#fff" stroke-width="4"/><rect x="180" y="200" width="150" height="100" fill="#2E7D32"/><ellipse cx="256" cy="420" rx="14" ry="10" fill="#8A2BA0"/><circle cx="768" cy="256" r="120" fill="#F9A825"/><circle cx="768" cy="440" r="14" fill="#3F7FD0"/>'), [a, b2] = await kes(im, is());
     const k = await raw(a!); expect(k.w).toBe(640); expect(Math.abs(k.w / k.h - 1.47)).toBeLessThan(0.08); const m = await raw(b2!); expect(m.h).toBe(640); expect(m.w).toBeLessThan(500); // mavi damla kalır
   });
+  it("modelin çizdiği kalın beyaz çerçeve atılır, çizimler bütün kalır", async () => {
+    const im = await svg(1024, 1024, '<path d="M10 10H1014V1014H10ZM512 0V1024M0 512H1024" fill="none" stroke="#fff" stroke-width="26"/><circle cx="256" cy="256" r="150" fill="#F9A825"/><rect x="620" y="180" width="300" height="150" fill="#2E7D32"/><rect x="200" y="560" width="112" height="400" fill="#3F7FD0"/><circle cx="768" cy="768" r="190" fill="#E5484D"/>');
+    const l = await kes(im, is()); expect(l.every(Boolean)).toBe(true); const [a, b, c, d] = await Promise.all(l.map((x) => raw(x!)));
+    expect(Math.abs(a.w / a.h - 1)).toBeLessThan(0.05); expect(Math.abs(b.w / b.h - 2)).toBeLessThan(0.1); expect(Math.abs(c.h / c.w - 3.57)).toBeLessThan(0.2); expect(Math.abs(d.w / d.h - 1)).toBeLessThan(0.05); expect(a.data[3]).toBeLessThan(20);
+    // Çerçevesiyle kaydedilmiş hazır çizim de "Kenarlarını temizle" ile kurtulur
+    const eski = await sharp(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640"><rect x="9" y="9" width="622" height="622" fill="none" stroke="#fff" stroke-width="18"/><circle cx="320" cy="320" r="180" fill="#F28B36"/></svg>')).webp({ lossless: true }).toBuffer(), y = await raw((await kenarSil(eski))!); expect(y.w).toBe(640); expect([...y.data.subarray((320 * 640 + 40) * 4, (320 * 640 + 40) * 4 + 3)]).not.toEqual([255, 255, 255]); expect(y.data[(320 * 640 + 40) * 4 + 3]).toBeGreaterThan(200);
+  });
   it("zeminin kenara vuran pembe yansıması silinir, dış çizgi ve mor çizim bozulmaz", async () => {
     // Pembe yansımalı krem daire (dışında ince koyu çizgi), aynı yansımayla mor daire
     const isikli = (x: number, renk: string, kenar: string) => `<circle cx="${x}" cy="256" r="170" fill="#2a1a18"/><circle cx="${x}" cy="256" r="165" fill="${kenar}"/><circle cx="${x}" cy="256" r="158" fill="${renk}"/>`, im = await svg(1024, 1024, isikli(256, "#F2E3C4", "#F4B4D2") + isikli(768, "#8656B0", "#9A48BE"));
