@@ -5,12 +5,14 @@ export type ContentBody = {
   uyarlama?: string; degerlendirme?: string[]; aile?: string;
   /** Materyali destekleyen, masadan uzakta yapılan etkinlik */
   fiziksel?: string;
+  /** Çocukların çalışmalarını sınıfta gösterme önerisi */
+  sergi?: string;
   alanlar?: { alan: string; baslik: string; metin: string }[];
 };
 export const SKILL_AREAS = ["Türkçe", "Matematik", "Fen", "Sosyal", "Hareket ve Sağlık", "Sanat", "Müzik"] as const;
 export const MATERIAL_TYPES: Record<string, string> = {
   "tema-paketi": "Tema paketi", "calisma-kagidi": "Çalışma kâğıdı", "kart-seti": "Kart seti", pano: "Pano materyali", etiket: "Sınıf etiketi", sanat: "Sanat etkinliği",
-  hikaye: "Hikâye", drama: "Drama", "parmak-oyunu": "Parmak oyunu", tekerleme: "Tekerleme", bilmece: "Bilmece", oyun: "Oyun", plan: "Eğitim planı", aile: "Aile katılımı", etkinlik: "Etkinlik",
+  hikaye: "Hikâye", drama: "Drama", "parmak-oyunu": "Parmak oyunu", tekerleme: "Tekerleme", bilmece: "Bilmece", oyun: "Oyun", plan: "Eğitim planı", "el-isi": "Kalıplı sanat etkinliği", aile: "Aile katılımı", etkinlik: "Etkinlik",
 };
 /** Sayfası yazdırılan materyal türleri */
 export const PRINTABLE = ["calisma-kagidi", "kart-seti", "pano", "etiket"];

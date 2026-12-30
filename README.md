@@ -116,6 +116,12 @@ Resmî program `supabase/curriculum/okul-oncesi-2026.json` dosyasında, belge ad
 - Yazdırılabilir sayfayı değiştirmek uzman onayını düşürür; eşleştirme silinmez, yeniden inceleme bekler.
 - Renge dayanan sayfalarda siyah-beyaz çıktı sunulmaz (`renkGerek`).
 
+## Minik Atölye (kalıplı sanat etkinlikleri)
+- Kalıplar `src/scene/atolye.ts` içinde kodla çizilir; her setin renkli, boyamalı ve boş sürümü aynı kalıptan çıkar. Tanıtım `src/content/minik-atolye.ts`, öğretmen metinleri `src/content/seed-minik-atolye.ts` içindedir.
+- Setler veritabanına “yayına hazır” durumunda eklenir; siteye yalnızca yönetici `/yonetim/atolye` ekranından yayına alınca çıkar. `npm run db:push` yayındaki ya da düzenlenmiş seti değiştirmez.
+- Kapak, adım ve sayfa resimleri kalıbın kendisinden üretilir, yapay zekâ kullanılmaz: `node --experimental-strip-types scripts/atolye-resim.mjs [set]`. Kalıp değişince yeniden çalıştırın.
+- Minik'in sitedeki hâlleri yayındaki oyun çizimlerinden hazırlanır: `node --experimental-strip-types scripts/minik-resim.mjs`. Boyutları değişirse `src/components/minik.tsx` içindeki ölçüleri güncelleyin.
+
 ## Oyun çizim ve sesleri
 
 Akıllı tahta oyunlarındaki çizimler, sahneler ve seslendirmeler `/yonetim/oyun-varliklari` sayfasında üretilir. Üretilen parça yönetici yayına alana kadar yalnızca yönetimde görünür; eski hâli silinmez, arşive geçer. Yayında çizim yoksa elle çizilmiş yedeği, yayında ses yoksa cihazın Türkçe sesi kullanılır.

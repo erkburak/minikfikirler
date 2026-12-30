@@ -5,6 +5,7 @@ import { contentPdf, pdfError, pdfResponse } from "@/server/content-pdf";
 import { approvedFor } from "@/server/maarif";
 import { db } from "@/server/supabase";
 import { rateLimit } from "@/server/system";
+import { surumOku } from "@/scene/atolye";
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -16,7 +17,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!c || !c.has_pdf) return pdfError(404, "PDF bulunamadı", "Bu içerik kaldırılmış olabilir.", ["Etkinliklere dön", "/etkinlikler"]);
   const d = await getDetails(id); // RLS: yetki yoksa null
   if (!d) return pdfError(403, "Bu içerik Premium üyelere açık", "Premium üyelikle tüm materyalleri indirebilirsiniz.", ["Premium'u incele", "/fiyatlandirma"]);
-  const s = await db(), bw = req.nextUrl.searchParams.has("sb"), inline = req.nextUrl.searchParams.has("ac"), big = req.nextUrl.searchParams.has("buyuk") && !!d.sheet && c.material_type === "pano";
+  const s = await db(), bw = req.nextUrl.searchParams.has("sb"), inline = req.nextUrl.searchParams.has("ac"), big = req.nextUrl.searchParams.has("buyuk") && !!d.sheet && c.material_type === "pano", surum = d.sheet?.g === "atolye" && req.nextUrl.searchParams.has("surum") ? surumOku(req.nextUrl.searchParams.get("surum")) : undefined;
   if (!inline) { const { error } = await s.from("downloads").insert({ content_id: id, title: c.title }); if (error) console.error("[indirme kaydı]", error.message); }
   const { data: files } = await s.from("content_files").select("kind,path,file_name").eq("content_id", id);
   const file = files?.find((x) => x.kind === (bw ? "pdf-sb" : "pdf"));
@@ -25,5 +26,5 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     if (error) { console.error("[signed url]", error.message); return pdfError(500, "Dosya açılamadı", "Lütfen biraz sonra tekrar deneyin.", ["Geri dön", `/icerik/${c.slug}`]); }
     return NextResponse.redirect(data.signedUrl, { headers: { "Cache-Control": "no-store" } });
   }
-  return pdfResponse(await contentPdf(c, d.body, d.sheet, bw, await approvedFor("icerik", id, c.age_groups.length === 1 ? c.age_groups[0] : undefined), big), c.slug + (big ? "-buyuk-boy" : "") + (bw ? "-siyah-beyaz" : ""), inline);
+  return pdfResponse(await contentPdf(c, d.body, d.sheet, bw, await approvedFor("icerik", id, c.age_groups.length === 1 ? c.age_groups[0] : undefined), big, surum), c.slug + (surum ? `-${surum}` : "") + (big ? "-buyuk-boy" : "") + (bw ? "-siyah-beyaz" : ""), inline);
 }

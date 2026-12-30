@@ -18,12 +18,14 @@ import { coverUrl, favoriteIds, getCategories, getContent, getDetails, getThemes
 import { approvedFor } from "@/server/maarif";
 import { MaarifCard } from "@/components/maarif";
 import { UsageGuide } from "@/components/atolye";
+import { KitSayfasi } from "@/components/minik-atolye";
+import { kitBul } from "@/content/minik-atolye";
 import { visualUrl } from "@/lib/activity";
 import { icerikMetni, seo } from "@/lib/seo";
 import { AGES, contentHref, fmtDate, siteUrl } from "@/lib/utils";
 
 /** Paylaşım görseli: kapak varsa kapak, yazdırılabilir sayfada 1200×630 ön izleme. */
-const icerikResmi = (c: Content) => (c.cover_path ? { url: coverUrl(c.cover_path), alt: c.title } : PRINTABLE.includes(c.material_type) ? { url: `/api/onizleme/${c.id}?paylas=1`, width: 1200, height: 630, alt: `${c.title} sayfa ön izlemesi` } : undefined);
+const icerikResmi = (c: Content) => (c.cover_path ? { url: coverUrl(c.cover_path), alt: c.title } : kitBul(c) ? { url: `/atolye/${c.slug}.jpg`, width: 1200, height: 630, alt: kitBul(c)!.alt } : PRINTABLE.includes(c.material_type) ? { url: `/api/onizleme/${c.id}?paylas=1`, width: 1200, height: 630, alt: `${c.title} sayfa ön izlemesi` } : undefined);
 export async function contentMetadata(slug: string): Promise<Metadata> {
   const c = await getContent(slug); if (!c) return {};
   const cat = (await getCategories()).find((x) => x.id === c.category_id);
@@ -36,6 +38,7 @@ export async function ContentPage({ slug, studio }: { slug: string; studio: bool
   const c = await getContent(slug); if (!c) notFound(); if ((c.origin === "studyo") !== studio) permanentRedirect(contentHref(c));
   const [d, v, cats, themes, favs, fw, relTheme, state] = await Promise.all([getDetails(c.id), getViewer(), getCategories(), getThemes(), favoriteIds(), approvedFor("icerik", c.id, c.age_groups.length === 1 ? c.age_groups[0] : undefined), listContents({ limit: 4, notId: c.id, ...(c.theme_id ? { themeId: c.theme_id } : { alan: c.skill_area ?? undefined }) }), mappingState("icerik", c.id)]);
   if (v?.profile.status === "active") { const { error } = await (await db()).from("content_views").upsert({ content_id: c.id, viewed_at: new Date().toISOString() }, { onConflict: "user_id,content_id" }); if (error) console.error("[görüntüleme]", error.message); }
+  const kit = kitBul(c); if (kit) return <KitSayfasi c={c} kit={kit} b={d?.body} v={v} fav={favs.has(c.id)} maarif={fw} theme={themes.find((t) => t.id === c.theme_id)} />;
   const cat = cats.find((x) => x.id === c.category_id)!, theme = themes.find((t) => t.id === c.theme_id), printable = PRINTABLE.includes(c.material_type), top = cats.find((x) => x.id === cat.parent_id) ?? cat, b = d?.body, scene = d?.sheet ? buildSheet(d.sheet, c.title) : null, prose = ["hikaye", "tekerleme", "parmak-oyunu", "bilmece", "aile"].includes(c.material_type);
   const near = printable ? (await listContents({ limit: 4, notId: c.id, kategori: cat.slug })).items : [], more = printable && near.length < 4 ? (await listContents({ limit: 8, notId: c.id, kategori: top.slug })).items.filter((x) => !near.some((y) => y.id === x.id)) : [], similar = [...near, ...more].slice(0, 4), rel = { items: relTheme.items.filter((x) => !similar.some((y) => y.id === x.id)) };
   return (
@@ -62,7 +65,7 @@ export async function ContentPage({ slug, studio }: { slug: string; studio: bool
             <P t="Öğretmen rehberi" x={b.rehber} /><List t="Gözlem önerileri" a={b.gozlem} />{(b.kolay || b.zor || b.bireysel) && <section className="mt-7 rounded-2xl bg-yaprak-l p-5"><h2 className="text-xl">Sınıfınıza göre uyarlayın</h2>{[["Kolaylaştırmak için", b.kolay], ["Zenginleştirmek için", b.zor], ["Bireysel destek", b.bireysel]].map(([t, x]) => x && <div key={t} className="mt-3"><h3 className="text-base">{t}</h3><p>{x}</p></div>)}</section>}
             {!!b.alanlar?.length && <section className="mt-7"><h2 className="text-xl">{c.material_type === "tema-paketi" ? "Paketteki etkinlikler" : "Akış"}</h2><dl className="mt-3 divide-y divide-line border-y border-line">{b.alanlar.map((a, i) => <div key={i} className="gap-4 py-3.5 sm:grid sm:grid-cols-[9rem_1fr]"><dt className="font-extrabold text-nar-d">{a.alan}</dt><dd><p className="font-extrabold">{a.baslik}</p><p className="text-soft">{a.metin}</p></dd></div>)}</dl></section>}
             {b.uyarlama && <section className="mt-7 rounded-2xl bg-yaprak-l p-5"><h2 className="text-xl">Uyarlama önerisi</h2><p className="mt-1.5">{b.uyarlama}</p></section>}
-            {b.aile && <section className="mt-7"><h2 className="text-xl">Aile katılımı</h2><p className="mt-1.5">{b.aile}</p></section>}
+            <P t="Sergileme önerisi" x={b.sergi} />{b.aile && <section className="mt-7"><h2 className="text-xl">Aile katılımı</h2><p className="mt-1.5">{b.aile}</p></section>}
             <List t="Değerlendirme soruları" a={b.degerlendirme} />
           </>) : (
             <div className="mt-6 rounded-2xl bg-gunes-l p-6"><h2 className="text-xl">Bu içerik Premium üyelere açık</h2><p className="mt-1.5">Uygulama adımları, uyarlama önerileri ve yazdırılabilir PDF Premium üyelikle açılır.</p><div className="mt-4 flex flex-wrap gap-2"><Link href={v ? "/panel/uyelik" : "/fiyatlandirma"} className="btn btn-1">Premium&apos;u incele</Link><FavButton id={c.id} fav={favs.has(c.id)} signedIn={!!v} label /></div></div>)}

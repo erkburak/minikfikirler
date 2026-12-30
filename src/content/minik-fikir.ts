@@ -1,0 +1,30 @@
+/** Panelde her gün değişen küçük sınıf fikri: [söz, isteğe göre devam bağlantısı]. Hazırlık istemeyen, birkaç dakikada yapılabilen öneriler. */
+export const FIKIRLER: [soz: string, bag?: [ad: string, yol: string]][] = [
+  ["Bugün günaydını bir hayvanın sesiyle söyleyin. Hangi hayvan olduğunu arkadaşları tahmin etsin."],
+  ["Pencereden bir dakika sessizce dışarı bakın. Sonra herkes gördüğü tek bir şeyi söylesin."],
+  ["Toplanma vaktini oyuna çevirin: “Önce bütün kırmızıları toplayalım, sonra yuvarlakları.”"],
+  ["Bir çocuk sınıftan bir eşya seçsin, adını söylemeden anlatsın. Bakalım kim bulacak?"],
+  ["Sıraya geçerken penguen, fil ya da tüy gibi yürümeyi deneyin."],
+  ["Bir sözcüğü alkışlarla hecelere ayırın: ke-le-bek. Adlarınızla da deneyin.", ["Hece Davulu'nu açın", "/oyunlar/hece-davulu"]],
+  ["Masaya beş eşya koyun, gözler kapanınca birini saklayın: “Kim eksik?”", ["Kim Saklandı? oyununu açın", "/oyunlar/kim-saklandi"]],
+  ["Kitabı okumadan önce yalnızca kapağına bakın: “Sizce bu hikâyede neler olacak?”"],
+  ["Çalışmasını bitiren çocuğa “Çok güzel” yerine “Bunu nasıl yaptığını anlatır mısın?” deyin."],
+  ["Müzik açın, durunca heykel olun. Heykeller bu kez bir duyguyu göstersin.", ["Müzik Durunca'yı açın", "/oyunlar/muzik-durunca"]],
+  ["Bugünün hava durumunu çocuklar bedenleriyle anlatsın: rüzgâr, yağmur, güneş."],
+  ["Bir kutuya gizli bir nesne koyun. Çocuklar sallayıp dinleyerek ne olduğunu tahmin etsin."],
+  ["Bahçede avuç içi kadar üç doğal şey toplayın, küçükten büyüğe dizin."],
+  ["“Bugün kime yardım ettin?” sorusunu günün sonunda birlikte konuşun."],
+  ["Yarım bir resim çizip tahtaya asın. Kalanını çocuklar tamamlasın.", ["Yaratıcılık sayfası tasarlayın", "/panel/tasarla"]],
+  ["Ayakkabılarınızı ortaya koyun, birlikte gruplayın: bağcıklı, cırtlı, renkli."],
+  ["Bir masalın sonunu değiştirin: “Kurt aslında ne istiyordu?”", ["Hikâye Stüdyosu'nu açın", "/panel/hikaye-studyosu"]],
+  ["Ellerinizi yıkarken yirmiye kadar birlikte sayın, köpükler kabarsın.", ["Köpük Köpük oyununu açın", "/oyunlar/kopuk-kopuk"]],
+  ["Bir çocuk ritim tutsun, sınıf aynısını yapsın. Sonra sıra arkadaşına geçsin."],
+  ["Gölgelerinizle oynayın: bir lamba, bir duvar ve elleriniz yeter."],
+  ["Sınıfın bir köşesini bugün çocuklar düzenlesin. Neden öyle koyduklarını sorun."],
+  ["Üç adımlı bir yönerge verin: “Zıpla, dön, otur.” Sonra yönergeyi çocuklar versin."],
+  ["Yemekte bir yiyeceği anlatın: rengi, kokusu, sesi. Çıtır mı, yumuşak mı?"],
+  ["Haftaya hangi konuyu merak ettiklerini sorun, planınıza çocukların sorusunu yazın.", ["Planınızı açın", "/panel/planla"]],
+  ["Günün sonunda herkes tek sözcükle gününü anlatsın."],
+];
+/** gun: "2026-12-30". Aynı gün herkese aynı fikir gelir. */
+export const gununFikri = (gun: string) => FIKIRLER[Math.floor(Date.parse(`${gun}T00:00:00Z`) / 864e5) % FIKIRLER.length];

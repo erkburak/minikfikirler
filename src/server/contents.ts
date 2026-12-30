@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { db, must } from "./supabase";
 import { fold } from "@/lib/utils";
+import { ayaGore, KIT_TURU, kitBul } from "@/content/minik-atolye";
 import { PRINTABLE, type ContentBody } from "@/content/types";
 import type { Section } from "@/content/taxonomy";
 import { activeVersion } from "./maarif";
@@ -23,7 +24,7 @@ export const temaSayilari = cache(async (): Promise<Map<string, { icerik: number
   const [l, themes] = await Promise.all([(await db()).from("contents").select("theme_id,tags,origin").eq("status", "yayinda").neq("material_type", "tema-paketi").limit(3000).then((r) => must(r) as { theme_id: string | null; tags: string[]; origin: string }[]), getThemes()]);
   return new Map(themes.map((t) => { const e = new Set(temaEtiketleri(t)), x = l.filter((c) => c.theme_id === t.id || c.tags.some((g) => e.has(g))); return [t.id, { icerik: x.length, resimli: x.filter((c) => c.origin === "studyo").length }]; }));
 });
-export type Filters = { turler?: string[]; onay?: string; cikti?: string; kavram?: string; q?: string; yas?: string; alan?: string; tema?: string; tur?: string; sure?: string; gun?: string; erisim?: string; kategori?: string; kategoriler?: string[]; sirala?: string; sayfa?: number; featured?: boolean; gercek?: boolean; ids?: string[]; themeId?: string; limit?: number; notId?: string };
+export type Filters = { turler?: string[]; onay?: string; cikti?: string; kavram?: string; q?: string; yas?: string; alan?: string; tema?: string; tur?: string; sure?: string; gun?: string; erisim?: string; kategori?: string; kategoriler?: string[]; sirala?: string; sayfa?: number; featured?: boolean; gercek?: boolean; haricTur?: string; ids?: string[]; themeId?: string; limit?: number; notId?: string };
 const NONE = ["00000000-0000-0000-0000-000000000000"];
 /** Uzman onaylı içerikler → bağlı öğrenme çıktıları (yalnızca etkin program sürümü) */
 export const contentApprovals = cache(async (): Promise<Map<string, string[]>> => {
@@ -51,6 +52,7 @@ export async function listContents(f: Filters): Promise<{ items: Card[]; total: 
   if (f.sure === "60") q = q.gt("duration_min", 30);
   if (f.featured) q = q.eq("is_featured", true);
   if (f.gercek) q = q.eq("is_demo", false);
+  if (f.haricTur) q = q.neq("material_type", f.haricTur);
   if (f.notId) q = q.neq("id", f.notId);
   if (f.ids) q = q.in("id", f.ids.length ? f.ids : ["00000000-0000-0000-0000-000000000000"]);
   const themeId = f.themeId ?? (f.tema ? (await getThemes()).find((t) => t.slug === f.tema)?.id ?? "00000000-0000-0000-0000-000000000000" : null);
@@ -66,6 +68,9 @@ export async function listContents(f: Filters): Promise<{ items: Card[]; total: 
   if (error) throw new Error(error.message);
   return { items: data as unknown as Card[], total: count ?? 0 };
 }
+const kitler = cache(async () => { const { data, error } = await (await db()).from("contents").select(COLS).eq("status", "yayinda").eq("material_type", KIT_TURU).order("published_at", { ascending: false }).limit(60); if (error) throw new Error(error.message); return (data as unknown as Card[]).filter((c) => kitBul(c)); });
+/** Yayındaki Minik Atölye setleri; ay verilirse o aya uyanlar önce gelir. */
+export const atolyeSetleri = async (ay?: number) => { const l = await kitler(); return ay ? ayaGore(l, ay) : l; };
 export const getContent = cache(async (slug: string) => must(await (await db()).from("contents").select("*").eq("slug", slug).maybeSingle()) as Content | null);
 export const getContentById = cache(async (id: string) => must(await (await db()).from("contents").select("*").eq("id", id).maybeSingle()) as Content | null);
 /** Yetki yoksa RLS satırı döndürmez → null. */

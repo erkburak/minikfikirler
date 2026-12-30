@@ -7,6 +7,8 @@ import { LAB_CATS, LAB_SEED } from "../src/games/lab-catalog.ts";
 import { CONTENTS as LIB, type ContentSeed } from "../src/content/seed-contents.ts";
 import { ATOLYE, EK } from "../src/content/seed-atolye.ts";
 import { EK_ETIKET, TEMA_SETLERI } from "../src/content/tema-setleri.ts";
+import { KIT_TURU, KITLER } from "../src/content/minik-atolye.ts";
+import { MINIK_ATOLYE } from "../src/content/seed-minik-atolye.ts";
 
 const q = (v: unknown): string => v === null || v === undefined ? "null" : typeof v === "number" || typeof v === "boolean" ? String(v) : `'${String(v).replace(/'/g, "''")}'`;
 const arr = (a: string[]) => `array[${a.map(q).join(",")}]::text[]`;
@@ -47,6 +49,14 @@ all.forEach((c, i) => {
 select ${[q(c.slug), q(c.title), q(c.summary)].join(",")},(select id from public.content_categories where slug=${q(c.cat)}),(select id from public.theme_packages where slug=${q(c.theme)}),${[q(c.section), q(c.skill), q(c.type), q(c.day)].join(",")},${arr(c.ages)},${arr(c.tags)},${q(c.min)},false,${!!c.feat},true,'yayinda',${js({ art: c.art, color: c.color ?? themeColor[c.theme ?? ""] ?? "#FDE9C9" })},'minikfikirler içerik ekibi (örnek kayıt)','Özgün metin ve çizim. Sınıf içi kullanım içindir; yeniden satılamaz ve toplu dağıtılamaz.',now() - interval '${i} minutes'
 on conflict (slug) do nothing returning id) insert into public.content_details (content_id,body,sheet) select id,${js(c.body)},${js(c.sheet)} from n;`);
 });
+// Minik Atölye setleri yayımlanmadan eklenir: yönetici resimleriyle inceler, yayına kendisi alır.
+MINIK_ATOLYE.forEach((c) => {
+  const kit = KITLER.find((k) => k.slug === c.slug); if (kit?.kod !== c.kod) throw new Error("Atölye seti eşleşmiyor: " + c.slug);
+  if (seen.has(c.slug)) throw new Error("Yinelenen slug: " + c.slug); seen.add(c.slug); if (!cats.has(c.kat) || !themeColor[c.tema]) throw new Error("Kategori ya da tema yok: " + c.slug);
+  o.push(`with n as (insert into public.contents (slug,title,summary,category_id,theme_id,theme_section,skill_area,material_type,age_groups,tags,duration_min,is_premium,is_featured,is_demo,status,cover,prepared_by,license_note)
+select ${[c.slug, c.title, c.ozet].map(q).join(",")},(select id from public.content_categories where slug=${q(c.kat)}),(select id from public.theme_packages where slug=${q(c.tema)}),'sanat',${q(c.alan)},${q(KIT_TURU)},${arr(c.yas ?? ["36-48", "48-60", "60-72"])},${arr(c.etiket)},${c.dk},${!c.ucretsiz},false,false,'yayina-hazir',${js({ color: kit.renk })},'minikfikirler içerik ekibi','Özgün tasarım, metin ve çizim. Sınıf içi kullanım içindir; yeniden satılamaz ve toplu dağıtılamaz.'
+on conflict (slug) do nothing returning id) insert into public.content_details (content_id,body,sheet) select id,${js(c.body)},${js({ g: "atolye", set: c.kod })} from n;`);
+});
 // Daha önce kurulmuş örnek kayıtlara yalnızca eksik alanlar eklenir; var olan metne dokunulmaz.
 LIB.filter((c) => c.sheet && EK[c.sheet.g]).forEach((c) => o.push(`update public.content_details d set body = ${js(EK[c.sheet!.g])} || d.body from public.contents c where c.id = d.content_id and c.slug = ${q(c.slug)} and c.is_demo and not d.body ? 'fiziksel';`));
 o.push(`insert into public.membership_plans (slug,name,description,price_kurus,interval_months) values ('aylik','Premium Aylık','Tüm içerik ve araçlara 1 ay erişim',9900,1) on conflict do nothing;`);
@@ -66,4 +76,4 @@ o.push(`insert into public.curriculum_versions (name,version,source_url,document
 o.push(`select public.curriculum_apply(v.id, ${js(mm.satirlar)}) from public.curriculum_versions v where v.name=${q(s.ad)} and v.version=${q(s.surum)} and v.status='taslak' and not exists (select 1 from public.curriculum_domains d where d.curriculum_version_id=v.id);`);
 o.push("commit;", "");
 writeFileSync("supabase/seed.sql", o.join("\n"));
-console.log(`${all.length} içerik, ${THEMES.length} tema, ${GAMES.length} oyun, ${LAB_SEED.length} laboratuvar etkinliği, ${mm.satirlar.length} resmî program satırı`);
+console.log(`${all.length} içerik, ${MINIK_ATOLYE.length} atölye seti, ${THEMES.length} tema, ${GAMES.length} oyun, ${LAB_SEED.length} laboratuvar etkinliği, ${mm.satirlar.length} resmî program satırı`);

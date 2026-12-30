@@ -4,6 +4,7 @@ import type { Card } from "@/server/contents";
 import { coverUrl } from "@/server/contents";
 import { cizimUrl } from "@/games/varlik";
 import { kapakCizimi, kapakSrc, kapakSrcSet } from "@/lib/kapak";
+import { kitBul, kitResmi } from "@/content/minik-atolye";
 import { MATERIAL_TYPES, PRINTABLE } from "@/content/types";
 import { AGES, contentHref } from "@/lib/utils";
 import { paketKapagi } from "@/scene/tema-seti";
@@ -12,10 +13,11 @@ import { CardActions, CoverImage } from "./content-client";
 
 export function Cover({ c, big }: { c: Card; big?: boolean }) {
   // Kapağı henüz çizilmemiş etkinlikte konusuna uygun bir çizim gösterilir; aynı çizim, resim indirilemezse de yedektir.
-  const art = kapakCizimi(c), yedek = cizimUrl(art), paket = c.material_type === "tema-paketi" ? paketKapagi(c.slug) : null;
+  const art = kapakCizimi(c), yedek = cizimUrl(art), paket = c.material_type === "tema-paketi" ? paketKapagi(c.slug) : null, kit = kitBul(c);
   return (
     <div className="relative grid aspect-[4/3] place-items-center overflow-hidden [grid-template:100%/100%]" style={{ background: c.cover.color ?? "#FDE9C9" }}>
       {c.cover_path ? <CoverImage src={kapakSrc(c.cover_path)} srcSet={kapakSrcSet(c.cover_path)} sizes={big ? "(min-width: 1024px) 46vw, 94vw" : "(min-width: 1280px) 300px, (min-width: 1024px) 31vw, (min-width: 640px) 46vw, 92vw"} ikinci={coverUrl(c.cover_path)} yedek={yedek} alt={c.title} fill hemen={big} />
+        : kit ? <CoverImage src={kitResmi(kit, big ? "" : "-k")} yedek={yedek} alt={kit.alt} fill hemen={big} />
         : paket ? <CoverImage src={paket} yedek={yedek} alt={c.title} fill hemen={big} />
         : PRINTABLE.includes(c.material_type) ? <CoverImage src={`/api/onizleme/${c.id}`} yedek={yedek} alt={`${c.title} sayfa ön izlemesi`} color={c.cover.color} />
           : <ArtSvg art={art} className={big ? "h-[62%]" : "h-[66%]"} label={c.title} />}

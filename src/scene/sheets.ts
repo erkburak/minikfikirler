@@ -1,3 +1,4 @@
+import { atolyeSahnesi, atolyeVar, surumOku, type Surum } from "./atolye.ts";
 import { ART, SAYFA_DISI, artsIn, type ArtMode } from "./art.ts";
 import { ZEMIN, type El, type Page, type Scene, type ShapeKind } from "./types.ts";
 import { textWidth, wrap } from "./draw.ts";
@@ -26,6 +27,7 @@ export type SheetSpec = { title?: string; note?: string; seed?: number } & (
   | { g: "kesme"; arts: string[]; lines?: ("duz" | "zikzak" | "dalga" | "basamak")[] }
   | { g: "turlar"; turlar: Round[] }
   | { g: "gozlem"; bakalim: string[] }
+  | { g: "atolye"; set: string; surum?: Surum }
   | { g: "sahne"; scene: Scene }
 );
 export const PLACES = { icinde: "İçinde", disinda: "Dışında", ustunde: "Üstünde", altinda: "Altında", yaninda: "Yanında", onunde: "Önünde", arkasinda: "Arkasında", arasinda: "Arasında" } as const;
@@ -82,6 +84,7 @@ export function mazePath(n: number, seed: number) {
 
 export function buildSheet(spec: SheetSpec, title: string, note = ""): Scene {
   if (spec.g === "sahne") return spec.scene;
+  if (spec.g === "atolye") { if (!atolyeVar(spec.set)) throw new Error("Atölye seti bulunamadı."); return atolyeSahnesi(spec.set, surumOku(spec.surum)); }
   title = spec.title ?? title; note = spec.note ?? note;
   const r = rng(spec.seed ?? 7);
   let k = 0;

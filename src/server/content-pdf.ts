@@ -3,6 +3,7 @@ import type { Content } from "./contents";
 import type { GameRow } from "./games";
 import type { ContentBody } from "@/content/types";
 import { buildSheet, toBlackWhite, type SheetSpec } from "@/scene/sheets";
+import type { Surum } from "@/scene/atolye";
 import type { Scene } from "@/scene/types";
 import { AGES } from "@/lib/utils";
 import { ITEM_KINDS, KINDS } from "@/lib/maarif";
@@ -39,8 +40,10 @@ export async function labPdf(g: GameRow, yas: string, sheet: SheetSpec, bw: bool
   f.section("Kolaylaştırmak için", k.kolay); f.section("Zorlaştırmak için", k.zor); f.section("Fiziksel etkinlikle destekleyin", k.fiziksel); f.section("Günlük yaşamda", k.gunluk);
   maarifPdf(f, maarif, false); f.gap(10); f.text(g.license_note, { size: 8.5, color: "#8A8796" }); f.finish(); return pdf.save();
 }
-export async function contentPdf(c: Content, body: ContentBody, sheet: SheetSpec | null, bw: boolean, maarif: Approved | null = null, big = false) {
+export async function contentPdf(c: Content, body: ContentBody, sheet: SheetSpec | null, bw: boolean, maarif: Approved | null = null, big = false, surum?: Surum) {
   const pdf = await Pdf.create(c.title);
+  // Atölye setinin siyah-beyazı, çizgileri korunmuş boyamalı sürümüdür.
+  if (sheet?.g === "atolye") { sheet = { ...sheet, surum: surum ?? (bw ? "boyama" : sheet.surum) }; bw = false; }
   if (sheet) { const s = bw ? toBlackWhite(buildSheet(sheet, c.title)) : buildSheet(sheet, c.title); const img = await sceneImages(pdf, s, (p) => p.startsWith("g/"), big ? 2 : 1); if (big) { pdf.poster(s, img); if (s.pages.length > 1) pdf.scene({ ...s, pages: s.pages.slice(1) }, img); return pdf.save(); } pdf.scene(s, img); }
   const f = new Flow(pdf, { footer: `minikfikirler.com  •  Sınıf içi kullanım içindir${c.is_demo ? "  •  Örnek içerik" : ""}` });
   f.title(sheet ? `Öğretmen yönergesi: ${c.title}` : c.title, [c.age_groups.map((a) => AGES[a]).join(", "), c.skill_area, c.duration_min && `${c.duration_min} dakika`].filter(Boolean).join("  •  "));
@@ -50,7 +53,7 @@ export async function contentPdf(c: Content, body: ContentBody, sheet: SheetSpec
   if (body.metin) { f.gap(8); f.text(body.metin.replace(/\n/g, story ? "\n\n" : "\n"), { size: story ? 13 : 10.5 }); }
   list("Sohbet soruları", body.sorular); list("Hedefler", body.hedef); if (body.grup || body.ortam) f.section("Çalışma düzeni", [body.grup, body.ortam].filter(Boolean).join(", ")); list("Materyaller", body.materyal); list("Güvenlik", body.guvenlik); f.section("Hazırlık", body.hazirlik); list("Uygulama adımları", body.adimlar, true); f.section("Öğretmen rehberi", body.rehber); list("Gözlem önerileri", body.gozlem); f.section("Kolaylaştırmak için", body.kolay); f.section("Zenginleştirmek için", body.zor); f.section("Bireysel destek", body.bireysel);
   for (const a of body.alanlar ?? []) f.section(`${a.alan}: ${a.baslik}`, a.metin);
-  f.section("Fiziksel etkinlikle destekleyin", body.fiziksel); f.section("Uyarlama önerisi", body.uyarlama); f.section("Aile katılımı", body.aile); list("Değerlendirme soruları", body.degerlendirme);
+  f.section("Fiziksel etkinlikle destekleyin", body.fiziksel); f.section("Uyarlama önerisi", body.uyarlama); f.section("Sergileme önerisi", body.sergi); f.section("Aile katılımı", body.aile); list("Değerlendirme soruları", body.degerlendirme);
   maarifPdf(f, maarif, c.age_groups.length !== 1);
   f.gap(10); f.text(c.license_note, { size: 8.5, color: "#8A8796" }); f.finish();
   return pdf.save();
