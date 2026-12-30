@@ -4,6 +4,8 @@ import { GAME_CATS, GAMES } from "@/games/catalog";
 import { CUSTOM_KINDS, customRounds, customSchema, emptyCustom, emptyTur, problems, type CustomKind } from "@/games/custom";
 import { hecele, KARISIM, karistir, olduSozu, sonuclar, type Boya, type CanliRound } from "@/games/canli";
 import { makeRounds, type Pic, type Round } from "@/games/engine";
+import { alan, cek, damlat, EBRU_RENK, noktaSayisi, serpme, type Damla } from "@/games/ebru";
+import { SAYILAR20, type KesifRound } from "@/games/kesif";
 import { ART } from "@/scene/art";
 import { renderMail } from "@/server/mail";
 import { paytr } from "@/server/payments/paytr";
@@ -39,7 +41,7 @@ function solvable(r: Round) {
   else canli(r);
 }
 /** Canlı oyunlar: her tur sonuna kadar oynanabilir ve yalnızca var olan çizimleri kullanır. */
-function canli(r: Round & CanliRound) {
+function canli(r: Round & (CanliRound | KesifRound)) {
   const cizim = (a: string) => expect(ART[a], a).toBeTruthy();
   switch (r.t) {
     case "dans": expect(r.pozlar.length).toBeGreaterThan(r.sec ? 1 : 0); r.pozlar.forEach((p) => p.art.startsWith("minik") || cizim(p.art)); expect(r.sozler).toEqual(expect.arrayContaining(r.pozlar.map((p) => p.soz))); break;
@@ -53,9 +55,25 @@ function canli(r: Round & CanliRound) {
       expect(top).toBeLessThanOrEqual(12); expect(top).toBeGreaterThanOrEqual(r.hemen ? 2 : 3); break; }
     case "tart": expect(Math.max(...r.iki.map((y) => y.kg)) / Math.min(...r.iki.map((y) => y.kg))).toBeGreaterThan(1.9); break;
     case "esitle": expect(r.kg).toBe(r.sol.reduce((t, y) => t + y.kg, 0)); expect(Number.isInteger(r.kg) && r.kg > 0 && r.kg <= 8).toBe(true); break;
-    case "karisim": { const s = sonuclar(r.renkler, r.kac); expect(s.every((k) => KARISIM[k])).toBe(true); if (r.hedef) { expect(s).toContain(r.hedef); cizim(r.art!); } else expect(s.length).toBeGreaterThanOrEqual(r.kesif); expect(r.sozler).toEqual(expect.arrayContaining(s.map(olduSozu))); }
+    case "karisim": { const s = sonuclar(r.renkler, r.kac); expect(s.every((k) => KARISIM[k])).toBe(true); if (r.hedef) { expect(s).toContain(r.hedef); cizim(r.art!); } else expect(s.length).toBeGreaterThanOrEqual(r.kesif); expect(r.sozler).toEqual(expect.arrayContaining(s.map(olduSozu))); break; }
+    case "oylama": expect(new Set(r.opts.map((o) => o.ad)).size).toBe(r.opts.length); expect(r.opts.length).toBeGreaterThan(1); r.opts.forEach((o) => cizim(o.art)); expect(r.sozler).toEqual(expect.arrayContaining(SAYILAR20)); break;
+    case "su": expect(r.dizi.some((d) => d.yuzer) && r.dizi.some((d) => !d.yuzer)).toBe(true); expect(new Set(r.dizi.map((d) => d.art)).size).toBe(r.dizi.length); r.dizi.forEach((d) => { cizim(d.art); expect(d.yuzer).toBe(!["tas", "kasik", "bilye", "anahtar", "makas", "havuc", "uzum"].includes(d.art)); }); break;
+    case "hamur": expect(r.sekiller).toContain("kayik"); expect(r.sekiller).not.toContain("top"); break;
+    case "kayik": expect(r.dar).toBeGreaterThan(1); expect(r.genis).toBeGreaterThan(r.dar); expect(r.genis).toBeLessThanOrEqual(10); break;
+    case "harita": { const h = r.esyalar.map((e) => `${e.s},${e.k}`); expect(new Set(h).size).toBe(h.length); r.esyalar.forEach((e) => { cizim(e.art); expect(e.s >= 0 && e.s < 4 && e.k >= 0 && e.k < 3).toBe(true); }); expect(r.esyalar[r.hedef]).toBeTruthy(); break; }
+    case "kukla": expect(r.kimler.length).toBeGreaterThan(r.kac); [...r.kimler, ...r.olaylar].forEach(cizim); expect(new Set(r.kimler).size).toBe(r.kimler.length); expect(r.bolumler.at(-1)).toBe(4); expect(r.bolumler[0]).toBe(0); break;
+    case "orkestra": { let h = "hizli", g = "kuvvetli"; r.calgilar.forEach(cizim); for (const e of r.emirler) { expect((e.hiz && e.hiz !== h) || (e.guc && e.guc !== g)).toBeTruthy(); h = e.hiz ?? h; g = e.guc ?? g; } break; } // her emir gerçekten bir şey değiştirir
+    case "kulak": r.calgilar.forEach(cizim); r.ara.forEach((c) => expect(r.calgilar).toContain(c)); expect(r.calgilar.length).toBeGreaterThan(r.ara.length); if (r.sustu) expect(r.ara.length).toBe(1); break;
+    case "ebru": expect(r.ask.length).toBeGreaterThan(5); break;
+    case "el": expect(r.is === "ov").toBe(!!r.bolge); expect([10, 20]).toContain(r.kac); break;
   }
 }
+describe("Ebru teknesi", () => {
+  const yeni = () => { const l: Damla[] = []; for (const d of serpme(30, EBRU_RENK.map((x) => x[1]), () => 0.37)) damlat(l, d.x + l.length, d.y, d.r, d.renk); return l; };
+  it("yeni damla ötekileri iter ama küçültmez", () => { const l: Damla[] = []; damlat(l, 60, 45, 12, "#111111"); const a = alan(l[0].n); damlat(l, 62, 45, 10, "#222222"); expect(alan(l[0].n)).toBeGreaterThan(a * 0.97); expect(alan(l[0].n) - alan(l[1].n)).toBeLessThan(a * 1.03); expect(l).toHaveLength(2); });
+  it("çubuk yakındaki boyayı sürükler, uzaktakini bırakır", () => { const l: Damla[] = []; damlat(l, 30, 45, 6, "#111111"); damlat(l, 130, 45, 6, "#222222"); const once = l[1].n.slice(); cek(l, 30, 45, 40, 0); expect(Math.max(...l[0].n.filter((_, i) => i % 2 === 0))).toBeGreaterThan(60); expect(l[1].n.slice(0, 40)).toEqual(once.slice(0, 40)); });
+  it("uzun oyunda nokta sayısı sınırda kalır ve sayılar bozulmaz", () => { const l = yeni(); for (let i = 0; i < 6; i++) cek(l, 80, i % 2 ? 94 : -4, 0, i % 2 ? -98 : 98, { ara: 9, dikey: true }); expect(noktaSayisi(l)).toBeLessThan(40_000); expect(l.every((d) => d.n.every(Number.isFinite))).toBe(true); });
+});
 describe("Canlı oyunların kuralları", () => {
   it("sözcükler hecelerine doğru ayrılır", () => { for (const s of ["to-puz", "ke-le-bek", "por-ta-kal", "kap-lum-ba-ğa", "o-to-büs", "tren", "gök-ku-şa-ğı", "a-ra-ba", "türk-çe", "sa-at"]) expect(hecele(s.replaceAll("-", "")).join("-")).toBe(s); });
   it("renkler bilindiği gibi karışır; sıra sonucu değiştirmez", () => { const k = (...l: Boya[]) => KARISIM[karistir(l)][0]; expect([k("k", "s"), k("s", "k"), k("m", "s"), k("k", "m"), k("k", "b"), k("k", "s", "m")]).toEqual(["Turuncu", "Turuncu", "Yeşil", "Mor", "Pembe", "Kahverengi"]); });

@@ -1,8 +1,9 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Play, Volume2 } from "lucide-react";
 import { ArtSvg } from "@/components/ui";
 import { cx } from "@/lib/utils";
+import { ART } from "@/scene/art";
 import { type Pic, type Round, ZIL_RENK } from "./engine";
 import { adi, Cizim, Foto, PicView } from "./gorsel";
 import { bekle, bitince, efekt, soyle, zilCal } from "./ses";
@@ -18,6 +19,19 @@ export type RP<T extends Round["t"]> = { r: Extract<Round, { t: T }>; fb: Fb; do
 export const sonra = (done: () => void, enAz = 1100) => void Promise.all([bekle(enAz), Promise.race([bekle(60).then(bitince), bekle(7000)])]).then(done);
 export const gir = (i: number) => ({ animationDelay: `${Math.min(i, 14) * 55}ms` });
 export const tile = "relative rounded-[2.6vmin] border-[max(3px,.55vmin)] bg-white p-[1.5vmin] shadow-[0_.7vmin_0_rgb(47_46_65/.13)] transition active:translate-y-[.4vmin] active:shadow-none touch-manipulation focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-ink motion-safe:animate-[belir_.45s_cubic-bezier(.3,1.5,.5,1)_backwards]";
+/** Oyun duraklatılınca duran bekleyiş. Ekran kapandıysa false döner; çağıran o zaman bırakır. */
+export function useBekle(duran: boolean) {
+  const d = useRef(duran), c = useRef(true); useEffect(() => { d.current = duran; }, [duran]); useEffect(() => { c.current = true; return () => { c.current = false; }; }, []);
+  return useCallback(async (ms: number) => { for (let t = 0; t < ms || d.current; ) { await bekle(60); if (!c.current) return false; if (!d.current) t += 60; } return c.current; }, []);
+}
+/** Canlı oyunların ortak düğme ve yazı biçimleri */
+export const kucuk = "btn btn-2 min-h-14 !rounded-2xl px-6 text-[clamp(1.1rem,2.8vmin,1.8rem)]", buyuk = "btn btn-1 min-h-16 !rounded-2xl px-10 text-[clamp(1.3rem,3.6vmin,2.2rem)]", yazi = "rounded-2xl bg-white/90 px-6 py-2 text-[clamp(1.2rem,4vmin,2.4rem)] font-extrabold", ad = (a: string) => ART[a]?.name ?? "";
+/** Duraklatılınca bekleyen süre sayacı. `anahtar` değişince baştan başlar; süre dolunca `bitti` bir kez çağrılır. */
+export function useSaat(calis: boolean, hedef: number, anahtar: string | number, bitti: () => void) {
+  const [gecen, setGecen] = useState(0), son = useRef(bitti), top = useRef({ k: anahtar, ms: 0 }); useEffect(() => { son.current = bitti; });
+  useEffect(() => { if (top.current.k !== anahtar) top.current = { k: anahtar, ms: 0 }; if (!calis) return; let a = performance.now(); const z = setInterval(() => { const b = performance.now(); top.current.ms += b - a; a = b; setGecen(top.current.ms); if (top.current.ms >= hedef) { clearInterval(z); top.current.ms = 0; son.current(); } }, 80); return () => clearInterval(z); }, [calis, hedef, anahtar]);
+  return gecen;
+}
 export const Next = ({ done, children = "Devam edelim" }: { done: () => void; children?: React.ReactNode }) => <button type="button" data-g onClick={done} className="btn btn-1 mt-[3vmin] min-h-16 !rounded-2xl px-10 text-2xl"><Play fill="currentColor" />{children}</button>;
 
 function Choose({ r, fb, done }: RP<"sec">) {

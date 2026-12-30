@@ -61,6 +61,15 @@ button:disabled { cursor: not-allowed; }
 @keyframes damla { from { transform: translate(-50%, -12vmin); } to { transform: translate(-50%, 15vmin) scale(.7); opacity: 0; } }
 @keyframes karistir { 70% { opacity: 1; } to { transform: rotate(560deg); opacity: 0; } }
 @keyframes kasik { 50% { transform: rotate(-38deg) translateX(8px); } }
+/* Su, ebru, el yıkama ve harita oyunları */
+@keyframes dalga { to { transform: translateX(40px); } }
+@keyframes calkan { 20% { transform: translateY(-1.6vmin) scaleY(1.5); } 45% { transform: translateY(1vmin); } 70% { transform: translateY(-.5vmin); } }
+@keyframes yuz { 50% { transform: translateY(5%) rotate(2.5deg); } }
+@keyframes sicra { from { opacity: 1; } 55% { opacity: 1; transform: translate(var(--sx), var(--sy)); } to { opacity: 0; transform: translate(calc(var(--sx) * 1.6), 2vmin); } }
+@keyframes kabar { 15% { opacity: 1; } 85% { opacity: .9; } to { opacity: 0; transform: translateY(-26vmin); } }
+@keyframes nabizla { 50% { scale: 1.14; } }
+@keyframes kagit { from { transform: translateY(-101%); } 42%, 62% { transform: none; } to { transform: translateY(-101%) rotate(-3deg); } }
+@keyframes ovala { 50% { transform: translateX(2.4%) rotate(2deg); } }
 @keyframes sars { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 
 fieldset { min-width: 0; }

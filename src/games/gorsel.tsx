@@ -12,7 +12,7 @@ export const gameFile = (p: string) => `/api/oyun-dosya/${p}`;
 export const Cizim = ({ art, x = 0, y = 0, s = 100, tint, yer }: { art: string; x?: number; y?: number; s?: number; tint?: string; yer?: boolean }) => <image href={cizimUrl(art, { renk: tint && RENKLER.has(tint) ? tint : undefined })} x={x} y={y} width={s} height={s} preserveAspectRatio={yer ? "xMidYMax meet" : "xMidYMid meet"} />;
 /** Sahne resmi. Sahne henüz yayında değilse yerine tek çizim görünür. */
 // eslint-disable-next-line @next/next/no-img-element
-export const Foto = ({ k, yedek, className }: { k: string; yedek?: string; className?: string }) => <img src={cizimUrl(k, { yedek })} alt="" draggable={false} className={cx("object-contain", className)} />;
+export const Foto = ({ k, yedek, renk, className }: { k: string; yedek?: string; renk?: string; className?: string }) => <img src={cizimUrl(k, { yedek, renk })} alt="" draggable={false} className={cx("object-contain", className)} />;
 /** Bulunan nesnenin söylenecek adı; büyüklük, yön veya parça sorularında ad söylenmez. */
 export const adi = (p?: Pic) => { const a = p?.art ? ART[p.art] : undefined; return a && p!.label === a.name && !["duygu", "ozel", "vucut"].includes(a.group) && p!.crop === undefined && p!.yari === undefined && !p!.scale && !p!.rot && !p!.flip && !p!.tint ? evet(a.name) : undefined; };
 /** Oyun başlamadan indirilecek çizimler */

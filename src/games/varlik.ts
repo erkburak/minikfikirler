@@ -30,6 +30,7 @@ export const YAPBOZ: [string, string, string][] = [["s1-3", "Güneş açtı", "g
 
 /** Kategori → arka plan sahnesi */
 const Z: Record<string, string> = {
+  "sanat-atolyesi": "sinif", "hikaye-ve-kukla": "oda", "deney-ve-kesif": "deniz", "saglikli-aliskanliklar": "gokyuzu",
   "hareket-ve-ritim": "gokyuzu", "ilk-kodlama": "cayir", "hafiza-oyunlari": "orman", "gorsel-eslestirme": "deniz", "golge-eslestirme": "gece", "renkleri-kesfediyorum": "gokyuzu", "sekilleri-taniyorum": "sinif", "oruntu-olusturuyorum": "cayir", "sayma-ve-miktar": "pazar", "siralama-ve-gruplama": "kasaba", "parca-butun": "sinif", "hikayeyi-sirala": "oda", "dikkat-ve-gorsel-algi": "orman", "sesleri-kesfediyorum": "oda", "doga-ve-canlilar": "cayir", "duygulari-taniyorum": "oda", "yon-ve-mekansal-algi": "kasaba",
 };
 export const ZEMINLER = ["orman", "deniz", "gece", "gokyuzu", "sinif", "cayir", "pazar", "kasaba", "oda"] as const;

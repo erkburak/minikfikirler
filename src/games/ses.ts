@@ -13,8 +13,10 @@ export function hazirla(url: string): Promise<AudioBuffer | null> {
 export const onYukle = (metinler: string[]) => { for (const m of new Set(metinler.flatMap(parca))) void hazirla(sesUrl(m)); };
 
 /** Ses kapalıyken sayma gibi adımlar yine görsel olarak ilerler. */
-let acik = true;
-export const sesAc = (b: boolean) => { acik = b; if (bant) bant.gain.value = b ? BANT : 0; if (!b) sus(); };
+let acik = true; const dinleyen = new Set<() => void>();
+export const sesAc = (b: boolean) => { acik = b; if (bant) bant.gain.value = b ? BANT : 0; if (su) su.gain.value = b ? SU : 0; if (!b) sus(); for (const f of dinleyen) f(); };
+/** Ses açık mı? Yalnızca kulakla oynanan oyunlar, ses kapalıyken bunu ekranda söyler. */
+export const sesAcikMi = () => acik, sesDinle = (f: () => void) => { dinleyen.add(f); return () => { dinleyen.delete(f); }; };
 export const bekle = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
 /** Süren ve sıradaki sözler bitince döner. */
 export const bitince = () => sira.then(() => {});
@@ -55,13 +57,16 @@ function hisirti(uz: number, f: number, g: number) {
   const s = c.createBufferSource(), q = c.createBiquadFilter(), a = c.createGain(); s.buffer = b; q.type = "bandpass"; q.frequency.value = f; q.Q.value = 0.8; a.gain.value = g; s.connect(q).connect(a).connect(c.destination); s.start();
 }
 export const ZIL_NOTA = [523.25, 659.25, 783.99, 1046.5, 392];
-export type Efekt = "dogru" | "yanlis" | "kazan" | "patla" | "cevir" | "koy" | "tik" | "damla" | "perde" | "kanat";
+export type Efekt = "dogru" | "yanlis" | "kazan" | "patla" | "cevir" | "koy" | "tik" | "damla" | "perde" | "kanat" | "sicra" | "kopuk" | "alkis";
 export function efekt(k: Efekt) {
   if (!acik) return;
   try {
     if (k === "dogru") [659.25, 987.77].forEach((f, i) => nota(f, i * 0.09)); else if (k === "yanlis") [330, 262].forEach((f, i) => nota(f, i * 0.14, 0.09, 0.3));
     else if (k === "kazan") [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5].forEach((f, i) => nota(f, i * 0.12, 0.2, 0.6)); else if (k === "patla") { hisirti(0.12, 1400, 0.9); nota(880, 0.02, 0.08, 0.12); }
-    else if (k === "cevir") hisirti(0.09, 2600, 0.22); else if (k === "damla") [1, 1.5].forEach((x, i) => { const c = ctx(); if (c) vurus(c, c.destination, 420 * x, 900 * x, c.currentTime + i * 0.11, 0.2, 0.13); }); else if (k === "perde") hisirti(0.7, 700, 0.5); else if (k === "kanat") hisirti(0.16, 480, 0.55); else if (k === "koy") nota(440, 0, 0.14, 0.18); else nota(1200, 0, 0.04, 0.06);
+    else if (k === "cevir") hisirti(0.09, 2600, 0.22); else if (k === "damla") [1, 1.5].forEach((x, i) => { const c = ctx(); if (c) vurus(c, c.destination, 420 * x, 900 * x, c.currentTime + i * 0.11, 0.2, 0.13); }); else if (k === "perde") hisirti(0.7, 700, 0.5); else if (k === "kanat") hisirti(0.16, 480, 0.55); else if (k === "koy") nota(440, 0, 0.14, 0.18);
+    else if (k === "sicra") { hisirti(0.34, 900, 0.75); const c = ctx(); if (c) [0.05, 0.17, 0.3].forEach((t, i) => vurus(c, c.destination, 300 + i * 90, 620 + i * 160, c.currentTime + t, 0.18, 0.12)); }
+    else if (k === "kopuk") { const c = ctx(); if (c) { const f = 500 + Math.random() * 700; vurus(c, c.destination, f, f * 1.9, c.currentTime, 0.09, 0.07); } }
+    else if (k === "alkis") for (let i = 0; i < 46; i++) setTimeout(() => { if (acik) hisirti(0.05, 1100 + Math.random() * 1500, 0.16 + Math.random() * 0.2); }, i * 42 + Math.random() * 60); else nota(1200, 0, 0.04, 0.06);
   } catch { /* ses yoksa oyun sessiz sürer */ }
 }
 /** Davul vuruşu: kalınlaşan kısa bir ses ve tokmağın tıkırtısı */
@@ -96,3 +101,44 @@ export function muzik(tempo: number, no: number): () => void {
   return () => { clearInterval(z); if (bant === b) bant = null; b.gain.cancelScheduledValues(a.currentTime); b.gain.setTargetAtTime(0, a.currentTime, 0.012); setTimeout(() => b.disconnect(), 250); };
 }
 export const zilCal = (i: number) => { if (!acik) return; try { nota(ZIL_NOTA[i % ZIL_NOTA.length], 0, 0.3, 1.1); } catch { /* sessiz */ } };
+
+// ───── Orkestra ─────
+/** Altı çalgı aynı on altı adımlık özgün ezgiyi birlikte çalar; her biri ayrı açılıp kısılır, hızı ve gücü şef belirler. Sayılar beş sesli dizinin basamağıdır, -1 susma. */
+export type OrkestraCalgi = "davul" | "zil" | "marakas" | "flut" | "baglama" | "ksilofon";
+const PARTI: { flut: number[]; baglama: number[]; ksilofon: number[] }[] = [
+  { flut: [4, -1, -1, 5, 7, -1, 5, -1, 4, -1, 2, -1, 4, -1, -1, -1, 2, -1, -1, 4, 5, -1, 4, -1, 2, -1, 1, -1, 0, -1, -1, -1], baglama: [0, 0, 2, 0, 3, 0, 2, 0, 0, 0, 2, 0, 1, 1, 3, 1], ksilofon: [5, 7, 9, 7, 5, 7, 9, 7, 6, 7, 9, 7, 5, 7, 6, 7] },
+  { flut: [2, -1, 4, -1, 5, -1, -1, -1, 7, -1, 5, -1, 4, -1, -1, -1, 5, -1, 4, -1, 2, -1, -1, -1, 1, -1, 2, -1, 0, -1, -1, -1], baglama: [0, 2, 0, 3, 0, 2, 0, 3, 1, 3, 1, 4, 0, 2, 0, 2], ksilofon: [9, 7, 5, 7, 9, 7, 5, 7, 8, 7, 6, 7, 9, 7, 5, 5] },
+];
+export type Orkestra = { /** Yalnızca verilen çalgılar duyulur */ calan: (l: OrkestraCalgi[]) => void; tempo: (vurus: number) => void; /** 0-1 */ guc: (g: number) => void; /** Söz söylenirken müzik geri çekilir */ kis: (b: boolean) => void; birak: () => void };
+/** Kısa vuruşlu çalgılar uzun sesli flütün altında kaybolmasın diye ölçülerek dengelendi. */
+const DENGE: Record<OrkestraCalgi, number> = { davul: 1, zil: 2.1, marakas: 1, flut: 0.62, baglama: 0.85, ksilofon: 1.7 };
+export function orkestra(ilk: OrkestraCalgi[], tempo = 116, no = 0): Orkestra {
+  let c: AudioContext | null = null; try { c = ctx(); } catch { /* sessiz */ } if (!c) return { calan() {}, tempo() {}, guc() {}, kis() {}, birak() {} };
+  const a = c, ana = a.createGain(), sef = a.createGain(), arka = a.createGain(), P = PARTI[no % PARTI.length], hz = (n: number, k = 1) => 293.66 * k * 2 ** ((12 * Math.floor(n / 5) + DIZI[n % 5]) / 12); ana.gain.value = acik ? BANT : 0; bant = ana; const sinir = a.createDynamicsCompressor(); sinir.threshold.value = -9; sinir.ratio.value = 14; sinir.knee.value = 6; sinir.attack.value = 0.002; sinir.release.value = 0.12; arka.connect(sef).connect(ana).connect(sinir).connect(a.destination);
+  const kol = Object.fromEntries((["davul", "zil", "marakas", "flut", "baglama", "ksilofon"] as OrkestraCalgi[]).map((k) => { const g = a.createGain(); g.gain.value = ilk.includes(k) ? DENGE[k] : 0; g.connect(arka); return [k, g]; })) as Record<OrkestraCalgi, GainNode>;
+  const gurultu = a.createBuffer(1, Math.ceil(a.sampleRate * 0.1), a.sampleRate); { const d = gurultu.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 2; }
+  /** Bağlamanın mızrap sesi: telin titreşimi gecikme döngüsüyle hesaplanır (Karplus-Strong). */
+  const tel = new Map<number, AudioBuffer>(), telSesi = (f: number) => { const e = tel.get(f); if (e) return e; const n = Math.round(a.sampleRate / f), u = Math.ceil(a.sampleRate * 0.75), b = a.createBuffer(1, u, a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; for (let i = n; i < u; i++) d[i] = 0.4975 * (d[i - n] + d[Math.max(0, i - n - 1)]); for (let i = 0; i < u; i++) d[i] *= 1 - i / u; tel.set(f, b); return b; };
+  const parca = (b: AudioBuffer, k: OrkestraCalgi, t: number, g: number, f?: number) => { const s = a.createBufferSource(), v = a.createGain(); s.buffer = b; v.gain.value = g; if (f) { const q = a.createBiquadFilter(); q.type = "highpass"; q.frequency.value = f; s.connect(q).connect(v); } else s.connect(v); v.connect(kol[k]); s.start(t); };
+  const ufle = (f: number, t: number, uz: number) => { const o = a.createOscillator(), o2 = a.createOscillator(), v = a.createGain(), v2 = a.createGain(), tit = a.createOscillator(), tg = a.createGain(); o.frequency.value = f; o2.frequency.value = f * 2; v2.gain.value = 0.18; tit.frequency.value = 5.2; tg.gain.value = f * 0.007; tit.connect(tg); tg.connect(o.frequency); v.gain.setValueAtTime(0.0001, t); v.gain.linearRampToValueAtTime(0.34, t + 0.06); v.gain.setValueAtTime(0.3, t + uz * 0.7); v.gain.linearRampToValueAtTime(0.0001, t + uz); o.connect(v); o2.connect(v2).connect(v); v.connect(kol.flut); for (const x of [o, o2, tit]) { x.start(t); x.stop(t + uz + 0.03); } };
+  let i = 0, t = a.currentTime + 0.08, yarim = 30 / tempo;
+  const cal = () => { while (t < a.currentTime + 0.28) {
+    const v = i % 16, m = i % 32, u = v % 8;
+    if (u === 0 || u === 4 || v === 14) { vurus(a, kol.davul, u === 0 ? 150 : 185, u === 0 ? 52 : 82, t, v === 14 ? 0.45 : 0.85, 0.26); parca(gurultu, "davul", t, 0.14); }
+    if (u === 2 || u === 6) for (const [k, g] of [[1, 0.2], [2.76, 0.12], [5.4, 0.06]]) vurus(a, kol.zil, 1318.5 * k, 1318.5 * k, t, g, 0.75);
+    parca(gurultu, "marakas", t, u % 2 ? 0.3 : 0.62, 4200);
+    if (P.flut[m] >= 0) { let uz = 1; while (P.flut[(m + uz) % 32] < 0 && uz < 4) uz++; ufle(hz(P.flut[m] + 5), t, yarim * uz * 0.94); }
+    parca(telSesi(hz(P.baglama[v], 0.5)), "baglama", t, u % 2 ? 0.34 : 0.62); if (v === 0 || v === 8) parca(telSesi(hz(0, 0.25)), "baglama", t, 0.5);
+    { const f = hz(P.ksilofon[v], 2); vurus(a, kol.ksilofon, f, f, t, 0.34, 0.3); vurus(a, kol.ksilofon, f * 3.93, f * 3.93, t, 0.09, 0.09); }
+    i++; t += yarim;
+  } };
+  cal(); const z = setInterval(cal, 70), yumusat = (g: GainNode, v: number, s = 0.05) => g.gain.setTargetAtTime(v, a.currentTime, s);
+  return { calan: (l) => { for (const k of Object.keys(kol) as OrkestraCalgi[]) yumusat(kol[k], l.includes(k) ? DENGE[k] : 0, 0.03); }, tempo: (x) => { yarim = 30 / x; }, guc: (g) => yumusat(sef, g, 0.12), kis: (b) => yumusat(arka, b ? 0.22 : 1, 0.1), birak: () => { clearInterval(z); if (bant === ana) bant = null; ana.gain.cancelScheduledValues(a.currentTime); ana.gain.setTargetAtTime(0, a.currentTime, 0.03); setTimeout(() => { ana.disconnect(); sinir.disconnect(); }, 400); } };
+}
+
+const SU = 0.13; let su: GainNode | null = null;
+/** Akan musluk sesi; dönen işlev musluğu kapatır. */
+export function suSesi(): () => void {
+  let c: AudioContext | null = null; try { c = ctx(); } catch { /* sessiz */ } if (!c) return () => {}; const a = c, b = a.createBuffer(1, a.sampleRate * 2, a.sampleRate), d = b.getChannelData(0), s = a.createBufferSource(), q = a.createBiquadFilter(), g = a.createGain(); let y = 0; for (let i = 0; i < d.length; i++) { y = 0.72 * y + 0.28 * (Math.random() * 2 - 1); d[i] = y * (0.8 + 0.2 * Math.sin(i / 900)); }
+  s.buffer = b; s.loop = true; q.type = "bandpass"; q.frequency.value = 1500; q.Q.value = 0.35; g.gain.value = acik ? SU : 0; su = g; s.connect(q).connect(g).connect(a.destination); s.start(); return () => { if (su === g) su = null; g.gain.setTargetAtTime(0, a.currentTime, 0.08); setTimeout(() => { try { s.stop(); } catch { /* durmuş */ } g.disconnect(); }, 500); };
+}

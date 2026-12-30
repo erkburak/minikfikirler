@@ -1,22 +1,14 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronsUp, Hand, Music, Play, Plus, Undo2, Volume2 } from "lucide-react";
-import { ART } from "@/scene/art";
 import { cx } from "@/lib/utils";
 import { BOYA, DUR, ESIT, karistir, KARISIM, KENDI, KIM, KIMLER, KOMUT, OLMADI, olduSozu, TAHMIN_EVET, TAHMIN_HAYIR, TERSI, YAGMUR, YONLER, type Boya, type CanliRound, type Komut, type Yonu, type Yuk } from "./canli";
 import { Cizim, Foto } from "./gorsel";
 import { bekle, bitince, davulCal, efekt, muzik, soyle, trampet } from "./ses";
-import { gir, Next, sonra, tile, type Ekran, type Fb } from "./turlar";
+import { ad, buyuk, gir, kucuk, Next, sonra, tile, useSaat, yazi, type Ekran, type Fb } from "./turlar";
 import { BIR_DAHA, cizimUrl, DINLEYIN, evet, SAYILAR } from "./varlik";
 
 type CP<T extends CanliRound["t"]> = { r: Extract<CanliRound, { t: T }>; fb: Fb; done: () => void; duran: boolean };
-const kucuk = "btn btn-2 min-h-14 !rounded-2xl px-6 text-[clamp(1.1rem,2.8vmin,1.8rem)]", buyuk = "btn btn-1 min-h-16 !rounded-2xl px-10 text-[clamp(1.3rem,3.6vmin,2.2rem)]", yazi = "rounded-2xl bg-white/90 px-6 py-2 text-[clamp(1.2rem,4vmin,2.4rem)] font-extrabold", ad = (a: string) => ART[a]?.name ?? "";
-/** Duraklatılınca bekleyen süre sayacı. `anahtar` değişince baştan başlar; süre dolunca `bitti` bir kez çağrılır. */
-function useSaat(calis: boolean, hedef: number, anahtar: string | number, bitti: () => void) {
-  const [gecen, setGecen] = useState(0), son = useRef(bitti), top = useRef({ k: anahtar, ms: 0 }); useEffect(() => { son.current = bitti; });
-  useEffect(() => { if (top.current.k !== anahtar) top.current = { k: anahtar, ms: 0 }; if (!calis) return; let a = performance.now(); const z = setInterval(() => { const b = performance.now(); top.current.ms += b - a; a = b; setGecen(top.current.ms); if (top.current.ms >= hedef) { clearInterval(z); top.current.ms = 0; son.current(); } }, 80); return () => clearInterval(z); }, [calis, hedef, anahtar]);
-  return gecen;
-}
 
 /** Müzik çalarken dans, durunca heykel. Müziği tahtadaki çocuk da durdurabilir. */
 const PIST = ["#E5484D", "#F9CF3A", "#3F7FD0", "#4CA65A", "#F28B36", "#8656B0", "#F28FB0"];
