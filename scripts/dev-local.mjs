@@ -1,7 +1,7 @@
 // Docker'sız yerel geliştirme: gerçek migration'larla gömülü Postgres + Supabase REST/Auth/Storage alt kümesi + next dev.
 // Yalnızca localhost içindir; veriler .local-db klasöründe tutulur. Sıfırlamak için klasörü silin.
 import http from "node:http";
-import { createHmac, randomUUID, scryptSync } from "node:crypto";
+import { createHash, createHmac, randomUUID, scryptSync } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync, rmSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { spawn } from "node:child_process";
@@ -16,7 +16,7 @@ const verify = (t) => { const [h, p, s] = (t ?? "").split("."); if (!s || create
 const hash = (pw) => scryptSync(pw, "yerel", 32).toString("hex");
 const lit = (v) => `'${String(v).replace(/'/g, "''")}'`;
 const id = (s) => { if (!/^[a-z_][a-z0-9_]*$/i.test(s)) throw new Error("ad: " + s); return `"${s}"`; };
-const userOf = (u) => ({ id: u.id, aud: "authenticated", role: "authenticated", email: u.email, email_confirmed_at: u.email_confirmed_at, user_metadata: u.raw_user_meta_data ?? {}, app_metadata: {}, created_at: u.created_at });
+const userOf = (u) => ({ id: u.id, aud: "authenticated", role: "authenticated", email: u.email, email_confirmed_at: u.email_confirmed_at, user_metadata: u.raw_user_meta_data ?? {}, app_metadata: u.encrypted_password ? { provider: "email", providers: ["email"] } : { provider: "google", providers: ["google"] }, created_at: u.created_at });
 const session = (u) => { const exp = Math.floor(Date.now() / 1000) + 3600; return { access_token: sign({ sub: u.id, role: "authenticated", email: u.email, exp }), token_type: "bearer", expires_in: 3600, expires_at: exp, refresh_token: sign({ sub: u.id, r: 1, exp: exp + 1e6 }), user: userOf(u) }; };
 const one = async (sql, p) => (await db.query(sql, p)).rows[0];
 
@@ -81,11 +81,23 @@ async function rest(req, url, body, role, uid) {
     return { data: rows, count };
   });
 }
+const KODLAR = new Map();
 async function auth(req, url, body, claims) {
   const path = url.pathname.replace("/auth/v1", ""), j = body.length ? JSON.parse(body.toString()) : {}, bad = (status, code, msg) => ({ status, data: { code: status, error_code: code, msg } });
   if (path === "/signup") {
     if (await one("select 1 from auth.users where email=$1", [j.email])) return bad(422, "user_already_exists", "User already registered");
     return { data: session(await one("insert into auth.users (email, encrypted_password, raw_user_meta_data) values ($1,$2,$3) returning *", [j.email, hash(j.password), JSON.stringify(j.data ?? {})])) };
+  }
+  // Google girişinin yerel taklidi: hesap seçme sayfası yerine iki bağlantı gösterir.
+  if (path === "/settings") return { data: { external: { email: true, google: process.env.YEREL_GOOGLE !== "0" } } };
+  if (path === "/authorize") {
+    const q = url.searchParams, u = (await one("select * from auth.users where email=$1", ["google@yerel.test"])) ?? (await one("insert into auth.users (email, encrypted_password, raw_user_meta_data) values ($1,$2,$3) returning *", ["google@yerel.test", "", JSON.stringify({ full_name: "Google Öğretmen", name: "Google Öğretmen" })])), kod = randomUUID(), don = (o) => { const a = new URL(q.get("redirect_to")); for (const [k, v] of Object.entries(o)) a.searchParams.set(k, v); return a.href.replaceAll("&", "&amp;"); };
+    KODLAR.set(kod, { id: u.id, soru: q.get("code_challenge") });
+    return { raw: `<!doctype html><meta charset="utf-8"><title>Yerel Google taklidi</title><p>Yerel deneme: ${q.get("provider")}</p><p><a id="devam" href="${don({ code: kod })}">Google Öğretmen olarak devam et</a></p><p><a id="iptal" href="${don({ error: "access_denied", error_description: "iptal" })}">İptal</a></p>`, type: "text/html; charset=utf-8" };
+  }
+  if (path === "/token" && url.searchParams.get("grant_type") === "pkce") {
+    const k = KODLAR.get(j.auth_code); KODLAR.delete(j.auth_code);
+    return k && createHash("sha256").update(j.code_verifier ?? "").digest("base64url") === k.soru ? { data: session(await one("select * from auth.users where id=$1", [k.id])) } : bad(400, "bad_code_verifier", "code verifier does not match");
   }
   if (path === "/token") {
     if (url.searchParams.get("grant_type") === "refresh_token") { const c = verify(j.refresh_token); return c ? { data: session(await one("select * from auth.users where id=$1", [c.sub])) } : bad(400, "refresh_token_not_found", "Invalid Refresh Token"); }

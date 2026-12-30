@@ -1,6 +1,7 @@
 import { ART, artsIn, type ArtMode } from "@/scene/art";
 import type { ShapeKind } from "@/scene/types";
 import { derange, shuffle } from "@/scene/sheets";
+import { canliTurlar, type CanliRound } from "./canli";
 import { SAHNE, YAPBOZ } from "./varlik";
 export type Dir = "yukari" | "asagi" | "sag" | "sol";
 /** Bir oyun görseli. Tek bir tür alan dolu olur; label her zaman ekran okuyucu ve yedek metindir. */
@@ -13,8 +14,9 @@ export type Pic = {
 export type SahneItem = { art?: string; shape?: ShapeKind; fill?: string; tint?: string; text?: string; flip?: boolean; x: number; y: number; s: number };
 export type Sahne = { w: number; h: number; items: SahneItem[]; cizgi?: { d: string; fill?: string; stroke?: string; sw?: number; dash?: number }[] };
 export type Yer = "ustunde" | "altinda" | "yaninda" | "icinde";
-/** snd: öğretmenin eklediği ses dosyasının yolu. */
-export type Round = { snd?: string } & (
+/** snd: öğretmenin eklediği ses dosyasının yolu · sozler: tur içinde söylenebilecek öteki sözler (önceden indirilir) */
+export type Round = { snd?: string; sozler?: string[] } & (
+  | CanliRound
   | { t: "sec"; ask: string; say: string; show?: Pic[]; gap?: number; opts: Pic[]; ok: number[]; cols?: number; hidden?: boolean; why?: string; /** Varsa yönergeden önce çalınacak gerçek ses */ efekt?: string }
   | { t: "esle"; ask: string; left: Pic[]; right: Pic[]; key: number[] }
   | { t: "hafiza"; ask: string; cards: { p: Pic; k: string }[] }
@@ -45,7 +47,7 @@ export type Level = keyof typeof LEVELS;
 const R = Math.random, A = (art: string, o: Partial<Pic> = {}): Pic => ({ art, label: ART[art].name, ...o }), pick = <T,>(a: readonly T[], n: number) => shuffle(a, R).slice(0, n), one = <T,>(a: readonly T[]) => a[Math.floor(R() * a.length)];
 /** Aynadaki görüntüsü kendisinden belirgin biçimde farklı çizimler. */
 export const YONLU = ["araba", "gemi", "ucak", "tren", "balina", "salyangoz", "kus", "balik", "otobus"], low = (t: string) => t.toLocaleLowerCase("tr"), nm = (a: string) => low(ART[a].name);
-const POOL = Object.keys(ART).filter((k) => !["bayrak", "agac_kis", "korkmus"].includes(k)), OBJ = artsIn("meyve", "tasit", "hayvan", "deniz", "esya", "doga");
+const POOL = Object.keys(ART).filter((k) => !["bayrak", "agac_kis", "korkmus"].includes(k) && ART[k].group !== "oyun"), OBJ = artsIn("meyve", "tasit", "hayvan", "deniz", "esya", "doga");
 export const COL: [string, string][] = [["kırmızı", "#E5484D"], ["mavi", "#3F7FD0"], ["sarı", "#F9CF3A"], ["yeşil", "#4CA65A"], ["turuncu", "#F28B36"], ["mor", "#8656B0"], ["pembe", "#F28FB0"]];
 /** Renkli Ziller: soldan sağa zil renkleri */
 export const ZIL_RENK = [0, 2, 3, 1, 5].map((i) => COL[i]);
@@ -81,6 +83,7 @@ export function makeRounds(slug: string, level: Level): Round[] {
   const quiz = (opts: Pic[], ask: string, rest: Partial<Extract<Round, { t: "sec" }>> = {}): Round => { const s = shuffle(opts, R); return { t: "sec", ask, say: ask, opts: s, ok: [s.indexOf(opts[0])], ...rest }; };
   const match = (ask: string, left: Pic[], f: (p: Pic) => Pic): Round => { const idx = derange(left.map((_, i) => i), R); return { t: "esle", ask, left, right: idx.map((i) => f(left[i])), key: idx }; };
   const n = [3, 4, 5][L];
+  const canli = canliTurlar(slug, L); if (canli) return canli;
   switch (slug) {
     case "hafiza-kartlari": return times(2, (i) => { const p = pick(POOL, [3, 6, 8][L] + (i && L === 0 ? 1 : 0)); return { t: "hafiza", ask: "Aynı iki resmi bulalım", cards: shuffle([...p, ...p], R).map((a) => ({ p: A(a), k: a })) }; });
     case "gorsel-eslestirme": return times(3, () => match("Aynı resimleri eşleştirelim", pick(POOL, n).map((a) => A(a)), (p) => p));

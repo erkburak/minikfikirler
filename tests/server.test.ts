@@ -2,7 +2,9 @@ import { createHmac } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import { GAME_CATS, GAMES } from "@/games/catalog";
 import { CUSTOM_KINDS, customRounds, customSchema, emptyCustom, emptyTur, problems, type CustomKind } from "@/games/custom";
+import { hecele, KARISIM, karistir, olduSozu, sonuclar, type Boya, type CanliRound } from "@/games/canli";
 import { makeRounds, type Pic, type Round } from "@/games/engine";
+import { ART } from "@/scene/art";
 import { renderMail } from "@/server/mail";
 import { paytr } from "@/server/payments/paytr";
 import { decrypt, encrypt } from "@/server/system";
@@ -33,8 +35,31 @@ function solvable(r: Round) {
   else if (r.t === "balon") { const ok = r.balonlar.filter((b) => b.ok).length; expect(ok).toBeGreaterThan(0); expect(ok).toBeLessThan(r.balonlar.length); }
   else if (r.t === "yapboz") expect(r.c * r.r).toBeGreaterThan(1);
   else if (r.t === "iz") for (const [x, y] of r.yol) expect(x > 4 && x < 156 && y > 4 && y < 80).toBe(true);
-  else { expect(r.dizi.length).toBeGreaterThan(1); for (const i of r.dizi) expect(i).toBeLessThan(r.n); }
+  else if (r.t === "zil") { expect(r.dizi.length).toBeGreaterThan(1); for (const i of r.dizi) expect(i).toBeLessThan(r.n); }
+  else canli(r);
 }
+/** Canlı oyunlar: her tur sonuna kadar oynanabilir ve yalnızca var olan çizimleri kullanır. */
+function canli(r: Round & CanliRound) {
+  const cizim = (a: string) => expect(ART[a], a).toBeTruthy();
+  switch (r.t) {
+    case "dans": expect(r.pozlar.length).toBeGreaterThan(r.sec ? 1 : 0); r.pozlar.forEach((p) => p.art.startsWith("minik") || cizim(p.art)); expect(r.sozler).toEqual(expect.arrayContaining(r.pozlar.map((p) => p.soz))); break;
+    case "komut": expect(new Set(r.dizi).size).toBeGreaterThan(1); r.dizi.forEach((k, i) => expect(k === r.dizi[i - 1] && k === r.dizi[i - 2]).toBe(false)); break;
+    case "hece": expect(r.hece.join("")).toBe(ART[r.art].name.toLocaleLowerCase("tr")); break;
+    case "vurus": expect(r.opts.filter((o) => o.hece.length === r.n)).toEqual([r.opts[r.ok]]); break;
+    case "fener": { expect(r.ara.length).toBeLessThanOrEqual(r.nesneler.length); expect(new Set(r.nesneler.map((n) => n.art)).size).toBe(r.nesneler.length); r.nesneler.forEach((n, i) => { cizim(n.art); expect(n.x > 5 && n.x < 95 && n.y > 28 && n.y < 84, `${n.x},${n.y}`).toBe(true); r.nesneler.slice(i + 1).forEach((m) => expect(Math.abs(n.x - m.x) > 12 || Math.abs(n.y - m.y) > 20).toBe(true)); }); break; }
+    case "perde": { const e = r.kayip.map((i) => r.nesneler[i]); expect(new Set(r.nesneler).size).toBe(r.nesneler.length); e.forEach((a) => expect(r.opts).toContain(a)); expect(r.opts.filter((a) => r.nesneler.includes(a)).length).toBe(e.length); expect(r.opts.length).toBeGreaterThan(e.length); break; }
+    case "kod": { // Yağmura girmeden bütün duraklara sırayla ulaşan bir yol vardır ve plana sığar.
+      let [x, y] = r.bas, top = 0; for (const d of r.duraklar) { const g = new Map([[`${x},${y}`, 0]]), s = [[x, y]]; while (s.length) { const [a, b] = s.shift()!; for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const c = a + dx, e = b + dy, k = `${c},${e}`; if (c < 0 || e < 0 || c >= r.c || e >= r.r || g.has(k) || r.engel.some((q) => q[0] === c && q[1] === e)) continue; g.set(k, g.get(`${a},${b}`)! + 1); s.push([c, e]); } } const m = g.get(`${d.x},${d.y}`); expect(m).toBeGreaterThan(0); top += m!; [x, y] = [d.x, d.y]; }
+      expect(top).toBeLessThanOrEqual(12); expect(top).toBeGreaterThanOrEqual(r.hemen ? 2 : 3); break; }
+    case "tart": expect(Math.max(...r.iki.map((y) => y.kg)) / Math.min(...r.iki.map((y) => y.kg))).toBeGreaterThan(1.9); break;
+    case "esitle": expect(r.kg).toBe(r.sol.reduce((t, y) => t + y.kg, 0)); expect(Number.isInteger(r.kg) && r.kg > 0 && r.kg <= 8).toBe(true); break;
+    case "karisim": { const s = sonuclar(r.renkler, r.kac); expect(s.every((k) => KARISIM[k])).toBe(true); if (r.hedef) { expect(s).toContain(r.hedef); cizim(r.art!); } else expect(s.length).toBeGreaterThanOrEqual(r.kesif); expect(r.sozler).toEqual(expect.arrayContaining(s.map(olduSozu))); }
+  }
+}
+describe("Canlı oyunların kuralları", () => {
+  it("sözcükler hecelerine doğru ayrılır", () => { for (const s of ["to-puz", "ke-le-bek", "por-ta-kal", "kap-lum-ba-ğa", "o-to-büs", "tren", "gök-ku-şa-ğı", "a-ra-ba", "türk-çe", "sa-at"]) expect(hecele(s.replaceAll("-", "")).join("-")).toBe(s); });
+  it("renkler bilindiği gibi karışır; sıra sonucu değiştirmez", () => { const k = (...l: Boya[]) => KARISIM[karistir(l)][0]; expect([k("k", "s"), k("s", "k"), k("m", "s"), k("k", "m"), k("k", "b"), k("k", "s", "m")]).toEqual(["Turuncu", "Turuncu", "Yeşil", "Mor", "Pembe", "Kahverengi"]); });
+});
 describe("Oyunlar her yaşta çözülebilir", () => {
   for (const g of GAMES) it(g.name, () => { for (const l of ["36-48", "48-60", "60-72"] as const) for (let k = 0; k < 40; k++) { const rs = makeRounds(g.slug, l); expect(rs.length).toBeGreaterThan(0); rs.forEach(solvable); } });
   it("örüntüde boşluğa gelen parça tekrarı sürdürür", () => { for (const l of ["36-48", "48-60", "60-72"] as const) for (let k = 0; k < 60; k++) for (const r of makeRounds("oruntu-tamamla", l)) { if (r.t !== "sec") throw new Error(); const seq = [...r.show!.slice(0, r.gap), r.opts[r.ok[0]], ...r.show!.slice(r.gap)].map((p) => p.art); expect([2, 3].some((n) => seq.every((x, i) => i < n || x === seq[i - n]))).toBe(true); } });

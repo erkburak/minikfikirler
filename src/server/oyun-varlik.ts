@@ -13,9 +13,9 @@ import { getSecret, getSettings } from "./system";
 export const KOVA = "oyun-varliklari";
 export type Varlik = { id: string; kind: "cizim" | "ses"; key: string; title: string; path: string; status: "bekliyor" | "yayinda" | "arsiv"; model: string; voice: string; created_at: string };
 /** Adı tek başına söylendiğinde doğal duran nesneler */
-const ADLAR = Object.values(ART).filter((a) => !["duygu", "ozel", "vucut"].includes(a.group)).map((a) => evet(a.name));
+const ADLAR = Object.values(ART).filter((a) => !["duygu", "ozel", "vucut", "oyun"].includes(a.group)).map((a) => evet(a.name));
 /** Seslendirilecek bütün sözler. Oyun yönergeleri `npm run soz:liste` ile çıkarılır; sınama eksik söz bırakmaz. */
-export const SOZLER = [...new Set([...[SELAM, BIR_DAHA, BASKA, SAYALIM, ANLATALIM, SIRA_SIZDE, DINLEYIN], ...OVGU, ...TEKRAR, ...BITIS, ...(kayit as string[]), ...ADLAR])].map((metin) => ({ key: ozet(metin), metin, okunan: okunus(metin) }));
+export const SOZLER = [...new Set([...[SELAM, BIR_DAHA, BASKA, SAYALIM, ANLATALIM, SIRA_SIZDE, DINLEYIN], ...OVGU, ...TEKRAR, ...BITIS, ...(kayit as string[]).filter((m) => !SAYILAR.includes(m)), ...ADLAR])].map((metin) => ({ key: ozet(metin), metin, okunan: okunus(metin) }));
 export const SAYI_SESLERI = SAYILAR.map((metin) => ({ key: ozet(metin), metin }));
 export const EFEKTLER = Object.entries({ kedi: "one short cute cat meow", kopek: "a small friendly dog barking twice", inek: "one cow mooing", koyun: "one sheep bleating", tavuk: "a hen clucking softly", kus: "a small songbird chirping happily", ari: "a bee buzzing past", aslan: "a gentle cartoon lion roar, not scary", fil: "one elephant trumpeting", tren: "an old steam train whistle and chuffing", araba: "a friendly small car horn, two short beeps", davul: "a children's drum, three beats", zil: "one hand bell ringing clearly", otobus: "a school bus horn, one short beep" }).map(([art, tarif]) => ({ key: `efekt-${art}`, metin: `${ART[art].name} sesi`, tarif }));
 export const SES_VARSAYILAN: SesAyar = { saglayici: "gemini", model: "gemini-3.8-flash-tts", ses: "Sulafat", tarz: "warm and playful, speaking slowly and clearly", butce: 200 };

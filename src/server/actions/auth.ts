@@ -1,4 +1,5 @@
 "use server";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "../supabase";
@@ -9,7 +10,7 @@ import { safeNext, siteUrl, type Result } from "@/lib/utils";
 const email = z.email("Geçerli bir e-posta yazın.").max(200), pass = z.string().min(8, "Şifre en az 8 karakter olmalı.").max(72, "Şifre en fazla 72 karakter olabilir.");
 const fail = (error: string) => ({ ok: false as const, error });
 const LIMIT = "Çok fazla deneme yapıldı. Birkaç dakika sonra tekrar deneyin.";
-const msg = (code?: string) => ({ invalid_credentials: "E-posta veya şifre hatalı.", email_not_confirmed: "Önce e-postanıza gönderilen bağlantıyla hesabınızı doğrulayın.", weak_password: "Daha güçlü bir şifre seçin.", over_email_send_rate_limit: "Kısa sürede çok fazla e-posta istendi. Biraz sonra tekrar deneyin.", same_password: "Yeni şifre eskisinden farklı olmalı." })[code ?? ""] ?? "İşlem tamamlanamadı. Lütfen tekrar deneyin.";
+const msg = (code?: string) => ({ invalid_credentials: "E-posta veya şifre hatalı.", email_not_confirmed: "Önce e-postanıza gönderilen bağlantıyla hesabınızı doğrulayın.", weak_password: "Daha güçlü bir şifre seçin.", over_email_send_rate_limit: "Kısa sürede çok fazla e-posta istendi. Biraz sonra tekrar deneyin.", same_password: "Yeni şifre eskisinden farklı olmalı.", reauthentication_needed: "Güvenliğiniz için çıkış yapıp yeniden giriş yapın, sonra şifrenizi belirleyin." })[code ?? ""] ?? "İşlem tamamlanamadı. Lütfen tekrar deneyin.";
 
 export async function signIn(input: { email: string; password: string; next?: string }): Promise<Result> {
   const p = z.object({ email, password: z.string().min(1).max(200) }).safeParse(input);
@@ -30,6 +31,14 @@ export async function signUp(input: { fullName: string; email: string; password:
   if (!data.session) return { ok: true, data: { confirm: true } };
   await welcome(data.user!.id);
   redirect("/panel");
+}
+/** Google'ın giriş sayfasının adresini verir. Dönüş, isteğin geldiği alan adına yapılır; doğrulama çerezi yalnızca orada okunabilir. */
+export async function googleGiris(input: { next?: string }): Promise<Result<{ url: string }>> {
+  if (!(await rateLimit(`google:${await clientIp()}`, 30, 600))) return fail(LIMIT);
+  let kok = siteUrl(); try { kok = new URL((await headers()).get("origin") ?? kok).origin; } catch { /* tanıtım adresi kullanılır */ }
+  const { data, error } = await (await db()).auth.signInWithOAuth({ provider: "google", options: { redirectTo: `${kok}/auth/callback?kaynak=google&next=${encodeURIComponent(safeNext(input.next))}`, queryParams: { prompt: "select_account" }, skipBrowserRedirect: true } });
+  if (error || !data.url) { console.error("[google]", error?.message); return fail("Google girişi şu an açılamadı. E-postanızla giriş yapabilirsiniz."); }
+  return { ok: true, data: { url: data.url } };
 }
 export async function signOut() { await (await db()).auth.signOut(); redirect("/"); }
 export async function requestReset(input: { email: string }): Promise<Result> {

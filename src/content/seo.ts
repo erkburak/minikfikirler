@@ -160,6 +160,8 @@ export const TEMA_SEO: Record<string, [ad: string, konu: string, paket: string]>
 
 /** Akıllı tahta kategorileri */
 export const TAHTA_SEO: Record<string, SeoMetni> = {
+  "hareket-ve-ritim": ["Okul Öncesi Hareketli Oyunlar ve Ritim Oyunları", "Hareketli Akıllı Tahta Oyunları – Okul Öncesi", "Bütün sınıfın ayağa kalktığı okul öncesi akıllı tahta oyunları: müzik durunca heykel, deve-cüce gibi komutlar ve hece davulu. Dans, ritim, hareket."],
+  "ilk-kodlama": ["Okul Öncesi Kodlama Oyunları", "Okul Öncesi Kodlama Oyunları – Akıllı Tahta", "Okları sıraya dizip arıyı çiçeğe uçuran okul öncesi kodlama oyunu. Üç zorluk düzeyi, akıllı tahta için büyük düğmeler ve ekransız kodlama önerisi."],
   "hafiza-oyunlari": ["Okul Öncesi Hafıza Oyunları", "Okul Öncesi Hafıza Oyunları – Akıllı Tahta", "Okul öncesi hafıza oyunu: kartları çevirin, eşini birlikte hatırlayın. Kart sayısı yaşa göre değişir; akıllı tahtada tam ekran, sınıfça oynanır."],
   "gorsel-eslestirme": ["Okul Öncesi Eşleştirme Oyunları", "Okul Öncesi Eşleştirme Oyunu – Akıllı Tahta", "Aynı olanı bulan ve seçimini anlatan çocuklar için okul öncesi eşleştirme oyunu. Akıllı tahtada, dokunmatik ve sesli yönergeyle birlikte oynayın."],
   "golge-eslestirme": ["Gölge Eşleştirme Oyunları", "Gölge Eşleştirme Oyunu – Okul Öncesi Akıllı Tahta", "Resmi gölgesiyle buluşturan okul öncesi gölge eşleştirme oyunları. Hayvanlar ve nesnelerle, akıllı tahtada büyük dokunma alanlarıyla oynanır."],
@@ -195,7 +197,7 @@ export const SAYFA_SEO = {
   "/planla": ["Okul Öncesi Plan Hazırlama", "Okul Öncesi Plan Hazırlama Programı", "Okul öncesi günlük, haftalık ve aylık planınızı hazırlayın. Konuyu seçin, etkinlikleriyle dolu plan gelsin; dilediğiniz gibi düzenleyin, PDF alın."],
   "/ogretmen-evraklari": ["Okul Öncesi Öğretmen Evrakları", "Okul Öncesi Öğretmen Evrakları ve Tutanaklar", "Okul öncesi evrakları: zümre ve veli toplantısı tutanağı, izin belgesi, gezi dosyası, rehberlik planı, çizelgeler. Ekranda doldurun, imzaya hazır PDF alın."],
   "/temalar": ["Okul Öncesi Temalar ve Projeler", "Okul Öncesi Temalar ve Etkinlik Paketleri", "Uzay, hayvanlar, mevsimler, meslekler ve daha fazlası: okul öncesi temalar için günlük plan, çalışma sayfası, kart, sanat ve aile katılımı bir arada."],
-  "/akilli-tahta": ["Okul Öncesi Akıllı Tahta Oyunları", "Okul Öncesi Akıllı Tahta Oyunları", "Hafıza, eşleştirme, örüntü, sayma, dikkat ve duygu: sınıfça oynanan okul öncesi akıllı tahta oyunları. Tam ekran, dokunmatik, sesli ve reklamsız."],
+  "/akilli-tahta": ["Okul Öncesi Akıllı Tahta Oyunları", "Okul Öncesi Akıllı Tahta Oyunları", "Dans, kodlama, hafıza, sayma, örüntü ve duygu: sınıfça oynanan okul öncesi akıllı tahta oyunları. Tam ekran, dokunmatik, sesli ve reklamsız."],
   "/kavram-ve-dikkat": ["Okul Öncesi Kavram ve Dikkat Etkinlikleri", "Okul Öncesi Kavram ve Dikkat Etkinlikleri", "Okul öncesi kavram çalışmaları ve dikkat etkinlikleri. Her etkinliğin üç yaş grubu için ayrı oyunu, çalışma sayfası ve öğretmen rehberi bulunur."],
   "/sinif-panosu": ["Okul Öncesi Sınıf Panosu Örnekleri", "Okul Öncesi Pano Örnekleri ve Sınıf Panosu", "Okul öncesi pano örnekleri: mevsimler, hava durumu, duygu, doğum günü, takvim ve sınıf kuralları. Kendinize göre düzenleyin, büyük boy yazdırın."],
   "/yazdirilabilir-materyaller": ["Okul Öncesi Yazdırılabilir Materyaller", "Okul Öncesi Materyal Örnekleri PDF", "Kavram kartları, isimlikler, sınıf etiketleri ve çalışma sayfalarıyla okul öncesi materyal örnekleri. Düzenleyin, renkli veya siyah-beyaz yazdırın."],

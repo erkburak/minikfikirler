@@ -5,7 +5,7 @@ import { LAB, labRounds } from "@/games/lab";
 import { LEVELS, makeRounds, type Level, type Round } from "@/games/engine";
 import { parca } from "@/games/varlik";
 /** Oyunların söylediği her cümle ses listesinde bulunmalı. Metin değişince: npm run soz:liste */
-const yaslar = Object.keys(LEVELS) as Level[], sozler = (r: Round) => [r.t === "sec" ? r.say : r.ask, ...(r.t === "sec" && r.why ? [r.why] : []), ...(r.t === "sohbet" ? r.sor : []), ...(r.t === "sirala" && r.tell ? r.steps.map((s) => s.label) : [])].flatMap(parca);
+const yaslar = Object.keys(LEVELS) as Level[], sozler = (r: Round) => [r.t === "sec" ? r.say : r.ask, ...(r.t === "sec" && r.why ? [r.why] : []), ...(r.t === "sohbet" ? r.sor : []), ...(r.t === "sirala" && r.tell ? r.steps.map((s) => s.label) : []), ...(r.sozler ?? [])].flatMap(parca);
 const topla = (tur: number) => { const s = new Set<string>(); for (const y of yaslar) for (let i = 0; i < tur; i++) { for (const g of GAMES) makeRounds(g.slug, y).forEach((r) => sozler(r).forEach((x) => s.add(x))); for (const l of Object.keys(LAB)) labRounds(l, y).forEach((r) => sozler(r).forEach((x) => s.add(x))); } return s; };
 const YOL = "src/games/sozler.json";
 if (process.env.SOZ_YAZ) it("listeyi yazar", () => { const l = [...topla(900)].sort((a, b) => a.localeCompare(b, "tr")); writeFileSync(YOL, JSON.stringify(l, null, 0).replace(/","/g, '",\n"') + "\n"); console.log(l.length, "söz,", l.join("").length, "harf"); }, 120_000);

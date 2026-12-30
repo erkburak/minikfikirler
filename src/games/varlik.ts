@@ -27,7 +27,7 @@ export const YAPBOZ: [string, string, string][] = [["s1-3", "Güneş açtı", "g
 
 /** Kategori → arka plan sahnesi */
 const Z: Record<string, string> = {
-  "hafiza-oyunlari": "orman", "gorsel-eslestirme": "deniz", "golge-eslestirme": "gece", "renkleri-kesfediyorum": "gokyuzu", "sekilleri-taniyorum": "sinif", "oruntu-olusturuyorum": "cayir", "sayma-ve-miktar": "pazar", "siralama-ve-gruplama": "kasaba", "parca-butun": "sinif", "hikayeyi-sirala": "oda", "dikkat-ve-gorsel-algi": "orman", "sesleri-kesfediyorum": "oda", "doga-ve-canlilar": "cayir", "duygulari-taniyorum": "oda", "yon-ve-mekansal-algi": "kasaba",
+  "hareket-ve-ritim": "gokyuzu", "ilk-kodlama": "cayir", "hafiza-oyunlari": "orman", "gorsel-eslestirme": "deniz", "golge-eslestirme": "gece", "renkleri-kesfediyorum": "gokyuzu", "sekilleri-taniyorum": "sinif", "oruntu-olusturuyorum": "cayir", "sayma-ve-miktar": "pazar", "siralama-ve-gruplama": "kasaba", "parca-butun": "sinif", "hikayeyi-sirala": "oda", "dikkat-ve-gorsel-algi": "orman", "sesleri-kesfediyorum": "oda", "doga-ve-canlilar": "cayir", "duygulari-taniyorum": "oda", "yon-ve-mekansal-algi": "kasaba",
 };
 export const ZEMINLER = ["orman", "deniz", "gece", "gokyuzu", "sinif", "cayir", "pazar", "kasaba", "oda"] as const;
 export const zemin = (kategori?: string) => `zemin-${(kategori && Z[kategori]) || ZEMINLER[kategori ? [...kategori].reduce((n, c) => n + c.charCodeAt(0), 0) % ZEMINLER.length : 5]}`;
@@ -43,6 +43,6 @@ export const SAYILAR = ["Bir", "İki", "Üç", "Dört", "Beş", "Altı", "Yedi",
 /** Bulunan nesnenin adı da söylenir; çocuk sözcüğü resimle birlikte duyar. */
 export const evet = (ad: string) => `Evet, ${ad.toLocaleLowerCase("tr")}!`;
 /** Birbirinden bağımsız iki bölümü olan yönergeler ayrı kayıtlardan art arda çalınır; yoksa binlerce birleşim gerekir. */
-export function parca(t: string): string[] { return /^Sepete .+, |^(Önce|En sona) .+(, |\. )|^En üstte .+, | masanın .+, .+ Hangi resim/.test(t) ? t.split(/(?<=[,.])\s+/) : [t]; }
+export function parca(t: string): string[] { const son = t.match(/^(.+) (Fenerle bulalım!|Haydi davulla söyleyelim!)$/); if (son) return [son[1], son[2]]; return /^Sepete .+, |^(Önce|En sona) .+(, |\. )|^En üstte .+, | masanın .+, .+ Hangi resim/.test(t) ? t.split(/(?<=[,.])\s+/) : [t]; }
 /** Rakam ve tırnaklar okunuşuyla yazılır. */
 export const okunus = (t: string) => t.replace(/\d+/g, (n) => SAYILAR[+n - 1]?.toLocaleLowerCase("tr") ?? n).replace(/[“”"]/g, "").trim();

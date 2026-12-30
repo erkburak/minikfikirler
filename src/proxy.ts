@@ -3,6 +3,8 @@ import { createServerClient } from "@supabase/ssr";
 
 /** Oturum çerezini yeniler ve korumalı alanlara oturumsuz girişi erken keser. Asıl yetki kontrolü sayfalarda ve RLS'tedir. */
 export async function proxy(req: NextRequest) {
+  // Dönüş adresi izin listesinde yoksa Supabase kullanıcıyı ana sayfaya bırakır; giriş yine de tamamlanır.
+  if (req.nextUrl.pathname === "/" && req.nextUrl.searchParams.has("code")) { const u = req.nextUrl.clone(); u.pathname = "/auth/callback"; return NextResponse.redirect(u); }
   let res = NextResponse.next({ request: req });
   const s = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, { cookies: {
     getAll: () => req.cookies.getAll(),

@@ -10,12 +10,15 @@ import { ANLATALIM, BASKA, BIR_DAHA, cizimUrl, SAYALIM, SAYILAR, SIRA_SIZDE } fr
 
 export type Geri = { /** Ekranda görünen kısa metin; verilmezse söylenen söz */ t?: string; /** Söylenecek söz */ soz?: string; /** Turun son adımı: kutlama ve övgü */ son?: boolean };
 export type Fb = (ok: boolean, o?: Geri) => void;
+/** duran: oyun duraklatıldı; süresi olan oyunlar bekler */
+export type Ekran = (p: { r: never; fb: Fb; done: () => void; duran: boolean }) => React.ReactNode;
 export type RP<T extends Round["t"]> = { r: Extract<Round, { t: T }>; fb: Fb; done: () => void };
+/** Canlı oyunların ekranları ayrı dosyadadır (canli-turlar.tsx). */
 /** Söz bitmeden sıradaki tura geçilmez; ses takılırsa oyun beklemez. */
-const sonra = (done: () => void, enAz = 1100) => void Promise.all([bekle(enAz), Promise.race([bekle(60).then(bitince), bekle(7000)])]).then(done);
-const gir = (i: number) => ({ animationDelay: `${Math.min(i, 14) * 55}ms` });
-const tile = "relative rounded-[2.6vmin] border-[max(3px,.55vmin)] bg-white p-[1.5vmin] shadow-[0_.7vmin_0_rgb(47_46_65/.13)] transition active:translate-y-[.4vmin] active:shadow-none touch-manipulation focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-ink motion-safe:animate-[belir_.45s_cubic-bezier(.3,1.5,.5,1)_backwards]";
-const Next = ({ done, children = "Devam edelim" }: { done: () => void; children?: React.ReactNode }) => <button type="button" data-g onClick={done} className="btn btn-1 mt-[3vmin] min-h-16 !rounded-2xl px-10 text-2xl"><Play fill="currentColor" />{children}</button>;
+export const sonra = (done: () => void, enAz = 1100) => void Promise.all([bekle(enAz), Promise.race([bekle(60).then(bitince), bekle(7000)])]).then(done);
+export const gir = (i: number) => ({ animationDelay: `${Math.min(i, 14) * 55}ms` });
+export const tile = "relative rounded-[2.6vmin] border-[max(3px,.55vmin)] bg-white p-[1.5vmin] shadow-[0_.7vmin_0_rgb(47_46_65/.13)] transition active:translate-y-[.4vmin] active:shadow-none touch-manipulation focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-ink motion-safe:animate-[belir_.45s_cubic-bezier(.3,1.5,.5,1)_backwards]";
+export const Next = ({ done, children = "Devam edelim" }: { done: () => void; children?: React.ReactNode }) => <button type="button" data-g onClick={done} className="btn btn-1 mt-[3vmin] min-h-16 !rounded-2xl px-10 text-2xl"><Play fill="currentColor" />{children}</button>;
 
 function Choose({ r, fb, done }: RP<"sec">) {
   const [bad, setBad] = useState<number[]>([]), [got, setGot] = useState<number[]>([]), [say, setSay] = useState(-1), ok = got.length === r.ok.length, seq = !!r.show && r.gap !== undefined, big = r.opts.length > 4, alike = !!r.hidden || !!r.cols || new Set(r.opts.map((o) => o.label)).size < r.opts.length; // aynı adlı seçenekler ekran okuyucuda sırayla ayrılır
@@ -144,4 +147,4 @@ function Zil({ r, fb, done }: RP<"zil">) {
     <div className="flex flex-wrap justify-center gap-[2.5vmin]" style={{ "--z": `${72 / r.n}vw` } as React.CSSProperties}>{Array.from({ length: r.n }, (_, i) => <button key={i} type="button" data-g disabled={mod !== "cal"} aria-label={`${renk[i][0]} zil`} onPointerDown={(e) => { e.preventDefault(); tap(i); }} onClick={(e) => { if (e.detail === 0) tap(i); }} style={{ ...gir(i), borderColor: renk[i][1], background: yan === i ? `${renk[i][1]}55` : "#fff" }} className={cx(tile, "disabled:cursor-default", yan === i && "!scale-110 rotate-3")}><PicView p={{ art: "zil", tint: renk[i][1], label: "" }} className="h-[min(30vmin,24vw)] w-[min(30vmin,24vw)] landscape:h-[min(30vmin,var(--z))] landscape:w-[min(30vmin,var(--z))]" /></button>)}</div>
     <p className="flex min-h-16 items-center gap-4 text-[clamp(1.2rem,4vmin,2.4rem)] font-extrabold" aria-live="polite">{mod === "dinle" ? <span className="rounded-2xl bg-white/90 px-6 py-2">Dinleyelim...</span> : mod === "cal" ? <><span className="rounded-2xl bg-white/90 px-6 py-2">Şimdi sıra sizde</span><button type="button" data-g onClick={() => void goster(false)} className="btn btn-2 min-h-14 !rounded-2xl text-xl"><Volume2 />Yeniden dinle</button></> : null}</p></div>;
 }
-export const TURLAR = { sec: Choose, esle: Match, hafiza: Memory, grupla: Sort, sirala: Order, topla: Collect, sohbet: Talk, balon: Balon, yapboz: Yapboz, iz: Iz, zil: Zil } as unknown as Record<Round["t"], (p: { r: never; fb: Fb; done: () => void }) => React.ReactNode>;
+export const TURLAR = { sec: Choose, esle: Match, hafiza: Memory, grupla: Sort, sirala: Order, topla: Collect, sohbet: Talk, balon: Balon, yapboz: Yapboz, iz: Iz, zil: Zil } as unknown as Partial<Record<Round["t"], Ekran>>;

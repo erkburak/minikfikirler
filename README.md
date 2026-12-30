@@ -29,7 +29,8 @@ http://localhost:3100 adresini açın. Bu komut Docker istemez: gerçek migratio
 2. Tabloları, güvenlik kurallarını ve örnek içerikleri kurun: `npm run db:push`
 3. Supabase → Authentication → URL Configuration:
    - Site URL: `https://minikfikirler.com`
-   - Redirect URLs: `https://minikfikirler.com/auth/callback`, `http://localhost:3000/auth/callback`
+   - Redirect URLs: `https://minikfikirler.com/**`, `https://minikfikirler.vercel.app/**`, `http://localhost:3000/**`
+   - Google ile giriş: Authentication → Sign In / Providers → Google. Adımlar ve kopyalanacak adresler Yönetim → Ayarlar sayfasındadır. Sağlayıcı açılınca düğme giriş ve kayıt sayfalarında kendiliğinden görünür.
 4. Supabase → Authentication → Emails:
    - Confirm signup şablonuna `supabase/templates/dogrulama.html`
    - Reset password şablonuna `supabase/templates/sifre-sifirlama.html`

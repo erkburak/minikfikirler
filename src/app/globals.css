@@ -50,6 +50,17 @@ button:disabled { cursor: not-allowed; }
 .ucan { animation: yuksel var(--sure) linear infinite; animation-delay: calc(var(--sure) * (var(--f) - 105) / 150); }
 [inert] .ucan { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .ucan, .surekli { animation: none !important; } }
+/* Dans, hareket, davul ve boya oyunları */
+@keyframes pist { 50% { opacity: .25; } }
+@keyframes notalar { 15% { opacity: 1; } to { opacity: 0; transform: translateY(-34vmin) rotate(18deg); } }
+@keyframes dans { 0%, 100% { transform: rotate(-9deg); } 25% { transform: translateY(-9%) scaleY(1.05); } 50% { transform: rotate(9deg); } 75% { transform: translateY(-9%) scaleY(1.05); } }
+@keyframes uzan { from { transform: scale(.8, .55); } 60% { transform: scale(.96, 1.08); } }
+@keyframes comel { from { transform: scale(1.1, 1.2); } 60% { transform: scale(1.06, .6); } to { transform: scale(1.02, .72); } }
+@keyframes zipla { 40% { transform: translateY(-28%); } 85% { transform: scale(1.06, .9); } }
+@keyframes vur { 40% { transform: scale(.9) translateY(4%); } }
+@keyframes damla { from { transform: translate(-50%, -12vmin); } to { transform: translate(-50%, 15vmin) scale(.7); opacity: 0; } }
+@keyframes karistir { 70% { opacity: 1; } to { transform: rotate(560deg); opacity: 0; } }
+@keyframes kasik { 50% { transform: rotate(-38deg) translateX(8px); } }
 @keyframes sars { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 
 fieldset { min-width: 0; }
