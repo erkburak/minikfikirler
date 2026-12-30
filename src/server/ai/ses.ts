@@ -57,13 +57,45 @@ export const SESLENDIRME: Record<string, Saglayici> = {
 export async function efektUret(key: string, tarif: string): Promise<Okuma> {
   const r = await istek(`${ELEVEN()}/v1/sound-generation?output_format=pcm_24000`, { method: "POST", headers: { "content-type": "application/json", "xi-api-key": key }, body: JSON.stringify({ text: tarif, duration_seconds: 2, prompt_influence: 0.6, model_id: "eleven_text_to_sound_v3" }) }); return { pcm: pcmOku(Buffer.from(await r.arrayBuffer())), usd: (2 / 60) * 0.12 };
 }
+// ───── Masallar ─────
+export const MASAL_TARZ = { sakin: { ad: "Sakin", not: "Yavaş ve yumuşak; uyku ve dinlenme saatine de uyar", stability: 0.65, style: 0.15, speed: 0.88 }, canli: { ad: "Canlı", not: "Daha duygulu ve hareketli", stability: 0.4, style: 0.4, speed: 0.94 } } as const;
+export type MasalTarz = keyof typeof MASAL_TARZ;
+/** Bir masal sayfasını okutur. `cumle` parçaları tek boşlukla birleştirilip gönderilir; hizalama bilgisi gelirse her cümlenin başladığı an (ms) hesaplanır.
+ *  Komşu sayfaların metni okunmaz, yalnızca tonun sürmesi için bildirilir; bunu ya da hizalamayı desteklemeyen modelde istek o alanlar olmadan yinelenir. */
+export async function masalOku(i: { key: string; model: string; ses: string; tarz: MasalTarz; cumle: string[]; onceki?: string; sonraki?: string }): Promise<{ pcm: Int16Array; isaret: number[]; usd: number }> {
+  const metin = i.cumle.join(" "), t = MASAL_TARZ[i.tarz], yeni = /v3|v4/.test(i.model), temel = { text: metin, model_id: i.model, voice_settings: yeni ? { stability: t.stability > 0.5 ? 1 : 0.5, similarity_boost: 0.8 } : { stability: t.stability, similarity_boost: 0.8, style: t.style, speed: t.speed } };
+  const ek = { ...(i.model === "eleven_multilingual_v2" ? {} : { language_code: "tr" }), ...(yeni ? {} : { previous_text: i.onceki?.slice(-300) || undefined, next_text: i.sonraki?.slice(0, 300) || undefined }) };
+  const gonder = (yol: string, govde: object) => istek(`${ELEVEN()}/v1/text-to-speech/${encodeURIComponent(i.ses)}${yol}?output_format=pcm_24000`, { method: "POST", headers: { "content-type": "application/json", "xi-api-key": i.key }, body: JSON.stringify(govde) }, 120_000);
+  const desteksiz = (e: unknown) => e instanceof AiError && /^HTTP (400|404|422)/.test(e.message) && !/voice|quota|credit/i.test(e.message); let ham: Int16Array, bas: number[] | null = null;
+  try {
+    let r: Response; try { r = await gonder("/with-timestamps", { ...temel, ...ek }); } catch (e) { if (!desteksiz(e)) throw e; r = await gonder("/with-timestamps", temel); }
+    const j = (await r.json()) as { audio_base64?: string; alignment?: { characters?: string[]; character_start_times_seconds?: number[] } }; if (!j.audio_base64) throw new AiError("Ses yanıtı okunamadı"); ham = pcmOku(Buffer.from(j.audio_base64, "base64"));
+    const h = j.alignment?.characters, z = j.alignment?.character_start_times_seconds; if (h && z && h.length === z.length && h.join("") === metin) { const ofs: number[] = []; let n = 0, k = 0; const yer = i.cumle.map((c) => { const y = n; n += c.length + 1; return y; }); for (let q = 0, c = 0; q < h.length && k < yer.length; c += h[q++].length) if (c >= yer[k]) { ofs.push(z[q]); k++; } if (ofs.length === yer.length) bas = ofs; }
+  } catch (e) { if (!desteksiz(e)) throw e; ham = pcmOku(Buffer.from(await (await gonder("", temel)).arrayBuffer())); }
+  const { s, bas: kesik } = kirp(ham); if (s.length < HZ / 2) throw new AiError("Ses yanıtı okunamadı"); const ms = (s.length / HZ) * 1000;
+  // Hizalama yoksa cümle başları uzunluklarına göre dağıtılır.
+  let top = 0; const say = i.cumle.reduce((x, c) => x + c.length + 6, 0); return { pcm: s, usd: (metin.length / 1000) * (E_FIYAT[i.model] ?? 0.08), isaret: bas ? bas.map((x) => Math.max(0, Math.min(Math.round(ms), Math.round((x - kesik / HZ) * 1000)))) : i.cumle.map((c) => { const y = Math.round((top / say) * ms); top += c.length + 6; return y; }) };
+}
+/** Kısık arka plan sesi: doğa ortamı (efekt) ya da sözsüz hafif müzik. Düzeyi sabitlenir; sınıfta ne kadar duyulacağını öğretmen seçer. */
+export async function fonUret(key: string, tur: "ortam" | "muzik", tarif: string): Promise<Okuma> {
+  const sn = tur === "ortam" ? 30 : 60, r = await istek(`${ELEVEN()}/v1/${tur === "ortam" ? "sound-generation" : "music"}?output_format=pcm_24000`, { method: "POST", headers: { "content-type": "application/json", "xi-api-key": key }, body: JSON.stringify(tur === "ortam" ? { text: tarif.slice(0, 440), duration_seconds: sn, loop: true, prompt_influence: 0.5, model_id: "eleven_text_to_sound_v3" } : { prompt: `${tarif}. Soft instrumental lullaby background music for a children's story, no vocals, no drums`, music_length_ms: sn * 1000, force_instrumental: true, model_id: "music_v2" }) }, 240_000);
+  const p = pcmOku(Buffer.from(await r.arrayBuffer())); if (p.length < HZ * 5) throw new AiError("Ses yanıtı okunamadı"); let k = 0, tepe = 1; for (const x of p) { k += x * x; tepe = Math.max(tepe, Math.abs(x)); } const g = Math.min(FON_RMS / Math.max(1, Math.sqrt(k / p.length)), 26_000 / tepe); return { pcm: p.map((x) => Math.round(x * g)), usd: (sn / 60) * (tur === "ortam" ? 0.12 : 0.15) };
+}
+/** 16 bitlik ölçekte; oyuncudaki FON_DUZEY ile aynı düzey */
+const FON_RMS = 0.06 * 32768;
+/** Hesabın planı ve kalan harfi. Anahtarın bu bilgiye izni yoksa null. */
+export async function elevenHesap(key: string): Promise<{ plan: string; kullanilan: number; sinir: number; yenilenme: string | null } | null> {
+  try { const j = await (await istek(`${ELEVEN()}/v1/user/subscription`, { headers: { "xi-api-key": key } }, 15_000)).json(); return { plan: String(j.tier ?? ""), kullanilan: Number(j.character_count) || 0, sinir: Number(j.character_limit) || 0, yenilenme: j.next_character_count_reset_unix ? new Date(j.next_character_count_reset_unix * 1000).toISOString() : null }; } catch { return null; }
+}
 const ENERJI = 480; // 20 ms
 const guc = (p: Int16Array) => Array.from({ length: Math.floor(p.length / ENERJI) }, (_, i) => { let s = 0; for (let k = i * ENERJI; k < (i + 1) * ENERJI; k++) s += p[k] * p[k]; return Math.sqrt(s / ENERJI); });
 /** Baştaki ve sondaki sessizliği atar, ses düzeyini bütün kayıtlarda eşitler. */
-export function duzelt(p: Int16Array): Int16Array {
-  const e = guc(p), top = Math.max(...e, 1), esik = Math.max(top * 0.035, 60), a = e.findIndex((x) => x > esik), z = e.findLastIndex((x) => x > esik); if (a < 0) return new Int16Array(0);
-  const s = p.slice(Math.max(0, (a - 2) * ENERJI), Math.min(p.length, (z + 7) * ENERJI)), dolu = guc(s).filter((x) => x > esik), rms = Math.sqrt(dolu.reduce((t, x) => t + x * x, 0) / Math.max(1, dolu.length)); let tepe = 1; for (const x of s) tepe = Math.max(tepe, Math.abs(x)); const k = Math.min(4200 / rms, 30_500 / tepe);
-  for (let i = 0; i < s.length; i++) s[i] = Math.round(s[i] * k * Math.min(1, i / 120, (s.length - i) / 900)); return s;
+export const duzelt = (p: Int16Array): Int16Array => kirp(p).s;
+/** bas: baştan atılan örnek sayısı */
+function kirp(p: Int16Array): { s: Int16Array; bas: number } {
+  const e = guc(p), top = Math.max(...e, 1), esik = Math.max(top * 0.035, 60), a = e.findIndex((x) => x > esik), z = e.findLastIndex((x) => x > esik); if (a < 0) return { s: new Int16Array(0), bas: 0 };
+  const bas = Math.max(0, (a - 2) * ENERJI), s = p.slice(bas, Math.min(p.length, (z + 7) * ENERJI)), dolu = guc(s).filter((x) => x > esik), rms = Math.sqrt(dolu.reduce((t, x) => t + x * x, 0) / Math.max(1, dolu.length)); let tepe = 1; for (const x of s) tepe = Math.max(tepe, Math.abs(x)); const k = Math.min(4200 / rms, 30_500 / tepe);
+  for (let i = 0; i < s.length; i++) s[i] = Math.round(s[i] * k * Math.min(1, i / 120, (s.length - i) / 900)); return { s, bas };
 }
 /** Bir sözün yaklaşık okunma süresi, saniye. */
 export const okumaSuresi = (metin: string) => 0.35 + metin.length / 14;

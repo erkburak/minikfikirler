@@ -197,6 +197,7 @@ export const LAB_SEO: Record<string, SeoMetni> = {
 export const SAYFA_SEO = {
   "/etkinlikler": ["Okul Öncesi Etkinlikleri", "Okul Öncesi Etkinlikleri PDF: 3-6 Yaş", "Okul öncesi etkinlikleri: boyama, çalışma sayfası, sanat, oyun, hikâye ve drama. 3-4, 4-5 ve 5-6 yaşa göre süzün, PDF indirin, planınıza ekleyin."],
   "/minik-atolye": ["Kalıplı Okul Öncesi Sanat Etkinlikleri", "Okul Öncesi Kalıplı Sanat Etkinlikleri PDF", "Kar küresi, mevsim çarkı, duyu organları, hayvan taçları ve daha fazlası: kalıplı okul öncesi sanat etkinlikleri. Adımları resimli, A4 PDF hazır."],
+  "/masallar": ["Okul Öncesi Masallar", "Okul Öncesi Masallar: Resimli ve Sesli", "3-6 yaş için resimli, sesli okunan okul öncesi masalları. Akıllı tahtada tam ekran açın, durup konuşun; masal kitabını ve öğretmen rehberini PDF alın."],
   "/okul-oncesi-etkinlikleri": ["Uzman Onaylı Okul Öncesi Etkinlikleri", "Uzman Onaylı Okul Öncesi Etkinlik Örnekleri", "Uzman incelemesinden geçmiş okul öncesi etkinlik örnekleri. Fen, matematik, sanat, drama ve duyusal etkinlikler; adımları, soruları ve PDF'iyle hazır."],
   "/planlar": ["Okul Öncesi Eğitim Planları", "Okul Öncesi Plan Örnekleri: Günlük ve Aylık", "Okul öncesi günlük, haftalık ve aylık plan örnekleri. Beğendiğiniz planı açın, kendi sınıfınıza göre değiştirin ve düzenli bir PDF olarak indirin."],
   "/planla": ["Okul Öncesi Plan Hazırlama", "Okul Öncesi Plan Hazırlama Programı", "Okul öncesi günlük, haftalık ve aylık planınızı hazırlayın. Konuyu seçin, etkinlikleriyle dolu plan gelsin; dilediğiniz gibi düzenleyin, PDF alın."],

@@ -3,6 +3,7 @@ import { activeViewer } from "@/server/auth";
 import { getContentById, getDetails } from "@/server/contents";
 import { contentPdf, pdfError, pdfResponse } from "@/server/content-pdf";
 import { approvedFor } from "@/server/maarif";
+import { masalPdf } from "@/server/masal-pdf";
 import { db } from "@/server/supabase";
 import { rateLimit } from "@/server/system";
 import { surumOku } from "@/scene/atolye";
@@ -26,5 +27,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     if (error) { console.error("[signed url]", error.message); return pdfError(500, "Dosya açılamadı", "Lütfen biraz sonra tekrar deneyin.", ["Geri dön", `/icerik/${c.slug}`]); }
     return NextResponse.redirect(data.signedUrl, { headers: { "Cache-Control": "no-store" } });
   }
-  return pdfResponse(await contentPdf(c, d.body, d.sheet, bw, await approvedFor("icerik", id, c.age_groups.length === 1 ? c.age_groups[0] : undefined), big, surum), c.slug + (surum ? `-${surum}` : "") + (big ? "-buyuk-boy" : "") + (bw ? "-siyah-beyaz" : ""), inline);
+  const uygun = await approvedFor("icerik", id, c.age_groups.length === 1 ? c.age_groups[0] : undefined);
+  if (d.body.masal) return pdfResponse(await masalPdf(c, d.body.masal, d.body, bw, uygun), c.slug + (bw ? "-siyah-beyaz" : ""), inline);
+  return pdfResponse(await contentPdf(c, d.body, d.sheet, bw, uygun, big, surum), c.slug + (surum ? `-${surum}` : "") + (big ? "-buyuk-boy" : "") + (bw ? "-siyah-beyaz" : ""), inline);
 }

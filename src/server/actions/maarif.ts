@@ -126,6 +126,12 @@ export async function saveMapping(input: MappingInput): Promise<Result> {
   const { error } = await (await db()).rpc("curriculum_save_mapping", { p_kind: d.kind, p_ref: d.ref, p_version: d.version, p_outcomes: d.outcomes, p_components: d.components, p_items: d.items, p_note: d.note, p_submit: d.submit }); return error ? err(tr(error)) : ok;
 }
 export async function reviewMapping(set: string, decision: "onaylandi" | "revizyon", note: string): Promise<Result<number>> { if (!(await staff(["admin", "uzman"]))) return NO; return rpc("curriculum_review", { p_set: set, p_decision: decision, p_note: String(note).slice(0, 1000) }); }
+/** Okunup seçilen eşleştirmeleri tek tek onaylar; her biri aynı veritabanı kuralından geçer ve inceleyenin adıyla kaydedilir. */
+export async function reviewMany(sets: string[]): Promise<Result<string>> {
+  if (!(await staff(["admin", "uzman"]))) return NO; const p = z.array(uuid).min(1, "Önce eşleştirme seçin.").max(60, "Bir seferde en çok 60 eşleştirme onaylanır.").safeParse(sets); if (!p.success) return issue(p.error); let n = 0, first = "";
+  for (const id of new Set(p.data)) { const r = await rpc("curriculum_review", { p_set: id, p_decision: "onaylandi", p_note: "" }); if (r.ok) n++; else first ||= r.error; }
+  return n ? { ok: true, data: `${n} eşleştirme onaylandı.${first ? ` Kalanlar onaylanamadı: ${first}` : ""}` } : err(first);
+}
 export async function carryMappings(sets: string[]): Promise<Result<string>> {
   if (!(await anyStaff())) return NO; const a = await activeVersion(); if (!a) return err("Etkin program sürümü yok."); let n = 0, miss = 0, first = "";
   for (const id of sets.slice(0, 200)) { const r = await rpc("curriculum_carry", { p_set: id, p_version: a.id }); if (r.ok) { n++; miss += r.data; } else first ||= r.error; }

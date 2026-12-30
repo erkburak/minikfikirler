@@ -13,12 +13,12 @@ type Aday = { id: string; ad: string; not: string; tur: "okuma" | "elle" | "kirp
 const TARZLAR = [["normal", "Her zamanki gibi"], ["yavas", "Daha yavaş ve tane tane"], ["neseli", "Daha neşeli"], ["sakin", "Daha sakin"], ["soru", "Merakla, sorar gibi"]] as const;
 
 /** Tarayıcının açabildiği her sesi (mp3, m4a, wav, webm) 24 kHz tek kanala çevirir. */
-async function coz(b: ArrayBuffer): Promise<Int16Array> {
+export async function coz(b: ArrayBuffer): Promise<Int16Array> {
   const a = await new OfflineAudioContext(1, 1, HZ).decodeAudioData(b), n = Math.min(a.length, HZ * 90), o = new Int16Array(n), k = Array.from({ length: a.numberOfChannels }, (_, i) => a.getChannelData(i));
   for (let i = 0; i < n; i++) { let t = 0; for (const c of k) t += c[i]; o[i] = Math.max(-1, Math.min(1, t / k.length)) * 32767; } return o;
 }
 const ac64 = (s: string) => { const b = Uint8Array.from(atob(s), (c) => c.charCodeAt(0)); return new Int16Array(b.buffer, 0, b.length >> 1); };
-const b64 = (p: Int16Array) => { const b = new Uint8Array(p.buffer, p.byteOffset, p.byteLength); let s = ""; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s); };
+export const b64 = (p: Int16Array) => { const b = new Uint8Array(p.buffer, p.byteOffset, p.byteLength); let s = ""; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s); };
 
 /** Tek ses düğümü: yeni ses başlayınca eskisi susar. */
 function useCalar() {

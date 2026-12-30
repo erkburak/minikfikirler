@@ -9,6 +9,9 @@ import { ATOLYE, EK } from "../src/content/seed-atolye.ts";
 import { EK_ETIKET, TEMA_SETLERI } from "../src/content/tema-setleri.ts";
 import { KIT_TURU, KITLER } from "../src/content/minik-atolye.ts";
 import { MINIK_ATOLYE } from "../src/content/seed-minik-atolye.ts";
+import { maarifOneri, OYUN_ONERILERI } from "../src/content/oyun-maarif.ts";
+import { MASALLAR } from "../src/content/seed-masal.ts";
+import { MASAL_TURU, okumaDakikasi } from "../src/content/masal.ts";
 
 const q = (v: unknown): string => v === null || v === undefined ? "null" : typeof v === "number" || typeof v === "boolean" ? String(v) : `'${String(v).replace(/'/g, "''")}'`;
 const arr = (a: string[]) => `array[${a.map(q).join(",")}]::text[]`;
@@ -57,6 +60,13 @@ MINIK_ATOLYE.forEach((c) => {
 select ${[c.slug, c.title, c.ozet].map(q).join(",")},(select id from public.content_categories where slug=${q(c.kat)}),(select id from public.theme_packages where slug=${q(c.tema)}),'sanat',${q(c.alan)},${q(KIT_TURU)},${arr(c.yas ?? ["36-48", "48-60", "60-72"])},${arr(c.etiket)},${c.dk},${!c.ucretsiz},false,false,'yayina-hazir',${js({ color: kit.renk })},'minikfikirler içerik ekibi','Özgün tasarım, metin ve çizim. Sınıf içi kullanım içindir; yeniden satılamaz ve toplu dağıtılamaz.'
 on conflict (slug) do nothing returning id) insert into public.content_details (content_id,body,sheet) select id,${js(c.body)},${js({ g: "atolye", set: c.kod })} from n;`);
 });
+// Masallar da yayımlanmadan eklenir: yönetici okur, dinler ve yayına kendisi alır.
+MASALLAR.forEach((m) => {
+  if (seen.has(m.slug)) throw new Error("Yinelenen slug: " + m.slug); seen.add(m.slug); if (m.tema && !themeColor[m.tema]) throw new Error("Tema yok: " + m.slug);
+  o.push(`with n as (insert into public.contents (slug,title,summary,category_id,theme_id,theme_section,skill_area,material_type,age_groups,tags,duration_min,is_premium,is_featured,is_demo,status,cover,prepared_by,license_note)
+select ${[m.slug, m.title, m.ozet].map(q).join(",")},(select id from public.content_categories where slug='hikayeler'),(select id from public.theme_packages where slug=${q(m.tema)}),${q(m.tema ? "hikaye" : undefined)},'Türkçe',${q(MASAL_TURU)},${arr(m.yas)},${arr(m.etiket)},${okumaDakikasi(m.masal)},${!m.ucretsiz},false,false,'yayina-hazir',${js({ art: m.art, color: m.renk, masal: m.kapak })},'minikfikirler içerik ekibi',${q(m.masal.tur === "halk" ? "Eski bir halk anlatısının özgün yeniden yazımı. Metin ve resimler sınıf içi kullanım içindir; yeniden satılamaz ve toplu dağıtılamaz." : "Özgün metin ve resimler. Sınıf içi kullanım içindir; yeniden satılamaz ve toplu dağıtılamaz.")}
+on conflict (slug) do nothing returning id) insert into public.content_details (content_id,body) select id,${js({ ...m.ek, sorular: m.masal.sonra, masal: m.masal })} from n;`);
+});
 // Daha önce kurulmuş örnek kayıtlara yalnızca eksik alanlar eklenir; var olan metne dokunulmaz.
 LIB.filter((c) => c.sheet && EK[c.sheet.g]).forEach((c) => o.push(`update public.content_details d set body = ${js(EK[c.sheet!.g])} || d.body from public.contents c where c.id = d.content_id and c.slug = ${q(c.slug)} and c.is_demo and not d.body ? 'fiziksel';`));
 o.push(`insert into public.membership_plans (slug,name,description,price_kurus,interval_months) values ('aylik','Premium Aylık','Tüm içerik ve araçlara 1 ay erişim',9900,1) on conflict do nothing;`);
@@ -74,6 +84,20 @@ settings.forEach(([k, v, p]) => o.push(`insert into public.system_settings (key,
 const mm = JSON.parse(readFileSync("supabase/curriculum/okul-oncesi-2026.json", "utf8")) as { surum: Record<string, string>; satirlar: object[] }, s = mm.surum;
 o.push(`insert into public.curriculum_versions (name,version,source_url,document_url,document_name,document_sha256,publication_date,accessed_at,notes) values (${[s.ad, s.surum, s.kaynak_url, s.belge_url, s.belge_adi, s.belge_sha256, s.yayin_tarihi, s.erisim_tarihi, s.notlar].map(q).join(",")}) on conflict do nothing;`);
 o.push(`select public.curriculum_apply(v.id, ${js(mm.satirlar)}) from public.curriculum_versions v where v.name=${q(s.ad)} and v.version=${q(s.surum)} and v.status='taslak' and not exists (select 1 from public.curriculum_domains d where d.curriculum_version_id=v.id);`);
+// Oyun ve masalların program eşleştirme önerileri: yalnızca hiç eşleştirmesi olmayana, "uzman incelemesinde" durumunda eklenir. Bir kodu bile sürümde bulunmayan öneri hiç eklenmez.
+const oneriler = [...OYUN_ONERILERI.map((x) => ({ ...x, icerik: false })), ...MASALLAR.map((m) => ({ slug: m.slug, ...maarifOneri(m.maarif), icerik: true }))];
+o.push(`do $mf$ declare r record; sid uuid; n integer; begin
+  for r in select v.id as ver, ct.id as cid, x.* from public.curriculum_versions v cross join jsonb_to_recordset(${js(oneriler)}) as x(slug text, bilesen jsonb, oge jsonb, neden text, icerik boolean) left join public.interactive_games g on not x.icerik and g.slug = x.slug left join public.contents ct on x.icerik and ct.slug = x.slug
+    where v.name = ${q(s.ad)} and v.version = ${q(s.surum)} and v.status <> 'arsiv' and (g.id is not null or ct.id is not null) and not exists (select 1 from public.content_curriculum_sets c where c.curriculum_version_id = v.id and case when x.icerik then c.content_id = ct.id else c.game_slug = x.slug end) loop
+    insert into public.content_curriculum_sets (curriculum_version_id, game_slug, content_id, status, note) values (r.ver, case when r.icerik then null else r.slug end, r.cid, 'bekliyor', r.neden) returning id into sid;
+    insert into public.content_curriculum_mappings (set_id, process_component_id) select sid, c.id from jsonb_array_elements(r.bilesen) b join public.curriculum_learning_outcomes lo on lo.curriculum_version_id = r.ver and lo.code = b ->> 0 and lo.status <> 'pasif' join public.curriculum_age_groups a on a.curriculum_version_id = r.ver and a.code = b ->> 1 join public.curriculum_process_components c on c.learning_outcome_id = lo.id and c.age_group_id = a.id and c.code = b ->> 2 and c.status <> 'pasif';
+    get diagnostics n = row_count; if n <> jsonb_array_length(r.bilesen) then delete from public.content_curriculum_sets where id = sid; raise notice 'Eşleştirme önerisi atlandı: %', r.slug; continue; end if;
+    insert into public.content_curriculum_mappings (set_id, item_id) select sid, i.id from jsonb_array_elements(r.oge) b join public.curriculum_items i on i.curriculum_version_id = r.ver and i.kind = b ->> 0 and case when i.kind = 'kavram' then i.name else i.code end = b ->> 1 and i.status <> 'pasif';
+    get diagnostics n = row_count; if n <> jsonb_array_length(r.oge) then delete from public.content_curriculum_sets where id = sid; raise notice 'Eşleştirme önerisi atlandı: %', r.slug; continue; end if;
+    insert into public.content_curriculum_mappings (set_id, learning_outcome_id) select distinct sid, c.learning_outcome_id from public.content_curriculum_mappings m join public.curriculum_process_components c on c.id = m.process_component_id where m.set_id = sid;
+    update public.content_curriculum_sets set status = 'incelemede' where id = sid;
+  end loop;
+end $mf$;`);
 o.push("commit;", "");
 writeFileSync("supabase/seed.sql", o.join("\n"));
-console.log(`${all.length} içerik, ${MINIK_ATOLYE.length} atölye seti, ${THEMES.length} tema, ${GAMES.length} oyun, ${LAB_SEED.length} laboratuvar etkinliği, ${mm.satirlar.length} resmî program satırı`);
+console.log(`${all.length} içerik, ${MINIK_ATOLYE.length} atölye seti, ${MASALLAR.length} masal, ${THEMES.length} tema, ${GAMES.length} oyun, ${LAB_SEED.length} laboratuvar etkinliği, ${mm.satirlar.length} resmî program satırı, ${oneriler.length} eşleştirme önerisi`);

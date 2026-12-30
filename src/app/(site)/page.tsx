@@ -5,7 +5,9 @@ import { redirect } from "next/navigation";
 import { Check } from "lucide-react";
 import { Grid } from "@/components/content";
 import { Minik, mevsimlik } from "@/components/minik";
+import { MasalSeridi } from "@/components/masal";
 import { AtolyeSeridi } from "@/components/minik-atolye";
+import { MASAL_TURU } from "@/content/masal";
 import { KIT_TURU } from "@/content/minik-atolye";
 import { TemaKarti } from "@/components/tema";
 import { ArtSvg, JsonLd } from "@/components/ui";
@@ -40,7 +42,7 @@ const cardScene = buildSheet({ g: "kesyapistir", bins: [{ ad: "Meyveler", arts: 
 export default async function Page() {
   if (await getViewer()) redirect("/panel"); const ay = +today().slice(5, 7);
   const [{ anasayfa, seo: arama, site }, free, themes, plan] = await Promise.all([getSettings(), listContents({ erisim: "ucretsiz", featured: true, limit: 4 }), getThemes(), (await db()).from("membership_plans").select("*").order("sort").limit(1)]);
-  const price = plan.data?.[0], games = await listGames(), real = (await listContents({ gercek: true, haricTur: KIT_TURU, limit: 8 })).items, sosyal = [site.instagram, site.youtube, site.facebook].filter((x) => /^https:\/\//.test(x));
+  const price = plan.data?.[0], games = await listGames(), real = (await listContents({ gercek: true, haricTur: [KIT_TURU, MASAL_TURU], limit: 8 })).items, sosyal = [site.instagram, site.youtube, site.facebook].filter((x) => /^https:\/\//.test(x));
   return (
     <>
       <JsonLd data={{ "@context": "https://schema.org", "@graph": [{ "@type": "Organization", "@id": `${siteUrl()}/#kurum`, name: MARKA, alternateName: "minikfikirler.com", url: siteUrl(), description: arama.aciklama, logo: site.logo ? coverUrl(site.logo) : `${siteUrl()}/icon.png`, ...(sosyal.length ? { sameAs: sosyal } : {}) }, { "@type": "WebSite", "@id": `${siteUrl()}/#site`, name: MARKA, alternateName: ["minikfikirler", "minikfikirler.com"], url: siteUrl(), inLanguage: "tr", publisher: { "@id": `${siteUrl()}/#kurum` }, potentialAction: { "@type": "SearchAction", target: `${siteUrl()}/etkinlikler?q={search_term_string}`, "query-input": "required name=search_term_string" } }, { "@type": "FAQPage", mainEntity: FAQ.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) }] }} />
@@ -54,6 +56,7 @@ export default async function Page() {
             <Link key={t} href={h} className={`flex flex-col-reverse items-start justify-between gap-6 rounded-3xl p-7 transition hover:shadow-lift sm:flex-row sm:items-center ${bg}`}><span className="max-w-xs"><span className="block text-2xl font-extrabold">{t}</span><span className="mt-2 block">{d}</span></span><span className="shrink-0">{vis}</span></Link>))}
         </div></section>
       <AtolyeSeridi ay={ay} className="wrap pb-16" baslik="Minik Atölye: kalıbı hazır sanat etkinlikleri" />
+      <MasalSeridi className="wrap pb-16" />
       <section className="bg-gunes-l py-16"><div className="wrap grid items-center gap-10 lg:grid-cols-[1.1fr_1fr]"><div><h2 className="text-3xl sm:text-4xl">Okul öncesi öğretmen evrakları, doldurulmaya hazır</h2><p className="mt-3 max-w-xl text-lg">Zümre ve veli toplantısı tutanakları, izin belgeleri, gezi dosyası, rehberlik planı, çizelgeler ve raporlar: {EVRAKLAR.length} evrak. Okul ve sınıf bilginizi bir kez yazın; gerisi hazır metinleriyle, bu yılın tarihleriyle gelsin.</p>
         <ul className="mt-5 flex flex-wrap gap-2">{DOSYA_KODLARI.map((k) => <li key={k}><Link href={`/ogretmen-evraklari#${k}`} className="flex min-h-11 items-center rounded-xl bg-card px-4 font-extrabold shadow-paper hover:shadow-lift" style={{ color: DOSYALAR[k].koyu }}>{DOSYALAR[k].ad}</Link></li>)}</ul><Link href="/ogretmen-evraklari" className="btn btn-1 mt-6 text-lg">Bütün evrakları görün</Link></div>
         <div className="relative mx-auto h-80 w-full max-w-md sm:h-96" aria-hidden>{[["gezi-dosyasi", "right-0 top-0 rotate-6"], ["rehberlik-raporu-1", "left-[24%] top-5 rotate-1"], ["veli-toplantisi-ikinci-donem", "left-0 top-12 -rotate-4"]].map(([s, c]) => <img key={s} src={`/evrak/${s}.webp`} alt="" loading="lazy" width={297} height={420} className={`absolute h-auto w-[52%] rounded-md shadow-lift ${c}`} />)}</div></div></section>

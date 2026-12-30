@@ -5,6 +5,7 @@ import { coverUrl } from "@/server/contents";
 import { cizimUrl } from "@/games/varlik";
 import { kapakCizimi, kapakSrc, kapakSrcSet } from "@/lib/kapak";
 import { kitBul, kitResmi } from "@/content/minik-atolye";
+import { MASAL_TURU, masalKapagi } from "@/content/masal";
 import { MATERIAL_TYPES, PRINTABLE } from "@/content/types";
 import { AGES, contentHref } from "@/lib/utils";
 import { paketKapagi } from "@/scene/tema-seti";
@@ -18,6 +19,7 @@ export function Cover({ c, big }: { c: Card; big?: boolean }) {
     <div className="relative grid aspect-[4/3] place-items-center overflow-hidden [grid-template:100%/100%]" style={{ background: c.cover.color ?? "#FDE9C9" }}>
       {c.cover_path ? <CoverImage src={kapakSrc(c.cover_path)} srcSet={kapakSrcSet(c.cover_path)} sizes={big ? "(min-width: 1024px) 46vw, 94vw" : "(min-width: 1280px) 300px, (min-width: 1024px) 31vw, (min-width: 640px) 46vw, 92vw"} ikinci={coverUrl(c.cover_path)} yedek={yedek} alt={c.title} fill hemen={big} />
         : kit ? <CoverImage src={kitResmi(kit, big ? "" : "-k")} yedek={yedek} alt={kit.alt} fill hemen={big} />
+        : c.material_type === MASAL_TURU && "masal" in c.cover ? <CoverImage src={masalKapagi(c.slug, big ? "" : "-k")} yedek={yedek} alt={`${c.title} masalının kapağı`} fill hemen={big} />
         : paket ? <CoverImage src={paket} yedek={yedek} alt={c.title} fill hemen={big} />
         : PRINTABLE.includes(c.material_type) ? <CoverImage src={`/api/onizleme/${c.id}`} yedek={yedek} alt={`${c.title} sayfa ön izlemesi`} color={c.cover.color} />
           : <ArtSvg art={art} className={big ? "h-[62%]" : "h-[66%]"} label={c.title} />}

@@ -1,6 +1,6 @@
 "use server";
 import { z } from "zod";
-import { MATERIAL_TYPES, SKILL_AREAS, STATUS } from "@/content/types";
+import { MATERIAL_TYPES, SKILL_AREAS, STATUS, type ContentBody } from "@/content/types";
 import { ART } from "@/scene/art";
 import { buildSheet, type SheetSpec } from "@/scene/sheets";
 import { designScene, designSchemas, sceneSchema, type DesignKind } from "@/scene/schema";
@@ -46,10 +46,10 @@ export async function saveContent(input: ContentInput): Promise<Result<{ id: str
   const sl = slug.safeParse(c.slug || slugify(c.title)); if (!sl.success) return issue(sl.error);
   let spec: SheetSpec | null; try { spec = parseSheet(sheet); } catch { return err("Sayfa tanımı (JSON) geçerli değil. Boş bırakabilir veya düzeltebilirsiniz."); }
   if (c.status === "yayinda" && (!c.age_groups.length || !c.summary)) return err("Yayınlamak için kısa açıklama ve en az bir yaş grubu gerekir.");
-  const s = await db(), prev = id ? (await s.from("contents").select("reviewed_by,reviewed_at").eq("id", id).maybeSingle()).data : null;
-  const row = { ...c, slug: sl.data, cover: { art, color }, reviewed_at: c.reviewed_by ? (prev?.reviewed_by === c.reviewed_by ? prev.reviewed_at : new Date().toISOString()) : null };
+  const s = await db(), prev = id ? (await s.from("contents").select("reviewed_by,reviewed_at,cover").eq("id", id).maybeSingle()).data : null;
+  const row = { ...c, slug: sl.data, cover: { ...(prev?.cover as object | undefined), art, color }, reviewed_at: c.reviewed_by ? (prev?.reviewed_by === c.reviewed_by ? prev.reviewed_at : new Date().toISOString()) : null };
   const r = id ? await s.from("contents").update(row).eq("id", id).select("id").maybeSingle() : await s.from("contents").insert(row).select("id").single(); if (r.error) return err(trError(r.error)); if (!r.data) return err("İçerik bulunamadı.");
-  const cid = r.data.id as string, clean = Object.fromEntries(Object.entries(body).filter(([, v]) => (Array.isArray(v) ? v.length : v)));
+  const cid = r.data.id as string, eski = id ? ((await s.from("content_details").select("body").eq("content_id", id).maybeSingle()).data?.body as ContentBody | undefined) : undefined, clean = { ...Object.fromEntries(Object.entries(body).filter(([, v]) => (Array.isArray(v) ? v.length : v))), /* Masal sayfaları bu formda yoktur; olduğu gibi korunur. */ ...(eski?.masal ? { masal: eski.masal } : {}) };
   const d = await s.from("content_details").upsert({ content_id: cid, body: clean, sheet: spec }, { onConflict: "content_id" }); if (d.error) return err(trError(d.error));
   return { ok: true, data: { id: cid } };
 }

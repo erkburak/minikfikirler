@@ -18,7 +18,7 @@ export function outcomesPdf(f: Flow, title: string, list: { code: string; title:
 }
 
 /** Yalnızca onaylı eşleştirme yazılır. */
-function maarifPdf(f: Flow, maarif: Approved | null, showAge: boolean) {
+export function maarifPdf(f: Flow, maarif: Approved | null, showAge: boolean) {
   if (!maarif) return; outcomesPdf(f, "Maarif Modeli öğrenme çıktıları ve süreç bileşenleri", maarif.outcomes, showAge);
   for (const k of ITEM_KINDS) f.section(KINDS[k], maarif.items.filter((x) => x.kind === k).map((x) => x.name).join(", "));
   f.gap(4); f.text(`Kaynak: ${versionLabel(maarif.version)}. Eşleştirme uzman tarafından onaylandı; Bakanlık onayı anlamına gelmez.`, { size: 8.5, color: "#8A8796" });

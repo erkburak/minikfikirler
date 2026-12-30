@@ -22,8 +22,8 @@ export const bekle = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms
 export const bitince = () => sira.then(() => {});
 let nesil = 0, kaynak: AudioBufferSourceNode | null = null, sira: Promise<unknown> = Promise.resolve();
 const canSpeak = () => typeof window !== "undefined" && "speechSynthesis" in window;
-function cihaz(t: string): Promise<boolean> {
-  if (!canSpeak()) return Promise.resolve(false); const v = speechSynthesis.getVoices().find((x) => x.lang.toLowerCase().startsWith("tr")), u = new SpeechSynthesisUtterance(t); u.lang = "tr-TR"; if (v) u.voice = v; u.rate = 0.88;
+function cihaz(t: string, hiz = 0.88): Promise<boolean> {
+  if (!canSpeak()) return Promise.resolve(false); const v = speechSynthesis.getVoices().find((x) => x.lang.toLowerCase().startsWith("tr")), u = new SpeechSynthesisUtterance(t); u.lang = "tr-TR"; if (v) u.voice = v; u.rate = hiz;
   return new Promise((ok) => { const son = setTimeout(() => ok(!!v), 1200 + t.length * 110); u.onend = u.onerror = () => { clearTimeout(son); ok(!!v); }; speechSynthesis.speak(u); });
 }
 /** Konuşmayı susturur; sıradaki sözler de iptal olur. */
@@ -47,6 +47,25 @@ export function soyle(t: string | string[], o: { sonra?: boolean; /** Kaydı yok
   sira = is.catch(() => false); return is;
 }
 
+// ───── Masal ─────
+/** Bu cihazda Türkçe okuyan bir ses var mı? Sesler geç yüklenebilir; değişince haber verilir. */
+export const turkceSes = () => canSpeak() && speechSynthesis.getVoices().some((x) => x.lang.toLowerCase().startsWith("tr"));
+export const sesListesi = (f: () => void) => { if (!canSpeak()) return () => {}; speechSynthesis.addEventListener?.("voiceschanged", f); return () => speechSynthesis.removeEventListener?.("voiceschanged", f); };
+/** Masal sayfasını `bas` cümlesinden başlayarak okur: kayıt varsa onu, yoksa cümle cümle cihazın sesini. `sus()` keser.
+ *  "sessiz": okuyacak ses bulunamadı, yazıyı öğretmen okur. */
+export async function masalOkut(o: { cumle: string[]; bas: number; kayit?: { url: string; isaret: number[] }; adim: (i: number) => void }): Promise<"bitti" | "kesildi" | "sessiz"> {
+  sus(); const ben = nesil; ctx(); await bekle(300); if (ben !== nesil) return "kesildi";
+  if (o.kayit) {
+    const b = await hazirla(o.kayit.url); if (ben !== nesil) return "kesildi"; const c = ctx(), im = o.kayit.isaret;
+    if (b && c) {
+      const s = c.createBufferSource(), z = Math.min((im[o.bas] ?? 0) / 1000, Math.max(0, b.duration - 0.1)), t0 = c.currentTime; let son = -1; s.buffer = b; s.connect(c.destination);
+      const bak = () => { const t = (c.currentTime - t0 + z) * 1000 + 60; let i = o.bas; while (i + 1 < im.length && im[i + 1] <= t) i++; if (i !== son) o.adim((son = i)); }; bak(); const sayac = setInterval(bak, 80);
+      await new Promise<void>((ok) => { s.onended = () => ok(); kaynak = s; s.start(0, z); }); clearInterval(sayac); if (kaynak === s) kaynak = null; return ben === nesil ? "bitti" : "kesildi";
+    }
+  }
+  let duyuldu = false; for (let i = o.bas; i < o.cumle.length; i++) { o.adim(i); const v = await cihaz(o.cumle[i], 0.84); if (ben !== nesil) return "kesildi"; duyuldu ||= v; if (!v) return "sessiz"; await bekle(160); if (ben !== nesil) return "kesildi"; }
+  return duyuldu ? "bitti" : "sessiz";
+}
 /** Tahta tınısı: kısa vuruş ve hafif üst ses. */
 function nota(f: number, t: number, g = 0.22, uz = 0.45, tur: OscillatorType = "sine") {
   const c = ctx(); if (!c) return; const t0 = c.currentTime + t;
