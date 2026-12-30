@@ -12,6 +12,7 @@ describe("kapaklar", () => {
     expect(kapakCizimi({ title: "Çiçeğin Uykusu" })).toBe("cicek"); expect(kapakCizimi({ title: "Kitabımı Seçiyorum" })).toBe("kitap");
     expect(kapakCizimi({ title: "Neşeli Çiftler Sepeti", tags: [], summary: "", skill_area: "Matematik" })).toBe("blok");
     expect(kapakCizimi({ title: "Aynı mı?", tags: ["elma"], skill_area: "Fen" })).toBe("elma"); expect(kapakCizimi({ title: "?" })).toBe("kitap");
+    expect(kapakCizimi({ title: "Neşeli Çiftler Sepeti", summary: "Çocuklar sepetteki çiftleri bulur.", skill_area: "Matematik" })).toBe("blok"); expect(kapakCizimi({ title: "Masal Saati", skill_area: "Türkçe" })).toBe("kitap"); expect(kapakCizimi({ title: "Masaları Kuralım" })).toBe("masa"); expect(kapakCizimi({ title: "Bulutlar Nereye Gider?" })).toBe("bulut");
     for (const alan of ["Türkçe", "Matematik", "Fen", "Sosyal", "Hareket ve Sağlık", "Sanat", "Müzik"]) expect(ART[kapakCizimi({ title: "?", skill_area: alan })]).toBeTruthy();
   });
   it("küçültülmüş adresleri verir, yabancı adresi açmaz", async () => {
