@@ -5,6 +5,7 @@ import { cumleler, duzMetin, FONLAR, harfSayisi, kelimeSayisi, SAHNE_BOY, SAHNE_
 import { MASALLAR } from "@/content/seed-masal";
 import { maarifOneri } from "@/content/oyun-maarif";
 import { CIZIMLER } from "@/server/oyun-cizim";
+import { ACIKLAMA_SINIRI, icerikMetni } from "@/lib/seo";
 import { masalOku } from "@/server/ai/ses";
 
 const resmi = JSON.parse(readFileSync("supabase/curriculum/okul-oncesi-2026.json", "utf8")) as { satirlar: Record<string, string>[] }, anahtarlar = new Set(CIZIMLER.map((c) => c.key)), seed = readFileSync("supabase/seed.sql", "utf8");
@@ -20,6 +21,7 @@ describe("masal metinleri", () => {
     for (const k of ["hedef", "rehber", "uyarlama", "gozlem", "fiziksel", "aile"] as const) expect(m.ek[k]?.length, k).toBeGreaterThan(0);
   });
   it("bütün çizimler listede var ve sahnenin içinde görünür", () => { for (const m of MASALLAR) for (const s of [{ zemin: m.kapak.z, resim: m.kapak.k }, ...m.masal.sayfalar]) { expect(anahtarlar.has(s.zemin), s.zemin).toBe(true); for (const k of s.resim) { expect(anahtarlar.has(k.a), `${m.slug}: ${k.a}`).toBe(true); expect(k.x).toBeGreaterThan(0); expect(k.x).toBeLessThan(SAHNE_EN); expect(k.y - k.b).toBeLessThan(SAHNE_BOY); expect(k.y).toBeGreaterThan(0); } } });
+  it("arama başlığı ve açıklaması masal olduğunu söyler", () => { for (const m of MASALLAR) { const s = icerikMetni({ title: m.title, summary: m.ozet, material_type: "masal", age_groups: m.yas, duration_min: 3, is_premium: !m.ucretsiz, has_pdf: true }, "hikayeler"); expect(s.baslik, m.slug).toMatch(/Masal/); expect(s.baslik).not.toMatch(/Etkinlik/); expect(s.aciklama).toContain("masal"); expect(s.aciklama, m.slug).not.toMatch(/…$/); expect(s.aciklama.length).toBeLessThanOrEqual(ACIKLAMA_SINIRI); } });
   it("kapak resimleri hazır", () => { for (const m of MASALLAR) for (const e of [".webp", "-k.webp", ".jpg"]) expect(existsSync(`public/masal/${m.slug}${e}`), m.slug + e).toBe(true); });
   it("yayımlanmadan, örnek işareti olmadan eklenir", () => { for (const m of MASALLAR) { const i = seed.indexOf(`select '${m.slug}',`); expect(i, m.slug).toBeGreaterThan(0); const s = seed.slice(i, seed.indexOf("on conflict", i)); expect(s).toContain("'yayina-hazir'"); expect(s).toContain(`,${!m.ucretsiz},false,false,`); } });
 });

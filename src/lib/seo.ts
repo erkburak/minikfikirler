@@ -41,6 +41,7 @@ export type SeoIcerik = { title: string; summary: string; material_type: string;
 const cumlede = (ad: string) => (/^(\d|Yerli Malı|Orman Haftası|Çocuk Hakları)/.test(ad) ? ad.replace(/ Etkinliği$/, " etkinliği") : ad.toLocaleLowerCase("tr"));
 /** Tek içerik: yöneticinin yazdığı SEO alanı varsa o, yoksa adı, türü ve yaşı ile kurulan metin. */
 export function icerikMetni(c: SeoIcerik, kategori?: string) {
+  if (c.material_type === "masal") return { baslik: c.seo_title ? seoBaslik(c.seo_title) : seoBaslik(`${c.title} – Okul Öncesi Sesli ve Resimli Masal`, `${c.title} – Okul Öncesi Sesli Masal`, `${c.title} – Sesli Masal`, c.title), aciklama: tamamla(c.seo_description || `${yasAraligi(c.age_groups)} için sesli masal. ${c.summary}`, c.has_pdf && (c.is_premium ? "Kitabı A4 PDF olarak yazdırılır." : "Kitabını ücretsiz üyelikle PDF indirin."), "Soruları ve etkinliği hazır.") };
   const ad = ICERIK_ADI[kategori ?? ""] ?? ICERIK_ADI[c.material_type] ?? "Etkinlik", kucuk = (s: string) => s.toLocaleLowerCase("tr"), gecer = kucuk(ad).split(" ").every((w) => kucuk(c.title).includes(w)), pdf = c.has_pdf ? " PDF" : "", yas = yasAraligi(c.age_groups);
   const baslik = c.seo_title ? seoBaslik(c.seo_title) : gecer ? seoBaslik(`${c.title} – Okul Öncesi${pdf}`, `${c.title} – Okul Öncesi`, c.title) : seoBaslik(`${c.title} – Okul Öncesi ${ad}${pdf}`, `${c.title} – Okul Öncesi ${ad}`, `${c.title} – ${ad}`, c.title);
   const indir = c.has_pdf && (c.is_premium ? "A4 PDF olarak yazdırılır." : "Ücretsiz üyelikle A4 PDF indirin, yazdırın.");
