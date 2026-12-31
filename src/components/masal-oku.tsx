@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ALargeSmall, BookOpen, ChevronLeft, ChevronRight, Drum, Eye, EyeOff, Hand, Music, Pause, Play, RotateCcw, Volume2, VolumeX, X } from "lucide-react";
 import { cumleler, FONLAR, masalKapagi, OKUMALAR, type Masal, type Okuma, type Sozcuk } from "@/content/masal";
 import { fonBaslat, type FonDuzeyi, type FonSesi } from "@/games/masal-fon";
-import { bekle, davulCal, hazirla, masalOkut, sesAc, sesListesi, sus, turkceSes } from "@/games/ses";
+import { bekle, davulCal, hazirla, masalOkut, sayfaCevir, sesAc, sesListesi, sus, turkceSes } from "@/games/ses";
 import { cx } from "@/lib/utils";
 import type { OynatSes } from "@/server/masal";
 import { MasalSahnesi, sahneResimleri } from "./masal-sahne";
@@ -32,12 +32,20 @@ function Cumle({ m, sozler, ac }: { m: string; sozler: Sozcuk[]; ac: (s: Sozcuk)
   return <>{m.split(/(\p{L}+)/u).map((p, i) => { const s = i % 2 ? sozler.find((x) => p.toLocaleLowerCase("tr").startsWith(x.kok)) : undefined; return s ? <button key={i} type="button" className="cursor-help font-extrabold text-nar-d underline decoration-dotted decoration-2 underline-offset-4" onClick={(e) => { e.stopPropagation(); ac(s); }}>{p}</button> : p; })}</>;
 }
 
+/** Masalın resimleri. Sayfa değişince eski sayfa kitap yaprağı gibi sola döner; geri gidince önceki sayfa soldan kapanır.
+ *  Yapraklar sayfa sırasıyla dizilir: yerleri değişmediği için çizimlerin kıpırtısı baştan başlamaz. */
+function Yapraklar({ sayfalar, sayfa, eski, bitti }: { sayfalar: Masal["sayfalar"]; sayfa: number; eski: number | null; bitti: () => void }) {
+  const l = [...new Set([sayfa, eski ?? sayfa])].filter((i) => sayfalar[i]).sort((a, b) => a - b), donen = l.length > 1 ? l[0] : -1;
+  return <div className="relative aspect-video [container-type:inline-size]">{l.map((i) => <div key={i} inert={i !== sayfa} onAnimationEnd={(e) => { if (e.target === e.currentTarget) bitti(); }} className={cx("absolute inset-0 rounded-2xl sm:rounded-[2rem]", i === donen && (i === sayfa ? "yaprak yaprak-gel" : "yaprak yaprak-git"))}><MasalSahnesi zemin={sayfalar[i].zemin} resim={sayfalar[i].resim} canli gecikme={0.3} alt={i === sayfa ? `${i + 1}. sayfanın resmi` : ""} className="h-full rounded-2xl shadow-lift sm:rounded-[2rem]" /></div>)}</div>;
+}
+
 function Okuyucu({ baslik, slug, masal: m, sesler, fiziksel, okuma, kapat }: Ayri & { okuma: Okuma; kapat: () => void }) {
   // sayfa: -1 giriş, 0..n-1 masal, n bitiş
-  const n = m.sayfalar.length, [sayfa, setSayfa] = useState(-1), [cumle, setCumle] = useState(-1), [oynar, setOynar] = useState(okuma !== "anlat"), [sesli, setSesli] = useState(true), [sor, setSor] = useState(false), [soz, setSoz] = useState<Sozcuk | null>(null), [yazi, setYazi] = useState(() => +oku("mf-masal-yazi", ["0", "1", "2"], "1")), [fon, setFon] = useState<FonDuzeyi>(() => oku("mf-masal-fon", ["kapali", "kisik", "orta"], "kisik")), [goster, setGoster] = useState(false), [sessiz, setSessiz] = useState(false), [trSes, setTrSes] = useState(true);
-  const kok = useRef<HTMLDivElement>(null), kaldigi = useRef(0), fonSes = useRef<FonSesi | null>(null), kapatRef = useRef(kapat), S = m.sayfalar[sayfa] as Masal["sayfalar"][number] | undefined, parcalar = useMemo(() => (S ? cumleler(S.metin) : []), [S]), anlat = okuma === "anlat", kayitli = Object.keys(sesler.sayfa).length > 0;
-  useEffect(() => { kapatRef.current = kapat; });
-  const git = useCallback((i: number) => { sus(); kaldigi.current = 0; setCumle(-1); setSor(false); setSoz(null); setGoster(false); setSayfa(Math.max(-1, Math.min(n, i))); }, [n]);
+  const n = m.sayfalar.length, [sayfa, setSayfa] = useState(-1), [cumle, setCumle] = useState(-1), [oynar, setOynar] = useState(okuma !== "anlat"), [sesli, setSesli] = useState(true), [sor, setSor] = useState(false), [soz, setSoz] = useState<Sozcuk | null>(null), [yazi, setYazi] = useState(() => +oku("mf-masal-yazi", ["0", "1", "2"], "1")), [fon, setFon] = useState<FonDuzeyi>(() => oku("mf-masal-fon", ["kapali", "kisik", "orta"], "kisik")), [goster, setGoster] = useState(false), [sessiz, setSessiz] = useState(false), [trSes, setTrSes] = useState(true), [eski, setEski] = useState<number | null>(null);
+  const kok = useRef<HTMLDivElement>(null), kaldigi = useRef(0), fonSes = useRef<FonSesi | null>(null), kapatRef = useRef(kapat), fonRef = useRef(fon), S = m.sayfalar[sayfa] as Masal["sayfalar"][number] | undefined, parcalar = useMemo(() => (S ? cumleler(S.metin) : []), [S]), anlat = okuma === "anlat", kayitli = Object.keys(sesler.sayfa).length > 0;
+  useEffect(() => { kapatRef.current = kapat; fonRef.current = fon; });
+  // Sayfa sesi arka plan düğmesine bağlıdır: öğretmen onu kapatınca yalnızca masal duyulur.
+  const git = useCallback((i: number) => { const y = Math.max(-1, Math.min(n, i)); sus(); kaldigi.current = 0; setCumle(-1); setSor(false); setSoz(null); setGoster(false); if (y === sayfa) return; if (fonRef.current !== "kapali") sayfaCevir(fonRef.current === "orta" ? 0.21 : 0.14); setEski(sayfa); setSayfa(y); }, [n, sayfa]);
   const devam = useCallback(() => { if (okuma === "konus" && S?.soru && !sor) { sus(); setSor(true); setCumle(-1); } else git(sayfa + 1); }, [S, git, okuma, sayfa, sor]);
 
   // Tam ekran, ekranın kararmaması ve arkadaki sayfanın kaymaması
@@ -54,7 +62,7 @@ function Okuyucu({ baslik, slug, masal: m, sesler, fiziksel, okuma, kapat }: Ayr
   useEffect(() => {
     if (!S || !oynar || anlat || sor || !sesli || soz) return; let canli = true; const k = sesler.sayfa[sayfa];
     void (async () => {
-      const r = await masalOkut({ cumle: parcalar.map((x) => x.m), bas: kaldigi.current, kayit: k && { url: sesAdresi(k.id), isaret: k.isaret }, adim: (i) => { if (canli) { kaldigi.current = i; setCumle(i); } } }); if (!canli || r === "kesildi") return;
+      const r = await masalOkut({ cumle: parcalar.map((x) => x.m), bas: kaldigi.current, kayit: k && { url: sesAdresi(k.id), isaret: k.isaret }, /* Önce sayfa çevrilir, sonra anlatım başlar. */ ara: kaldigi.current ? 300 : 650, adim: (i) => { if (canli) { kaldigi.current = i; setCumle(i); } } }); if (!canli || r === "kesildi") return;
       setCumle(-1); if (r === "sessiz") { setSessiz(true); setOynar(false); return; } kaldigi.current = 0; await bekle(okuma === "konus" && S.soru ? 500 : 1500); if (canli) devam();
     })();
     return () => { canli = false; sus(); };
@@ -79,8 +87,8 @@ function Okuyucu({ baslik, slug, masal: m, sesler, fiziksel, okuma, kapat }: Ayr
         {!anlat && !kayitli && <p className="mt-3 text-sm text-soft">{trSes ? "Masalı bu cihazın Türkçe sesi okur. İsterseniz sesi kapatıp siz okuyun." : "Bu cihazda Türkçe okuyan bir ses bulunamadı. Yazı ekranda; masalı siz okuyabilirsiniz."}</p>}</div></div>}
 
     {S && <div className={cx("grid min-h-0 flex-1 gap-3 px-3 sm:px-5 landscape:gap-6", anlat && !goster ? "place-items-center" : "content-start landscape:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] landscape:content-stretch landscape:items-center")}>
-      <div className={cx("mx-auto w-full", anlat && !goster ? "max-w-[calc((100dvh-10rem)*16/9)]" : "max-w-[calc(48dvh*16/9)] landscape:max-w-[calc((100dvh-9.5rem)*16/9)]")}><MasalSahnesi key={sayfa} zemin={S.zemin} resim={S.resim} canli alt={`${sayfa + 1}. sayfanın resmi`} className="rounded-2xl shadow-lift sm:rounded-[2rem]" /></div>
-      {(!anlat || goster) && <div className="min-h-0 overflow-y-auto landscape:max-h-full"><div className={cx("space-y-[.7em] py-2 leading-relaxed font-bold", YAZI[yazi])} aria-live="off">
+      <div className={cx("mx-auto w-full", anlat && !goster ? "max-w-[calc((100dvh-10rem)*16/9)]" : "max-w-[calc(48dvh*16/9)] landscape:max-w-[calc((100dvh-9.5rem)*16/9)]")}><Yapraklar sayfalar={m.sayfalar} sayfa={sayfa} eski={eski} bitti={() => setEski(null)} /></div>
+      {(!anlat || goster) && <div key={sayfa} className="yazi-gel min-h-0 overflow-y-auto landscape:max-h-full"><div className={cx("space-y-[.7em] py-2 leading-relaxed font-bold", YAZI[yazi])} aria-live="off">
         {[...new Set(parcalar.map((x) => x.satir))].map((satir) => <p key={satir}>{parcalar.map((x, i) => x.satir === satir && <span key={i} className={cx("rounded-lg box-decoration-clone transition-colors duration-300", x.koro ? "my-1 inline-block bg-gunes-l px-3 py-1.5 text-nar-d" : "", cumle === i && (x.koro ? "outline-3 outline-gunes" : "bg-deniz-l"))}>{x.koro && <span className="mr-2 inline-flex items-center gap-1 align-middle text-[.6em] font-extrabold text-soft"><Hand size="1.2em" />Hep birlikte</span>}<Cumle m={x.m} sozler={m.sozcukler} ac={setSoz} />{" "}</span>)}</p>)}</div></div>}</div>}
 
     {sayfa === n && <Bitis m={m} anlat={anlat} fiziksel={fiziksel} bastan={() => { setOynar(!anlat); git(-1); }} kapat={kapat} />}

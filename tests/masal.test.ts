@@ -7,6 +7,7 @@ import { maarifOneri } from "@/content/oyun-maarif";
 import { CIZIMLER } from "@/server/oyun-cizim";
 import { ACIKLAMA_SINIRI, icerikMetni } from "@/lib/seo";
 import { fonUret, masalOku, tekKanal } from "@/server/ai/ses";
+import { SAYFA_SN, sayfaHisirtisi } from "@/games/sayfa-sesi";
 
 const resmi = JSON.parse(readFileSync("supabase/curriculum/okul-oncesi-2026.json", "utf8")) as { satirlar: Record<string, string>[] }, anahtarlar = new Set(CIZIMLER.map((c) => c.key)), seed = readFileSync("supabase/seed.sql", "utf8");
 describe("masal metinleri", () => {
@@ -49,4 +50,11 @@ describe("ElevenLabs masal okuması", () => {
     const once = globalThis.fetch; try { for (const p of [tek, iki]) { globalThis.fetch = (async () => new Response(p.slice().buffer)) as typeof fetch; const r = await fonUret("k", "ortam", "rüzgâr"); expect(r.pcm).toHaveLength(n); let g = 0; for (let i = 1; i < n; i++) g += Math.abs(r.pcm[i] - r.pcm[i - 1]); let y = 0; for (const x of r.pcm) y += Math.abs(x); expect(g / y).toBeLessThan(0.1); } } finally { globalThis.fetch = once; }
   });
   it("bütün masallar Starter paketinin aylık harfine rahatça sığar", () => expect(MASALLAR.reduce((t, m) => t + harfSayisi(m.masal), 0)).toBeLessThan(30_000));
+});
+describe("sayfa çevirme sesi", () => {
+  // Aynı tohum hep aynı sesi verir; test rastlantıya kalmaz.
+  const rast = (a: number) => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }, rms = (d: Float32Array, a: number, b: number) => { let e = 0; for (let i = Math.floor(a * d.length); i < Math.floor(b * d.length); i++) e += d[i] ** 2; return Math.sqrt(e / ((b - a) * d.length)); };
+  it.each([16000, 44100, 48000])("%i Hz'te kısa, dengeli ve patlamasızdır", (hz) => {
+    for (let k = 1; k <= 6; k++) { const d = sayfaHisirtisi(hz, rast(k)); expect(d.length).toBe(Math.ceil(hz * SAYFA_SN)); expect(d.every((x) => Number.isFinite(x) && Math.abs(x) <= 1)).toBe(true); expect(rms(d, 0, 1)).toBeGreaterThan(0.12); expect(rms(d, 0, 1)).toBeLessThan(0.21); /* Yavaşça girer, sessizce biter */ expect(Math.abs(d[0])).toBeLessThan(0.02); expect(rms(d, 0, 0.05)).toBeLessThan(0.1); expect(d.at(-1)).toBeCloseTo(0, 5); expect(rms(d, 0.2, 0.6)).toBeGreaterThan(rms(d, 0.9, 1) * 3); }
+  });
 });

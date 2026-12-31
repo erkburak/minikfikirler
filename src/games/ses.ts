@@ -1,4 +1,5 @@
 /** Oyun sesleri (yalnızca tarayıcı): kayıtlı seslendirme, yedek cihaz sesi ve oyun efektleri. */
+import { sayfaHisirtisi } from "./sayfa-sesi";
 import { efektUrl, parca, sesUrl } from "./varlik";
 
 let ac: AudioContext | null = null;
@@ -51,10 +52,10 @@ export function soyle(t: string | string[], o: { sonra?: boolean; /** Kaydı yok
 /** Bu cihazda Türkçe okuyan bir ses var mı? Sesler geç yüklenebilir; değişince haber verilir. */
 export const turkceSes = () => canSpeak() && speechSynthesis.getVoices().some((x) => x.lang.toLowerCase().startsWith("tr"));
 export const sesListesi = (f: () => void) => { if (!canSpeak()) return () => {}; speechSynthesis.addEventListener?.("voiceschanged", f); return () => speechSynthesis.removeEventListener?.("voiceschanged", f); };
-/** Masal sayfasını `bas` cümlesinden başlayarak okur: kayıt varsa onu, yoksa cümle cümle cihazın sesini. `sus()` keser.
+/** Masal sayfasını `bas` cümlesinden başlayarak okur: kayıt varsa onu, yoksa cümle cümle cihazın sesini. `ara`: başlamadan önceki bekleyiş (ms). `sus()` keser.
  *  "sessiz": okuyacak ses bulunamadı, yazıyı öğretmen okur. */
-export async function masalOkut(o: { cumle: string[]; bas: number; kayit?: { url: string; isaret: number[] }; adim: (i: number) => void }): Promise<"bitti" | "kesildi" | "sessiz"> {
-  sus(); const ben = nesil; ctx(); await bekle(300); if (ben !== nesil) return "kesildi";
+export async function masalOkut(o: { cumle: string[]; bas: number; kayit?: { url: string; isaret: number[] }; ara?: number; adim: (i: number) => void }): Promise<"bitti" | "kesildi" | "sessiz"> {
+  sus(); const ben = nesil; ctx(); await bekle(o.ara ?? 300); if (ben !== nesil) return "kesildi";
   if (o.kayit) {
     const b = await hazirla(o.kayit.url); if (ben !== nesil) return "kesildi"; const c = ctx(), im = o.kayit.isaret;
     if (b && c) {
@@ -90,6 +91,17 @@ export function efekt(k: Efekt) {
 }
 /** Davul vuruşu: kalınlaşan kısa bir ses ve tokmağın tıkırtısı */
 export function davulCal(g = 0.7) { if (!acik) return; try { const c = ctx(); if (!c) return; vurus(c, c.destination, 165, 62, c.currentTime, g, 0.3); hisirti(0.04, 1900, 0.35); } catch { /* sessiz */ } }
+let yaprak: GainNode | null = null, sonYaprak = -1; const yapraklar: AudioBuffer[] = [];
+const yaprakUret = (c: AudioContext) => { const d = sayfaHisirtisi(c.sampleRate), b = c.createBuffer(1, d.length, c.sampleRate); b.copyToChannel(d, 0); yapraklar.push(b); };
+/** Kitap sayfası çevrilir. Anlatımdan belirgin biçimde kısıktır; art arda çevrilince sesler üst üste binmez.
+ *  Dört ayrı ses, sayfa dönüşünü takmasın diye çevirişlerden sonra birer birer üretilir ve sırayla çalınır. */
+export function sayfaCevir(g = 0.14) {
+  if (!acik) return;
+  try {
+    const c = ctx(); if (!c) return; yaprak?.gain.setTargetAtTime(0, c.currentTime, 0.02); if (!yapraklar.length) yaprakUret(c); if (yapraklar.length < 4) setTimeout(() => { if (yapraklar.length < 4) yaprakUret(c); }, 1500);
+    sonYaprak = (sonYaprak + 1) % yapraklar.length; const s = c.createBufferSource(), a = c.createGain(); s.buffer = yapraklar[sonYaprak]; a.gain.value = g; s.connect(a).connect(c.destination); yaprak = a; s.onended = () => { a.disconnect(); if (yaprak === a) yaprak = null; }; s.start();
+  } catch { /* sessiz */ }
+}
 /** Trampet: perde açılmadan önceki kısa bekleyiş */
 export function trampet(ms = 900) { if (!acik) return; for (let t = 0; t < ms; t += 62) setTimeout(() => { if (acik) hisirti(0.07, 1500, 0.1 + (0.32 * t) / ms); }, t); }
 
