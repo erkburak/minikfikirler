@@ -122,6 +122,15 @@ Resmî program `supabase/curriculum/okul-oncesi-2026.json` dosyasında, belge ad
 - Kapak, adım ve sayfa resimleri kalıbın kendisinden üretilir, yapay zekâ kullanılmaz: `node --experimental-strip-types scripts/atolye-resim.mjs [set]`. Kalıp değişince yeniden çalıştırın.
 - Minik'in sitedeki hâlleri yayındaki oyun çizimlerinden hazırlanır: `node --experimental-strip-types scripts/minik-resim.mjs`. Boyutları değişirse `src/components/minik.tsx` içindeki ölçüleri güncelleyin.
 
+## Boyama sayfaları
+
+`/boyama` altında yaşa, türe ve konuya göre 134 sayfa vardır. Çizgiler yapay zekâ çağrısı yapılmadan, sitenin kendi çizimlerinden ve vektör parçalardan üretilir.
+
+- Metinler `src/content/seed-boyama.ts`, sayfa tarifleri `scripts/boyama/sayfalar.mjs` içindedir. Üretim: `node --experimental-strip-types scripts/boyama/uret.mjs <çizim klasörü> [kod…]`. Çizgiyi `src/assets/boyama/<kod>.json`, tanıtım kartını `public/boyama/<kod>.jpg` olarak yazar.
+- Premium sayfanın büyük resmi `public` klasörüne yazılmaz; `/api/boyama/<id>` yetkiyi denetleyerek gösterir. Ücretsiz sayfanın `<kod>-s.webp` dosyası herkese açıktır.
+- Yeni sayfalar `yayina-hazir` eklenir; yönetici `/yonetim/boyama` ekranında resimlerine bakıp yayına alır.
+- PDF seçenekleri: tam sayfa, bir kâğıda iki, dört kâğıtlık dev boy, tek kâğıtlık öğretmen yönergesi. `/api/boyama/kitap` seçilen sayfalardan kapaklı kitap yapar.
+
 ## Oyun çizim ve sesleri
 
 Akıllı tahta oyunlarındaki çizimler, sahneler ve seslendirmeler `/yonetim/oyun-varliklari` sayfasında üretilir. Üretilen parça yönetici yayına alana kadar yalnızca yönetimde görünür; eski hâli silinmez, arşive geçer. Yayında çizim yoksa elle çizilmiş yedeği, yayında ses yoksa cihazın Türkçe sesi kullanılır.

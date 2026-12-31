@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Download, Gamepad2, Lock, MessageCircleQuestion, Palette } from "lucide-react";
+import { BoyamaIzgara } from "@/components/boyama";
+import { KitapCubugu } from "@/components/boyama-client";
 import { AddToPlan } from "@/components/content-client";
 import { Grid } from "@/components/content";
 import type { SP } from "@/components/explore";
@@ -20,6 +22,7 @@ import { getViewer } from "@/server/auth";
 import { favoriteIds, getThemes, temaSayilari } from "@/server/contents";
 import { gameFavIds } from "@/server/games";
 import { approvedFor } from "@/server/maarif";
+import { boyamaSirala } from "@/server/boyama";
 import { temaIcerikleri, temaOyunlari } from "@/server/tema";
 
 type P = { params: Promise<{ slug: string }>; searchParams: SP };
@@ -31,9 +34,9 @@ const noktala = (s: string) => (/[.?!…]$/.test(s) ? s : s + ".");
 export default async function Page({ params, searchParams }: P) {
   const t = await find(params); if (!t) notFound();
   const y = (await searchParams).yas, yas = typeof y === "string" && y in AGES ? y : undefined, s = temaSeti(t);
-  const [mm, { paket, body, resimli, diger }, favs, v, oyunlar, oyunFav, hepsi, sayilar] = await Promise.all([approvedFor("tema", t.id, yas), temaIcerikleri(t, yas), favoriteIds(), getViewer(), temaOyunlari(t), gameFavIds(), getThemes(), temaSayilari()]);
+  const [mm, { paket, body, resimli, boyama, diger }, favs, v, oyunlar, oyunFav, hepsi, sayilar] = await Promise.all([approvedFor("tema", t.id, yas), temaIcerikleri(t, yas), favoriteIds(), getViewer(), temaOyunlari(t), gameFavIds(), getThemes(), temaSayilari()]);
   const premium = !!v?.premium, signedIn = !!v, gunler = gunEtkinlikleri(resimli), benzer = hepsi.filter((x) => x.id !== t.id && x.is_published).sort((a, b) => +(temaSeti(b).grup === s.grup) - +(temaSeti(a).grup === s.grup)).slice(0, 4), tumu = `/etkinlikler/${t.slug}${yas ? `?yas=${yas}` : ""}`;
-  const bolum: [string, string][] = [["hazir-sayfalar", "Hazır sayfalar"], ["bes-gun", "Beş günlük akış"], ...(resimli.length ? [["etkinlikler", "Resimli etkinlikler"] as [string, string]] : []), ...(oyunlar.length ? [["oyunlar", "Oyunlar"] as [string, string]] : []), ["aile", "Aile ve hedefler"], ...(diger.length ? [["materyaller", "Diğer materyaller"] as [string, string]] : [])];
+  const bolum: [string, string][] = [["hazir-sayfalar", "Hazır sayfalar"], ["bes-gun", "Beş günlük akış"], ...(resimli.length ? [["etkinlikler", "Resimli etkinlikler"] as [string, string]] : []), ...(boyama.length ? [["boyama", "Boyama"] as [string, string]] : []), ...(oyunlar.length ? [["oyunlar", "Oyunlar"] as [string, string]] : []), ["aile", "Aile ve hedefler"], ...(diger.length ? [["materyaller", "Diğer materyaller"] as [string, string]] : [])];
   return (
     <div className="pb-8">
       <div style={{ background: t.color }}><div className="wrap py-8"><Crumbs items={[["Ana sayfa", "/"], ["Temalar", "/temalar"], [t.name]]} />
@@ -59,6 +62,7 @@ export default async function Page({ params, searchParams }: P) {
             </li>); })}</ol></section>
 
         {resimli.length > 0 && <section id="etkinlikler" className="mt-14 scroll-mt-24"><h2 className="mb-5 text-3xl">Resimli etkinlikler</h2><Grid items={resimli.slice(0, 12)} favs={favs} signedIn={signedIn} />{resimli.length > 12 && <p className="mt-5"><Link href={tumu} className="btn btn-2">Tümünü görün ({resimli.length})</Link></p>}</section>}
+        {boyama.length > 0 && <section id="boyama" className="mt-14 scroll-mt-24"><h2 className="mb-5 text-3xl">Boyama sayfaları</h2><BoyamaIzgara l={boyamaSirala(boyama).slice(0, 8)} premium={premium} />{boyama.length > 8 && <p className="mt-5"><Link href={`/etkinlikler/boyama?tema=${t.slug}${yas ? `&yas=${yas}` : ""}`} className="btn btn-2">Tümünü görün ({boyama.length})</Link></p>}</section>}
         {oyunlar.length > 0 && <section id="oyunlar" className="mt-14 scroll-mt-24"><h2 className="text-3xl">Akıllı tahtada sınıfça</h2><p className="mb-5 mt-1.5 text-soft">Temanın konularını birlikte tekrar eden oyunlar ve dikkat etkinlikleri.</p><GameGrid items={oyunlar} favs={oyunFav} signedIn={signedIn} /></section>}
 
         <section id="aile" className="mt-14 grid scroll-mt-24 gap-5 lg:grid-cols-2">
@@ -68,6 +72,7 @@ export default async function Page({ params, searchParams }: P) {
 
         {diger.length > 0 && <section id="materyaller" className="mt-14 scroll-mt-24"><div className="mb-5 flex flex-wrap items-end justify-between gap-3"><h2 className="text-3xl">Bu temaya uyan diğer materyaller</h2>{paket && body && <AddToPlan id={paket.id} title={paket.title} signedIn={signedIn} label="Günlük plana ekle" />}</div><Grid items={diger.slice(0, 8)} favs={favs} signedIn={signedIn} />{diger.length > 8 && <p className="mt-5"><Link href={tumu} className="btn btn-2">Tümünü görün ({diger.length})</Link></p>}</section>}
         {benzer.length > 0 && <section className="mt-14"><h2 className="text-3xl">Sırada hangi tema var?</h2><div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">{benzer.map((x) => <TemaKarti key={x.id} t={x} sayi={sayilar.get(x.id)} />)}</div></section>}
+        <KitapCubugu girisli={signedIn} />
       </div>
     </div>
   );

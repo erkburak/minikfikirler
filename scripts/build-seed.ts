@@ -1,4 +1,7 @@
 // Başlangıç kütüphanesini supabase/seed.sql dosyasına yazar. Çalıştırma: npm run seed:build
+import { BOYAMA_TURU } from "../src/content/boyama.ts";
+import { BOYAMALAR } from "../src/content/seed-boyama.ts";
+import { SAYFALAR } from "./boyama/sayfalar.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import { CATEGORIES } from "../src/content/taxonomy.ts";
 import { THEMES } from "../src/content/seed-themes.ts";
@@ -67,6 +70,13 @@ MASALLAR.forEach((m) => {
 select ${[m.slug, m.title, m.ozet].map(q).join(",")},(select id from public.content_categories where slug='hikayeler'),(select id from public.theme_packages where slug=${q(m.tema)}),${q(m.tema ? "hikaye" : undefined)},'Türkçe',${q(MASAL_TURU)},${arr(m.yas)},${arr(m.etiket)},${okumaDakikasi(m.masal)},${!m.ucretsiz},false,false,'yayina-hazir',${js({ art: m.art, color: m.renk, masal: m.kapak })},'minikfikirler içerik ekibi',${q(m.masal.tur === "halk" ? "Eski bir halk anlatısının özgün yeniden yazımı. Metin ve resimler sınıf içi kullanım içindir; yeniden satılamaz ve toplu dağıtılamaz." : "Özgün metin ve resimler. Sınıf içi kullanım içindir; yeniden satılamaz ve toplu dağıtılamaz.")}
 on conflict (slug) do nothing returning id) insert into public.content_details (content_id,body) select id,${js({ ...m.ek, sorular: m.masal.sonra, masal: m.masal })} from n;`);
 });
+// Boyama sayfaları da yayımlanmadan eklenir: yönetici resimleriyle inceler ve yayına kendisi alır.
+BOYAMALAR.forEach((b) => {
+  const s = (SAYFALAR as Record<string, { yas: string; tur: string; d?: number }>)[b.kod]; if (!s || s.yas !== b.yas || s.tur !== b.tur) throw new Error("Boyama sayfası eşleşmiyor: " + b.kod); if (seen.has(b.slug)) throw new Error("Yinelenen slug: " + b.slug); seen.add(b.slug); if (!themeColor[b.tema]) throw new Error("Tema yok: " + b.slug);
+  o.push(`with n as (insert into public.contents (slug,title,summary,category_id,theme_id,theme_section,skill_area,material_type,age_groups,tags,duration_min,is_premium,is_featured,is_demo,status,cover,prepared_by,license_note)
+select ${[b.slug, b.title, b.ozet].map(q).join(",")},(select id from public.content_categories where slug='boyama'),(select id from public.theme_packages where slug=${q(b.tema)}),'sanat',${q(b.alan)},${q(BOYAMA_TURU)},${arr([b.yas])},${arr(b.etiket)},${b.dk},${!b.ucretsiz},false,false,'yayina-hazir',${js({ color: themeColor[b.tema], boyama: { kod: b.kod, tur: b.tur, ...(s.d ? { d: 1 } : {}), ...(b.ucretsiz ? { s: 1 } : {}) } })},'minikfikirler içerik ekibi','Özgün tasarım, metin ve çizim. Sınıf içi kullanım içindir; yeniden satılamaz ve toplu dağıtılamaz.'
+on conflict (slug) do nothing returning id) insert into public.content_details (content_id,body) select id,${js(b.body)} from n;`);
+});
 // Daha önce kurulmuş örnek kayıtlara yalnızca eksik alanlar eklenir; var olan metne dokunulmaz.
 LIB.filter((c) => c.sheet && EK[c.sheet.g]).forEach((c) => o.push(`update public.content_details d set body = ${js(EK[c.sheet!.g])} || d.body from public.contents c where c.id = d.content_id and c.slug = ${q(c.slug)} and c.is_demo and not d.body ? 'fiziksel';`));
 o.push(`insert into public.membership_plans (slug,name,description,price_kurus,interval_months) values ('aylik','Premium Aylık','Tüm içerik ve araçlara 1 ay erişim',9900,1) on conflict do nothing;`);
@@ -84,8 +94,8 @@ settings.forEach(([k, v, p]) => o.push(`insert into public.system_settings (key,
 const mm = JSON.parse(readFileSync("supabase/curriculum/okul-oncesi-2026.json", "utf8")) as { surum: Record<string, string>; satirlar: object[] }, s = mm.surum;
 o.push(`insert into public.curriculum_versions (name,version,source_url,document_url,document_name,document_sha256,publication_date,accessed_at,notes) values (${[s.ad, s.surum, s.kaynak_url, s.belge_url, s.belge_adi, s.belge_sha256, s.yayin_tarihi, s.erisim_tarihi, s.notlar].map(q).join(",")}) on conflict do nothing;`);
 o.push(`select public.curriculum_apply(v.id, ${js(mm.satirlar)}) from public.curriculum_versions v where v.name=${q(s.ad)} and v.version=${q(s.surum)} and v.status='taslak' and not exists (select 1 from public.curriculum_domains d where d.curriculum_version_id=v.id);`);
-// Oyun ve masalların program eşleştirme önerileri: yalnızca hiç eşleştirmesi olmayana, "uzman incelemesinde" durumunda eklenir. Bir kodu bile sürümde bulunmayan öneri hiç eklenmez.
-const oneriler = [...OYUN_ONERILERI.map((x) => ({ ...x, icerik: false })), ...MASALLAR.map((m) => ({ slug: m.slug, ...maarifOneri(m.maarif), icerik: true }))];
+// Oyun, masal ve boyama sayfalarının program eşleştirme önerileri: yalnızca hiç eşleştirmesi olmayana, "uzman incelemesinde" durumunda eklenir. Bir kodu bile sürümde bulunmayan öneri hiç eklenmez.
+const oneriler = [...OYUN_ONERILERI.map((x) => ({ ...x, icerik: false })), ...MASALLAR.map((m) => ({ slug: m.slug, ...maarifOneri(m.maarif), icerik: true })), ...BOYAMALAR.map((b) => ({ slug: b.slug, ...maarifOneri(b.maarif), icerik: true }))];
 o.push(`do $mf$ declare r record; sid uuid; n integer; begin
   for r in select v.id as ver, ct.id as cid, x.* from public.curriculum_versions v cross join jsonb_to_recordset(${js(oneriler)}) as x(slug text, bilesen jsonb, oge jsonb, neden text, icerik boolean) left join public.interactive_games g on not x.icerik and g.slug = x.slug left join public.contents ct on x.icerik and ct.slug = x.slug
     where v.name = ${q(s.ad)} and v.version = ${q(s.surum)} and v.status <> 'arsiv' and (g.id is not null or ct.id is not null) and not exists (select 1 from public.content_curriculum_sets c where c.curriculum_version_id = v.id and case when x.icerik then c.content_id = ct.id else c.game_slug = x.slug end) loop
@@ -100,4 +110,4 @@ o.push(`do $mf$ declare r record; sid uuid; n integer; begin
 end $mf$;`);
 o.push("commit;", "");
 writeFileSync("supabase/seed.sql", o.join("\n"));
-console.log(`${all.length} içerik, ${MINIK_ATOLYE.length} atölye seti, ${MASALLAR.length} masal, ${THEMES.length} tema, ${GAMES.length} oyun, ${LAB_SEED.length} laboratuvar etkinliği, ${mm.satirlar.length} resmî program satırı, ${oneriler.length} eşleştirme önerisi`);
+console.log(`${all.length} içerik, ${MINIK_ATOLYE.length} atölye seti, ${MASALLAR.length} masal, ${BOYAMALAR.length} boyama sayfası, ${THEMES.length} tema, ${GAMES.length} oyun, ${LAB_SEED.length} laboratuvar etkinliği, ${mm.satirlar.length} resmî program satırı, ${oneriler.length} eşleştirme önerisi`);

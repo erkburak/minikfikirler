@@ -6,7 +6,9 @@ import { approvedFor } from "@/server/maarif";
 import { masalPdf } from "@/server/masal-pdf";
 import { db } from "@/server/supabase";
 import { rateLimit } from "@/server/system";
+import { BOYAMA_TURU } from "@/content/boyama";
 import { surumOku } from "@/scene/atolye";
+import { boyamaPdf } from "@/server/boyama";
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -28,6 +30,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     return NextResponse.redirect(data.signedUrl, { headers: { "Cache-Control": "no-store" } });
   }
   const uygun = await approvedFor("icerik", id, c.age_groups.length === 1 ? c.age_groups[0] : undefined);
+  if (c.material_type === BOYAMA_TURU) {
+    const q = req.nextUrl.searchParams, r = q.get("rehber"), o = { sb: bw, iki: q.has("iki"), dev: q.has("buyuk"), rehber: r === "yalniz" ? ("yalniz" as const) : r === null ? undefined : ("hepsi" as const) }, b = await boyamaPdf(c, d.body, uygun, o);
+    if (!b) return pdfError(404, "Boyama sayfası bulunamadı", "Bu sayfanın çizimi kaldırılmış olabilir.", ["Boyama sayfalarına dön", "/boyama"]);
+    return pdfResponse(b, c.slug + (r === "yalniz" ? "-yonerge" : o.dev ? "-buyuk-boy" : o.iki ? "-iki-sayfa" : "") + (bw ? "-siyah-beyaz" : ""), inline);
+  }
   if (d.body.masal) return pdfResponse(await masalPdf(c, d.body.masal, d.body, bw, uygun), c.slug + (bw ? "-siyah-beyaz" : ""), inline);
   return pdfResponse(await contentPdf(c, d.body, d.sheet, bw, uygun, big, surum), c.slug + (surum ? `-${surum}` : "") + (big ? "-buyuk-boy" : "") + (bw ? "-siyah-beyaz" : ""), inline);
 }

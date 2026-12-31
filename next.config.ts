@@ -16,7 +16,7 @@ const csp = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  outputFileTracingIncludes: { "/api/**": ["./src/assets/fonts/*.ttf"] },
+  outputFileTracingIncludes: { "/api/**": ["./src/assets/fonts/*.ttf", "./src/assets/boyama/*.json"] },
   experimental: { serverActions: { bodySizeLimit: "4mb" } },
   serverExternalPackages: ["unpdf"],
   turbopack: { root: import.meta.dirname, rules: { "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" } } },

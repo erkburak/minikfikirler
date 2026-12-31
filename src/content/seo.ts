@@ -6,7 +6,7 @@ export type SeoMetni = [h1: string, baslik: string, aciklama: string];
 export const KATEGORI_SEO: Record<string, SeoMetni> = {
   // Çalışma sayfaları
   "yazdirilabilir-etkinlikler": ["Okul Öncesi Çalışma Sayfaları", "Okul Öncesi Çalışma Sayfaları PDF", "Okul öncesi çalışma sayfaları: boyama, çizgi çalışması, eşleştirme, örüntü, sayı ve kes yapıştır. A4 PDF indirin, renkli veya siyah-beyaz yazdırın."],
-  boyama: ["Okul Öncesi Boyama Sayfaları", "Okul Öncesi Boyama Sayfaları PDF", "3-6 yaş için geniş alanlı, kalın çizgili okul öncesi boyama sayfaları. PDF indirip yazdırın veya dilediğiniz çizimle kendi boyama sayfanızı hazırlayın."],
+  boyama: ["Okul Öncesi Boyama Etkinlikleri", "Okul Öncesi Boyama Etkinlikleri ve Kâğıtları", "Okul öncesi boyama etkinlikleri ve boyama kâğıtları. Hazır sayfaları PDF indirip yazdırın veya dilediğiniz çizimle kendi boyama sayfanızı hazırlayın."],
   eslestirme: ["Okul Öncesi Eşleştirme Etkinlikleri", "Okul Öncesi Eşleştirme Etkinlikleri PDF", "Aynı, benzer ve ilişkili görselleri buluşturan okul öncesi eşleştirme çalışmaları. 3-6 yaş için hazır çalışma sayfalarını PDF indirin, yazdırın."],
   "kes-yapistir": ["Okul Öncesi Kes Yapıştır Etkinlikleri", "Okul Öncesi Kes Yapıştır Etkinlikleri PDF", "Makas becerisini gruplama ve sıralamayla birleştiren okul öncesi kes yapıştır etkinlikleri. Kesme çizgili sayfaları PDF indirin, sınıfta uygulayın."],
   labirent: ["Okul Öncesi Labirent Etkinlikleri", "Okul Öncesi Labirent Etkinlikleri PDF", "Yol bulmalı okul öncesi labirent çalışmaları. Çocuklar çıkışı ararken plan yapar, dikkatini toplar ve kalem kontrolünü geliştirir. PDF indirin."],
@@ -196,6 +196,7 @@ export const LAB_SEO: Record<string, SeoMetni> = {
 /** Bölüm ana sayfaları ve bilgi sayfaları: yol → [H1, başlık, açıklama] */
 export const SAYFA_SEO = {
   "/etkinlikler": ["Okul Öncesi Etkinlikleri", "Okul Öncesi Etkinlikleri PDF: 3-6 Yaş", "Okul öncesi etkinlikleri: boyama, çalışma sayfası, sanat, oyun, hikâye ve drama. 3-4, 4-5 ve 5-6 yaşa göre süzün, PDF indirin, planınıza ekleyin."],
+  "/boyama": ["Okul Öncesi Boyama Sayfaları", "Okul Öncesi Boyama Sayfaları PDF: 3-6 Yaş", "Okul öncesi boyama sayfaları: 3-4, 4-5 ve 5-6 yaş için hayvanlar, mevsimler, sayıyla boyama, mandala ve simetri. A4 PDF indirin, boyama kitabı yapın."],
   "/minik-atolye": ["Kalıplı Okul Öncesi Sanat Etkinlikleri", "Okul Öncesi Kalıplı Sanat Etkinlikleri PDF", "Kar küresi, mevsim çarkı, duyu organları, hayvan taçları ve daha fazlası: kalıplı okul öncesi sanat etkinlikleri. Adımları resimli, A4 PDF hazır."],
   "/masallar": ["Okul Öncesi Masallar", "Okul Öncesi Masallar: Resimli ve Sesli", "3-6 yaş için resimli, sesli okunan okul öncesi masalları. Akıllı tahtada tam ekran açın, durup konuşun; masal kitabını ve öğretmen rehberini PDF alın."],
   "/okul-oncesi-etkinlikleri": ["Uzman Onaylı Okul Öncesi Etkinlikleri", "Uzman Onaylı Okul Öncesi Etkinlik Örnekleri", "Uzman incelemesinden geçmiş okul öncesi etkinlik örnekleri. Fen, matematik, sanat, drama ve duyusal etkinlikler; adımları, soruları ve PDF'iyle hazır."],

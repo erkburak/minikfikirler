@@ -21,6 +21,8 @@ import { MaarifCard } from "@/components/maarif";
 import { UsageGuide } from "@/components/atolye";
 import { KitSayfasi } from "@/components/minik-atolye";
 import { kitBul } from "@/content/minik-atolye";
+import { BoyamaSayfasi } from "@/components/boyama";
+import { BOYAMA_TURU, boyamaBul, boyamaKarti } from "@/content/boyama";
 import { MasalSayfasi } from "@/components/masal";
 import { MASAL_TURU } from "@/content/masal";
 import { visualUrl } from "@/lib/activity";
@@ -28,7 +30,7 @@ import { icerikMetni, seo } from "@/lib/seo";
 import { AGES, contentHref, fmtDate, siteUrl } from "@/lib/utils";
 
 /** Paylaşım görseli: kapak varsa kapak, yazdırılabilir sayfada 1200×630 ön izleme. */
-const icerikResmi = (c: Content) => (c.cover_path ? { url: coverUrl(c.cover_path), alt: c.title } : kitBul(c) ? { url: `/atolye/${c.slug}.jpg`, width: 1200, height: 630, alt: kitBul(c)!.alt } : masalKapakBilgisi(c) ? { url: `/masal/${c.slug}.jpg`, width: 1200, height: 630, alt: `${c.title} masalının kapağı` } : PRINTABLE.includes(c.material_type) ? { url: `/api/onizleme/${c.id}?paylas=1`, width: 1200, height: 630, alt: `${c.title} sayfa ön izlemesi` } : undefined);
+const icerikResmi = (c: Content) => (c.cover_path ? { url: coverUrl(c.cover_path), alt: c.title } : kitBul(c) ? { url: `/atolye/${c.slug}.jpg`, width: 1200, height: 630, alt: kitBul(c)!.alt } : boyamaBul(c) ? { url: boyamaKarti(boyamaBul(c)!.kod), width: 640, height: 480, alt: `${c.title}: çizgili sayfa ve boyanmış örneği` } : masalKapakBilgisi(c) ? { url: `/masal/${c.slug}.jpg`, width: 1200, height: 630, alt: `${c.title} masalının kapağı` } : PRINTABLE.includes(c.material_type) ? { url: `/api/onizleme/${c.id}?paylas=1`, width: 1200, height: 630, alt: `${c.title} sayfa ön izlemesi` } : undefined);
 export async function contentMetadata(slug: string): Promise<Metadata> {
   const c = await getContent(slug); if (!c) return {};
   const cat = (await getCategories()).find((x) => x.id === c.category_id);
@@ -39,9 +41,10 @@ const List = ({ t, a, num }: { t: string; a?: string[]; num?: boolean }) => !a?.
 const P = ({ t, x }: { t: string; x?: string }) => (x ? <section className="mt-7"><h2 className="text-xl">{t}</h2><p className="mt-1.5 whitespace-pre-line">{x}</p></section> : null);
 export async function ContentPage({ slug, studio }: { slug: string; studio: boolean }) {
   const c = await getContent(slug); if (!c) notFound(); if ((c.origin === "studyo") !== studio) permanentRedirect(contentHref(c));
-  const [d, v, cats, themes, favs, fw, relTheme, state] = await Promise.all([getDetails(c.id), getViewer(), getCategories(), getThemes(), favoriteIds(), approvedFor("icerik", c.id, c.age_groups.length === 1 ? c.age_groups[0] : undefined), listContents({ limit: 4, notId: c.id, ...(c.theme_id ? { themeId: c.theme_id } : { alan: c.skill_area ?? undefined }) }), mappingState("icerik", c.id)]);
+  const [d, v, cats, themes, favs, fw, relTheme, state] = await Promise.all([getDetails(c.id), getViewer(), getCategories(), getThemes(), favoriteIds(), approvedFor("icerik", c.id, c.age_groups.length === 1 ? c.age_groups[0] : undefined), listContents({ limit: 4, notId: c.id, haricTur: [BOYAMA_TURU], ...(c.theme_id ? { themeId: c.theme_id } : { alan: c.skill_area ?? undefined }) }), mappingState("icerik", c.id)]);
   if (v?.profile.status === "active") { const { error } = await (await db()).from("content_views").upsert({ content_id: c.id, viewed_at: new Date().toISOString() }, { onConflict: "user_id,content_id" }); if (error) console.error("[görüntüleme]", error.message); }
   const kit = kitBul(c); if (kit) return <KitSayfasi c={c} kit={kit} b={d?.body} v={v} fav={favs.has(c.id)} maarif={fw} theme={themes.find((t) => t.id === c.theme_id)} />;
+  const boya = boyamaBul(c); if (boya) return <BoyamaSayfasi c={c} k={boya} b={d?.body} v={v} fav={favs.has(c.id)} maarif={fw} theme={themes.find((t) => t.id === c.theme_id)} />;
   if (c.material_type === MASAL_TURU && masalKapakBilgisi(c)) return <MasalSayfasi c={c} b={d?.body} v={v} fav={favs.has(c.id)} maarif={fw} theme={themes.find((t) => t.id === c.theme_id)} />;
   const cat = cats.find((x) => x.id === c.category_id)!, theme = themes.find((t) => t.id === c.theme_id), printable = PRINTABLE.includes(c.material_type), top = cats.find((x) => x.id === cat.parent_id) ?? cat, b = d?.body, scene = d?.sheet ? buildSheet(d.sheet, c.title) : null, prose = ["hikaye", "tekerleme", "parmak-oyunu", "bilmece", "aile"].includes(c.material_type);
   const near = printable ? (await listContents({ limit: 4, notId: c.id, kategori: cat.slug })).items : [], more = printable && near.length < 4 ? (await listContents({ limit: 8, notId: c.id, kategori: top.slug })).items.filter((x) => !near.some((y) => y.id === x.id)) : [], similar = [...near, ...more].slice(0, 4), rel = { items: relTheme.items.filter((x) => !similar.some((y) => y.id === x.id)) };

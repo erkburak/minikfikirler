@@ -116,7 +116,8 @@ const M = 48, W = 595 - M * 2, BOTTOM = 64;
 /** Akan metinli A4 belge: plan, evrak, hikâye ve öğretmen yönergeleri. */
 export class Flow {
   page!: PDFPage; y = 0; private first: number;
-  constructor(readonly pdf: Pdf, readonly opt: { header?: string; footer?: string; landscape?: boolean } = {}) { this.first = pdf.doc.getPageCount(); this.next(); }
+  constructor(readonly pdf: Pdf, readonly opt: { header?: string; footer?: string; landscape?: boolean; /** 1'den küçükse yazı ve aralıklar sıkışır (tek kâğıda sığması istenen yönergeler) */ olcek?: number } = {}) { this.first = pdf.doc.getPageCount(); this.next(); }
+  private get k() { return this.opt.olcek ?? 1; }
   get width() { return this.opt.landscape ? 842 - M * 2 : W; }
   next() {
     this.page = this.pdf.doc.addPage(this.opt.landscape ? [842, 595] : [595, 842]);
@@ -125,7 +126,7 @@ export class Flow {
   need(h: number) { if (this.y - h < BOTTOM) this.next(); }
   gap(h: number) { this.y -= h; }
   text(t: string, o: { size?: number; bold?: boolean; color?: string; x?: number; w?: number; align?: "left" | "center" } = {}) {
-    const size = o.size ?? 10.5, x = o.x ?? 0, w = o.w ?? this.width - x;
+    const size = o.size ?? 10.5 * this.k, x = o.x ?? 0, w = o.w ?? this.width - x;
     for (const line of wrap(t, size, w, o.bold)) {
       this.need(size * LINE); this.y -= size * LINE;
       if (line) this.page.drawText(line, { x: M + x + (o.align === "center" ? (w - textWidth(line, size, o.bold)) / 2 : 0), y: this.y + size * 0.28, size, font: o.bold ? this.pdf.b : this.pdf.n, color: color(o.color) });
@@ -138,12 +139,12 @@ export class Flow {
     if (sub) this.text(sub, { size: 10, color: "#6F6C7D", w });
     this.gap(8); this.page.drawRectangle({ x: M, y: this.y, width: this.width, height: 2, color: color("#E8894A") }); this.gap(8);
   }
-  heading(t: string) { this.need(46); this.gap(9); this.text(t, { size: 12.5, bold: true, color: "#B4552D" }); this.gap(2); }
+  heading(t: string) { const k = this.k; this.need(46 * k); this.gap(9 * k * k); this.text(t, { size: 12.5 * k, bold: true, color: "#B4552D" }); this.gap(2 * k * k); }
   bullets(items: string[], numbered = false) {
     items.filter((s) => s.trim()).forEach((s, i) => {
       this.need(15); const y = this.y;
-      this.page.drawText(numbered ? `${i + 1}.` : "•", { x: M + 3, y: y - 10.5, size: 10.5, font: this.pdf.b, color: color("#B4552D") });
-      this.text(s, { x: 20 }); this.gap(2);
+      this.page.drawText(numbered ? `${i + 1}.` : "•", { x: M + 3, y: y - 10.5 * this.k, size: 10.5 * this.k, font: this.pdf.b, color: color("#B4552D") });
+      this.text(s, { x: 20 }); this.gap(2 * this.k * this.k);
     });
   }
   section(t: string, body?: string) { if (body?.trim()) { this.heading(t); this.text(body.trim()); } }
