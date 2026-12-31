@@ -9,6 +9,7 @@ import { cx } from "@/lib/utils";
 import type { OynatSes } from "@/server/masal";
 import { MasalSahnesi, sahneResimleri } from "./masal-sahne";
 import { Minik } from "./minik";
+import { SessizNotu } from "./sessiz-notu";
 
 const SIMGE = { dinle: <BookOpen />, konus: <Hand />, anlat: <Eye /> } as const, RENK = { dinle: "bg-deniz-l", konus: "bg-gunes-l", anlat: "bg-yaprak-l" } as const;
 const YAZI = ["text-[clamp(1.05rem,2.3vmin,1.7rem)]", "text-[clamp(1.2rem,3.1vmin,2.4rem)]", "text-[clamp(1.4rem,3.9vmin,3.1rem)]"], sesAdresi = (id: string) => `/api/masal-ses/${id}`;
@@ -73,6 +74,7 @@ function Okuyucu({ baslik, slug, masal: m, sesler, fiziksel, okuma, kapat }: Ayr
     {sayfa === -1 && <div className="grid min-h-0 flex-1 items-center gap-5 overflow-y-auto px-4 pb-6 sm:px-10 landscape:grid-cols-[1.25fr_1fr] lg:gap-10"><img src={masalKapagi(slug)} alt={`${baslik} masalının kapağı`} className="mx-auto max-h-[46dvh] w-auto max-w-full rounded-3xl shadow-lift landscape:max-h-[74dvh]" />
       <div className="mx-auto w-full max-w-xl 2xl:max-w-2xl"><div className="flex items-end gap-3"><Minik d={anlat ? "goster" : "dusun"} hemen className="h-20 sm:h-28 [@media(max-height:500px)]:h-12" /><h2 className="pb-1 text-2xl sm:text-4xl [@media(max-height:500px)]:text-xl">{anlat ? "Bu kez masalcı sizsiniz" : "Önce kapağa bakalım"}</h2></div>
         {anlat ? <p className="mt-4 text-lg sm:text-2xl [@media(max-height:500px)]:mt-2 [@media(max-height:500px)]:text-base">Yazı ve ses gizli. Her resimde bir çocuk masalı sürdürsün; takılırsanız ipucu sorusu altta.</p> : <ul className="mt-4 space-y-3 [@media(max-height:500px)]:mt-2 [@media(max-height:500px)]:space-y-2">{m.once.map((x) => <li key={x} className="rounded-2xl bg-gunes-l px-4 py-3 text-lg leading-snug font-bold sm:text-2xl 2xl:px-6 2xl:py-4 2xl:text-3xl [@media(max-height:500px)]:py-2 [@media(max-height:500px)]:text-base">{x}</li>)}</ul>}
+        {!anlat && <SessizNotu className="mt-4 [@media(max-height:500px)]:mt-2" />}
         <button type="button" onClick={basla} className="btn btn-1 mt-6 min-h-16 w-full px-8 text-xl sm:w-auto sm:text-2xl [@media(max-height:500px)]:mt-3 [@media(max-height:500px)]:min-h-12 [@media(max-height:500px)]:text-lg"><Play />{anlat ? "Anlatmaya başlayalım" : "Masalı başlat"}</button>
         {!anlat && !kayitli && <p className="mt-3 text-sm text-soft">{trSes ? "Masalı bu cihazın Türkçe sesi okur. İsterseniz sesi kapatıp siz okuyun." : "Bu cihazda Türkçe okuyan bir ses bulunamadı. Yazı ekranda; masalı siz okuyabilirsiniz."}</p>}</div></div>}
 

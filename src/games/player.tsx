@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Pause, Play, RotateCcw, Volume2, VolumeX, X } from "lucide-react";
+import { SessizNotu } from "@/components/sessiz-notu";
 import { ArtSvg } from "@/components/ui";
 import { AGES, cx } from "@/lib/utils";
 import { customRounds, type CustomData, type CustomKind } from "./custom";
@@ -90,6 +91,7 @@ export function GamePlayer({ game, sorular = [], fiziksel = "", auto = false, la
   const Minik = ({ d, className }: { d: Durus; className: string }) => <span key={d} className={cx("grid shrink-0 origin-bottom place-items-center [grid-template:100%/100%]", className, d === "sevin" ? "motion-safe:animate-[hopla_.8s]" : d === "anlat" ? "surekli motion-safe:animate-[konus_.7s_ease-in-out_infinite]" : "surekli motion-safe:animate-[salin_3.6s_ease-in-out_infinite]")} aria-hidden><Foto k={`minik-${d}`} yedek="yildiz" className="h-full w-full" /></span>;
   const card = (inside: boolean) => <div key="kart" className={cx("rounded-[3vmin] bg-white/90 text-center shadow-lift", inside ? "p-[4vmin]" : "w-full max-w-xl p-5 sm:w-auto sm:p-8")}><div className="flex items-end justify-center gap-[2vmin]">{Minik({ d: "selam", className: "h-[min(20vmin,9rem)] w-[min(20vmin,9rem)]" })}<ArtSvg hemen art={game.art} className="h-[min(32vmin,14rem)] w-[min(32vmin,14rem)]" /></div><p className="mt-2 text-[clamp(1.5rem,5vmin,3rem)] font-extrabold leading-tight">{inside ? game.name : game.how}</p>
     {!game.custom && <div className="my-5 flex flex-wrap justify-center gap-2" role="group" aria-label="Düzey">{(Object.keys(LEVELS) as Level[]).filter((a) => !yas || game.ages.includes(a)).map((a) => <button key={a} type="button" data-g={inside || undefined} aria-pressed={level === a} onClick={() => setLevel(a)} className={cx("min-h-14 rounded-2xl px-5 py-1.5 leading-tight", level === a ? "bg-ink text-white" : "bg-paper")}><span className="block text-lg font-extrabold">{LEVELS[a]}</span><span className="block text-sm">{game.ages.includes(a) ? AGES[a] : "Kolaylaştırılmış"}</span></button>)}</div>}
+    <SessizNotu className="justify-center" />
     <button type="button" data-g={inside || undefined} onClick={() => void start()} disabled={hazirlik} className="btn btn-1 mt-4 min-h-16 max-w-full !rounded-2xl px-6 text-2xl sm:px-10"><Play fill="currentColor" />{hazirlik ? "Hazırlanıyor..." : inside ? "Başla" : label}</button></div>;
   return (
     <>
