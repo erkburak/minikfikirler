@@ -4,7 +4,8 @@ import http from "node:http";
 const PORT = Number(process.env.SAHTE_PORT ?? 54402), HZ = 24000, d = { harf: 1200, sinir: Number(process.env.SAHTE_SINIR ?? 75000), okuma: 0, fon: 0, muzik: 0, son: null };
 /** Her harf 60 ms; harfin başladığı an hizalama olarak verilir. Başta 0,3 sn sessizlik vardır. */
 function konus(t) { const h = [...t], bas = 0.3, l = new Int16Array(Math.ceil((bas + h.length * 0.06 + 0.3) * HZ)); h.forEach((c, i) => { if (/\s/.test(c)) return; const z = Math.round((bas + i * 0.06) * HZ), f = 180 + (c.charCodeAt(0) * 7) % 160; for (let k = 0; k < 0.05 * HZ; k++) l[z + k] = Math.sin((k / HZ) * f * 6.283) * 7000 * Math.min(1, k / 200, (0.05 * HZ - k) / 200); }); return { pcm: Buffer.from(l.buffer), h, z: h.map((_, i) => bas + i * 0.06) }; }
-const ugultu = (sn) => { const l = new Int16Array(sn * HZ); let y = 0; for (let i = 0; i < l.length; i++) { y = 0.97 * y + 0.03 * (Math.random() * 2 - 1); l[i] = y * 20000; } return Buffer.from(l.buffer); };
+/** Gerçek hizmet gibi iki kanallı: sol ve sağ örnekler art arda gelir. */
+const ugultu = (sn) => { const l = new Int16Array(sn * HZ * 2), y = [0, 0]; for (let i = 0; i < l.length; i++) { y[i % 2] = 0.97 * y[i % 2] + 0.03 * (Math.random() * 2 - 1); l[i] = y[i % 2] * 20000; } return Buffer.from(l.buffer); };
 http.createServer((q, r) => { let b = ""; q.on("data", (c) => (b += c)); q.on("end", () => {
   const json = (s, j) => { r.writeHead(s, { "content-type": "application/json" }); r.end(JSON.stringify(j)); }, ses = (p) => { r.writeHead(200, { "content-type": "audio/pcm" }); r.end(p); }, u = q.url.split("?")[0]; if (u === "/durum") return json(200, d);
   if (q.headers["xi-api-key"] !== "sahte-anahtar") return json(401, { detail: { status: "invalid_api_key", message: "Invalid API key" } }); const j = b ? JSON.parse(b) : {};

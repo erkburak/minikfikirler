@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import http from "node:http";
-import { cumleler, duzMetin, FONLAR, harfSayisi, kelimeSayisi, SAHNE_BOY, SAHNE_EN } from "@/content/masal";
+import { cumleler, duzMetin, FON_SANIYE, FONLAR, harfSayisi, kelimeSayisi, SAHNE_BOY, SAHNE_EN } from "@/content/masal";
 import { MASALLAR } from "@/content/seed-masal";
 import { maarifOneri } from "@/content/oyun-maarif";
 import { CIZIMLER } from "@/server/oyun-cizim";
 import { ACIKLAMA_SINIRI, icerikMetni } from "@/lib/seo";
-import { masalOku } from "@/server/ai/ses";
+import { fonUret, masalOku, tekKanal } from "@/server/ai/ses";
 
 const resmi = JSON.parse(readFileSync("supabase/curriculum/okul-oncesi-2026.json", "utf8")) as { satirlar: Record<string, string>[] }, anahtarlar = new Set(CIZIMLER.map((c) => c.key)), seed = readFileSync("supabase/seed.sql", "utf8");
 describe("masal metinleri", () => {
@@ -43,5 +43,10 @@ describe("ElevenLabs masal okuması", () => {
   it("cümlelerin başladığı anı hizalamadan bulur; baştaki sessizlik düşülür", async () => { kip = "tam"; const r = await oku("eleven_multilingual_v2"); expect(gelen).toHaveLength(1); expect(gelen[0].g).toMatchObject({ text: cumle.join(" "), previous_text: "Önceki.", next_text: "Sonraki." }); expect(r.isaret).toHaveLength(3); expect(r.isaret[0]).toBeLessThan(80); expect(Math.abs(r.isaret[1] - 24 * 50)).toBeLessThan(80); expect(Math.abs(r.isaret[2] - 46 * 50)).toBeLessThan(80); expect(r.usd).toBeCloseTo((cumle.join(" ").length / 1000) * 0.08, 6); });
   it("yeni modellere desteklemedikleri komşu metin gönderilmez", async () => { kip = "tam"; await oku("eleven_v3"); expect(gelen[0].g).not.toHaveProperty("previous_text"); expect(gelen[0].g).toMatchObject({ language_code: "tr" }); });
   it("ek alan ya da hizalama desteklenmiyorsa onlarsız sürer", async () => { kip = "eksiz"; const a = await oku("eleven_multilingual_v2"); expect(gelen).toHaveLength(2); expect(a.isaret).toHaveLength(3); kip = "damgasiz"; const b = await oku("eleven_multilingual_v2"); expect(gelen.at(-1)!.url).not.toContain("with-timestamps"); expect(b.isaret).toHaveLength(3); expect(b.isaret[0]).toBe(0); expect(b.isaret[2]).toBeGreaterThan(b.isaret[1]); });
+  it("iki kanallı gelen arka plan sesi tek kanala indirilir: ne yarı hızda ne cızırtılı çalar", async () => {
+    const n = FON_SANIYE * 24_000, dalga = (i: number, f: number) => Math.round(Math.sin((i / 24_000) * f * 2 * Math.PI) * 6000), iki = Int16Array.from({ length: n * 2 }, (_, k) => dalga(k >> 1, k % 2 ? 300 : 200)), tek = Int16Array.from({ length: n }, (_, i) => dalga(i, 200));
+    expect(tekKanal(tek, FON_SANIYE)).toBe(tek); expect(tekKanal(iki, FON_SANIYE)).toHaveLength(n); expect(tekKanal(iki, FON_SANIYE)[1234]).toBe(Math.round((iki[2468] + iki[2469]) / 2));
+    const once = globalThis.fetch; try { for (const p of [tek, iki]) { globalThis.fetch = (async () => new Response(p.slice().buffer)) as typeof fetch; const r = await fonUret("k", "ortam", "rüzgâr"); expect(r.pcm).toHaveLength(n); let g = 0; for (let i = 1; i < n; i++) g += Math.abs(r.pcm[i] - r.pcm[i - 1]); let y = 0; for (const x of r.pcm) y += Math.abs(x); expect(g / y).toBeLessThan(0.1); } } finally { globalThis.fetch = once; }
+  });
   it("bütün masallar Starter paketinin aylık harfine rahatça sığar", () => expect(MASALLAR.reduce((t, m) => t + harfSayisi(m.masal), 0)).toBeLessThan(30_000));
 });

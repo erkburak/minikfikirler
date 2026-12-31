@@ -23,6 +23,8 @@ async function istek(url: string, init: RequestInit, sure = 60_000): Promise<Res
   }
 }
 const pcmOku = (b: Buffer): Int16Array => { let s = b; if (b.length > 44 && b.toString("latin1", 0, 4) === "RIFF") { let i = 12; while (i + 8 < b.length && b.toString("latin1", i, i + 4) !== "data") i += 8 + b.readUInt32LE(i + 4); s = b.subarray(i + 8); } const o = new Int16Array(s.length >> 1); for (let i = 0; i < o.length; i++) o[i] = s.readInt16LE(i * 2); return o; };
+/** ElevenLabs efekt ve müziği iki kanallı (sol, sağ, sol, sağ...) verebiliyor; istenen süreye göre çok uzun gelen kayıt iki kanallıdır, kanalların ortalaması alınır. */
+export const tekKanal = (p: Int16Array, sn: number): Int16Array => p.length < sn * HZ * 1.5 ? p : Int16Array.from({ length: p.length >> 1 }, (_, i) => Math.round((p[i * 2] + p[i * 2 + 1]) / 2));
 const ELEVEN = () => (process.env.ELEVENLABS_BASE_URL || "https://api.elevenlabs.io").replace(/\/$/, "");
 /** Yanıtın neresinde olursa olsun ilk ses bloğunu bulur. */
 function sesBlogu(j: unknown): string | null { if (!j || typeof j !== "object") return null; const o = j as Record<string, unknown>; if (typeof o.data === "string" && o.data.length > 400 && (o.type === "audio" || /audio/.test(String(o.mime_type ?? o.mimeType ?? "")))) return o.data; for (const v of Object.values(o)) { const x = sesBlogu(v); if (x) return x; } return null; }
@@ -56,7 +58,7 @@ export const SESLENDIRME: Record<string, Saglayici> = {
 };
 /** Hayvan ve araç sesleri; yalnızca ElevenLabs anahtarı varsa üretilir. */
 export async function efektUret(key: string, tarif: string): Promise<Okuma> {
-  const r = await istek(`${ELEVEN()}/v1/sound-generation?output_format=pcm_24000`, { method: "POST", headers: { "content-type": "application/json", "xi-api-key": key }, body: JSON.stringify({ text: tarif, duration_seconds: 2, prompt_influence: 0.6, model_id: "eleven_text_to_sound_v3" }) }); return { pcm: pcmOku(Buffer.from(await r.arrayBuffer())), usd: (2 / 60) * 0.12 };
+  const r = await istek(`${ELEVEN()}/v1/sound-generation?output_format=pcm_24000`, { method: "POST", headers: { "content-type": "application/json", "xi-api-key": key }, body: JSON.stringify({ text: tarif, duration_seconds: 2, prompt_influence: 0.6, model_id: "eleven_text_to_sound_v3" }) }); return { pcm: tekKanal(pcmOku(Buffer.from(await r.arrayBuffer())), 2), usd: (2 / 60) * 0.12 };
 }
 // ───── Masallar ─────
 export const MASAL_TARZ = { sakin: { ad: "Sakin", not: "Yavaş ve yumuşak; uyku ve dinlenme saatine de uyar", stability: 0.65, style: 0.15, speed: 0.88 }, canli: { ad: "Canlı", not: "Daha duygulu ve hareketli", stability: 0.4, style: 0.4, speed: 0.94 } } as const;
@@ -80,7 +82,7 @@ export async function masalOku(i: { key: string; model: string; ses: string; tar
 /** Kısık arka plan sesi: doğa ortamı (efekt) ya da sözsüz hafif müzik. Düzeyi sabitlenir; sınıfta ne kadar duyulacağını öğretmen seçer. */
 export async function fonUret(key: string, tur: "ortam" | "muzik", tarif: string): Promise<Okuma> {
   const sn = tur === "ortam" ? FON_SANIYE : 60, r = await istek(`${ELEVEN()}/v1/${tur === "ortam" ? "sound-generation" : "music"}?output_format=pcm_24000`, { method: "POST", headers: { "content-type": "application/json", "xi-api-key": key }, body: JSON.stringify(tur === "ortam" ? { text: tarif.slice(0, 440), duration_seconds: sn, loop: true, prompt_influence: 0.5, model_id: "eleven_text_to_sound_v3" } : { prompt: `${tarif}. Soft instrumental lullaby background music for a children's story, no vocals, no drums`, music_length_ms: sn * 1000, force_instrumental: true, model_id: "music_v2" }) }, 240_000);
-  const p = pcmOku(Buffer.from(await r.arrayBuffer())); if (p.length < HZ * 5) throw new AiError("Ses yanıtı okunamadı"); let k = 0, tepe = 1; for (const x of p) { k += x * x; tepe = Math.max(tepe, Math.abs(x)); } const g = Math.min(FON_RMS / Math.max(1, Math.sqrt(k / p.length)), 26_000 / tepe); return { pcm: p.map((x) => Math.round(x * g)), usd: (sn / 60) * (tur === "ortam" ? 0.12 : 0.15) };
+  const p = tekKanal(pcmOku(Buffer.from(await r.arrayBuffer())), sn); if (p.length < HZ * 5) throw new AiError("Ses yanıtı okunamadı"); let k = 0, tepe = 1; for (const x of p) { k += x * x; tepe = Math.max(tepe, Math.abs(x)); } const g = Math.min(FON_RMS / Math.max(1, Math.sqrt(k / p.length)), 26_000 / tepe); return { pcm: p.map((x) => Math.round(x * g)), usd: (sn / 60) * (tur === "ortam" ? 0.12 : 0.15) };
 }
 /** 16 bitlik ölçekte; oyuncudaki FON_DUZEY ile aynı düzey */
 const FON_RMS = 0.06 * 32768;
