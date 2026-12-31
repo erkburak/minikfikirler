@@ -1,4 +1,5 @@
 import "server-only";
+import { FON_SANIYE } from "@/content/masal";
 import { Mp3Encoder } from "@breezystack/lamejs";
 import { AiError, geminiKok as GEMINI } from "./providers";
 /** Seslendirme sağlayıcıları. İkisi de 24 kHz, tek kanal, 16 bit ham ses döndürür; kırpma, ses düzeyi ve MP3 dönüşümü burada yapılır. */
@@ -78,7 +79,7 @@ export async function masalOku(i: { key: string; model: string; ses: string; tar
 }
 /** Kısık arka plan sesi: doğa ortamı (efekt) ya da sözsüz hafif müzik. Düzeyi sabitlenir; sınıfta ne kadar duyulacağını öğretmen seçer. */
 export async function fonUret(key: string, tur: "ortam" | "muzik", tarif: string): Promise<Okuma> {
-  const sn = tur === "ortam" ? 30 : 60, r = await istek(`${ELEVEN()}/v1/${tur === "ortam" ? "sound-generation" : "music"}?output_format=pcm_24000`, { method: "POST", headers: { "content-type": "application/json", "xi-api-key": key }, body: JSON.stringify(tur === "ortam" ? { text: tarif.slice(0, 440), duration_seconds: sn, loop: true, prompt_influence: 0.5, model_id: "eleven_text_to_sound_v3" } : { prompt: `${tarif}. Soft instrumental lullaby background music for a children's story, no vocals, no drums`, music_length_ms: sn * 1000, force_instrumental: true, model_id: "music_v2" }) }, 240_000);
+  const sn = tur === "ortam" ? FON_SANIYE : 60, r = await istek(`${ELEVEN()}/v1/${tur === "ortam" ? "sound-generation" : "music"}?output_format=pcm_24000`, { method: "POST", headers: { "content-type": "application/json", "xi-api-key": key }, body: JSON.stringify(tur === "ortam" ? { text: tarif.slice(0, 440), duration_seconds: sn, loop: true, prompt_influence: 0.5, model_id: "eleven_text_to_sound_v3" } : { prompt: `${tarif}. Soft instrumental lullaby background music for a children's story, no vocals, no drums`, music_length_ms: sn * 1000, force_instrumental: true, model_id: "music_v2" }) }, 240_000);
   const p = pcmOku(Buffer.from(await r.arrayBuffer())); if (p.length < HZ * 5) throw new AiError("Ses yanıtı okunamadı"); let k = 0, tepe = 1; for (const x of p) { k += x * x; tepe = Math.max(tepe, Math.abs(x)); } const g = Math.min(FON_RMS / Math.max(1, Math.sqrt(k / p.length)), 26_000 / tepe); return { pcm: p.map((x) => Math.round(x * g)), usd: (sn / 60) * (tur === "ortam" ? 0.12 : 0.15) };
 }
 /** 16 bitlik ölçekte; oyuncudaki FON_DUZEY ile aynı düzey */

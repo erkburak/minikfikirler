@@ -10,7 +10,7 @@ import { masalOku } from "@/server/ai/ses";
 
 const resmi = JSON.parse(readFileSync("supabase/curriculum/okul-oncesi-2026.json", "utf8")) as { satirlar: Record<string, string>[] }, anahtarlar = new Set(CIZIMLER.map((c) => c.key)), seed = readFileSync("supabase/seed.sql", "utf8");
 describe("masal metinleri", () => {
-  it("on iki masal var; her yaş grubunda biri ücretsiz", () => { expect(MASALLAR).toHaveLength(12); for (const y of ["36-48", "48-60", "60-72"]) expect(MASALLAR.filter((m) => m.ucretsiz && m.yas[0] === y), y).toHaveLength(1); expect(new Set(MASALLAR.map((m) => m.slug)).size).toBe(12); });
+  it("yirmi iki masal var; her yaş grubunda biri ücretsiz", () => { expect(MASALLAR).toHaveLength(22); for (const y of ["36-48", "48-60", "60-72"]) expect(MASALLAR.filter((m) => m.ucretsiz && m.yas[0] === y), y).toHaveLength(1); expect(new Set(MASALLAR.map((m) => m.slug)).size).toBe(22); });
   it.each(MASALLAR.map((m) => [m.slug, m] as const))("%s eksiksiz ve kendi içinde tutarlı", (_, m) => {
     const t = m.masal, metin = t.sayfalar.map((s) => duzMetin(s.metin)).join(" "), kucuk = metin.toLocaleLowerCase("tr"), sozler: string[] = kucuk.match(/\p{L}+/gu) ?? [];
     expect(t.sayfalar.length).toBeGreaterThanOrEqual(6); expect(t.sayfalar.length).toBeLessThanOrEqual(12); expect(Object.hasOwn(FONLAR, t.fon)).toBe(true); expect(t.fonTarif).toMatch(/no voices/); expect(kelimeSayisi(t)).toBeLessThan(m.yas[0] === "36-48" ? 200 : 320);

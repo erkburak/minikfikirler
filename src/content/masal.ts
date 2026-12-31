@@ -23,6 +23,8 @@ export function cumleler(metin: string): { m: string; koro: boolean; satir: numb
 export const kelimeSayisi = (m: Pick<Masal, "sayfalar">) => m.sayfalar.reduce((t, s) => t + duzMetin(s.metin).split(/\s+/).length, 0);
 /** Üretimde faturalanan harf sayısı */
 export const harfSayisi = (m: Pick<Masal, "sayfalar">) => m.sayfalar.reduce((t, s) => t + duzMetin(s.metin).length, 0);
+/** Arka plan kayıtlarının süresi ve ElevenLabs paketinden düşen yaklaşık harf: doğa sesinin saniyesi 40, müziğin dakikası 900 harf. */
+export const FON_SANIYE = 15, FON_HARF = FON_SANIYE * 40, MUZIK_HARF = 900;
 /** Yavaş ve duraklı okumayla yaklaşık süre, dakika */
 export const okumaDakikasi = (m: Pick<Masal, "sayfalar">) => Math.max(2, Math.round(kelimeSayisi(m) / 95 + m.sayfalar.length * 0.08));
 /** Aynı masal üç kez, her seferinde başka bir amaçla okunur (MEB Okul Öncesi Türkçe Alanı Öğretmen Kılavuz Kitabı, etkileşimli okuma). */

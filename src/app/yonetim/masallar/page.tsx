@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import { SecretInput } from "@/components/admin";
-import { MasalSesAyari, MasalYayinButonu } from "@/components/masal-admin";
+import { MasalKayitButonu, MasalSesAyari, MasalYayinButonu } from "@/components/masal-admin";
 import { Badge, PageHead } from "@/components/ui";
 import { duzMetin, harfSayisi, kelimeSayisi, masalKapagi, TUR_ADI } from "@/content/masal";
 import { STATUS } from "@/content/types";
@@ -24,6 +24,6 @@ export default async function Page() {
     <p className="mb-5 font-bold">{bek.length ? `${bek.length} masal onayınızı bekliyor, ${l.length - bek.length} masal yayında.` : `${l.length} masalın hepsi yayında.`}</p>
     <ul className="space-y-4">{l.map(({ c, m, sesler }) => { const kayit = m.sayfalar.length - (isler.find((x) => x.id === c.id)?.eksik ?? 0), onay = sesler.filter((s) => s.status === "bekliyor").length; return <li key={c.id} className="card grid gap-4 p-4 md:grid-cols-[17rem_1fr]"><img src={masalKapagi(c.slug, "-k")} alt={`${c.title} masalının kapağı`} width={640} height={360} loading="lazy" className="w-full self-start rounded-xl" />
       <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h2 className="text-xl">{c.title}</h2><Badge tone={c.status === "yayinda" ? "yaprak" : "gunes"}>{STATUS[c.status]}</Badge><Badge tone={c.is_premium ? "lila" : "gray"}>{c.is_premium ? "Premium" : "Ücretsiz"}</Badge><Badge tone="deniz">{TUR_ADI[m.tur]}</Badge></div><p className="mt-1">{c.summary}</p>
-        <p className="mt-1 text-sm text-soft">{c.age_groups.map((a) => AGES[a]).join(", ")}, {m.sayfalar.length} sayfa, {kelimeSayisi(m)} sözcük, {harfSayisi(m).toLocaleString("tr-TR")} harf. {kayit ? `${kayit} sayfanın kaydı var${onay ? `, ${onay} ses onay bekliyor` : ""}.` : "Cihaz sesiyle okunuyor."}</p>
-        <div className="mt-3 flex flex-wrap gap-2"><Link href={`/yonetim/masallar/${c.id}`} className="btn btn-1 btn-s">Oku, düzenle, seslendir</Link>{c.status === "yayinda" ? <MasalYayinButonu ids={[c.id]} ac={false} className="btn btn-3 btn-s">Yayından kaldır</MasalYayinButonu> : <MasalYayinButonu ids={[c.id]} ac className="btn btn-2 btn-s">Yayına al</MasalYayinButonu>}<Link href={contentHref(c)} className="btn btn-2 btn-s">Tam ekran dene</Link><a href={`/api/icerik/${c.id}/pdf?ac`} target="_blank" rel="noopener" className="btn btn-2 btn-s">Kitap PDF&apos;i</a></div></div></li>; })}</ul></>;
+        <p className="mt-1 text-sm text-soft">{c.age_groups.map((a) => AGES[a]).join(", ")}, {m.sayfalar.length} sayfa, {kelimeSayisi(m)} sözcük, {harfSayisi(m).toLocaleString("tr-TR")} harf. {kayit ? `${kayit} sayfanın kaydı var${onay ? `; ${onay} ses hazır ama yayında değil` : ""}.` : "Cihaz sesiyle okunuyor."}</p>
+        <div className="mt-3 flex flex-wrap gap-2"><Link href={`/yonetim/masallar/${c.id}`} className="btn btn-1 btn-s">Oku, düzenle, seslendir</Link>{c.status === "yayinda" && onay > 0 && <MasalKayitButonu id={c.id} n={onay} />}{c.status === "yayinda" ? <MasalYayinButonu ids={[c.id]} ac={false} className="btn btn-3 btn-s">Yayından kaldır</MasalYayinButonu> : <MasalYayinButonu ids={[c.id]} ac className="btn btn-2 btn-s">Yayına al</MasalYayinButonu>}<Link href={contentHref(c)} className="btn btn-2 btn-s">Tam ekran dene</Link><a href={`/api/icerik/${c.id}/pdf?ac`} target="_blank" rel="noopener" className="btn btn-2 btn-s">Kitap PDF&apos;i</a></div></div></li>; })}</ul></>;
 }

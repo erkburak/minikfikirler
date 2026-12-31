@@ -1,6 +1,6 @@
 "use server";
 import { z } from "zod";
-import { MASAL_TURU, type Masal } from "@/content/masal";
+import { FON_HARF, MASAL_TURU, MUZIK_HARF, type Masal } from "@/content/masal";
 import type { ContentBody } from "@/content/types";
 import type { Result } from "@/lib/utils";
 import { AiError } from "../ai/providers";
@@ -67,8 +67,8 @@ export async function masalSeslendir(x: z.input<typeof uretSema>): Promise<Resul
 }
 /** Masalın kısık arka plan sesini üretir. */
 export async function masalFonu(id: string, tur: "ortam" | "muzik"): Promise<Result> {
-  const v = await admin(); if (!v) return NO; if (!z.uuid().safeParse(id).success || !["ortam", "muzik"].includes(tur)) return err("Geçersiz istek."); const key = await elevenAnahtari(); if (!key) return err(ANAHTAR); const [t] = await tumMasallar(id); if (!t) return err("Masal bulunamadı.");
-  try { const kapat = await kayit(v.profile.id, tur === "ortam" ? "sound-generation" : "music"); try { const r = await fonUret(key, tur, t.m.fonTarif), h = await sakla({ id, kind: "fon", page: 0, anahtar: fonOzeti(t.m), pcm: r.pcm, isaret: [], harf: 0, usd: r.usd, model: tur, ses: "" }); await kapat(r.usd, h ?? ""); return h ? err(h) : ok; } catch (e) { await kapat(0, (e as Error).message); throw e; } } catch (e) { return err(hata(e)); }
+  const v = await admin(); if (!v) return NO; if (!z.uuid().safeParse(id).success || !["ortam", "muzik"].includes(tur)) return err("Geçersiz istek."); const key = await elevenAnahtari(); if (!key) return err(ANAHTAR); const [[t], ayar, kul] = await Promise.all([tumMasallar(id), masalAyari(), masalKullanimi()]), harf = tur === "ortam" ? FON_HARF : MUZIK_HARF; if (!t) return err("Masal bulunamadı."); if (kul.harf + harf > ayar.sinir) return err(`30 günlük ${ayar.sinir.toLocaleString("tr-TR")} harf sınırınıza gelindi. İsterseniz ayarlardan yükseltin.`);
+  try { const kapat = await kayit(v.profile.id, tur === "ortam" ? "sound-generation" : "music"); try { const r = await fonUret(key, tur, t.m.fonTarif), h = await sakla({ id, kind: "fon", page: 0, anahtar: fonOzeti(t.m), pcm: r.pcm, isaret: [], harf, usd: r.usd, model: tur, ses: "" }); await kapat(r.usd, h ?? ""); return h ? err(h) : ok; } catch (e) { await kapat(0, (e as Error).message); throw e; } } catch (e) { return err(hata(e)); }
 }
 /** Yöneticinin kendi sesiyle ya da başka bir araçla hazırladığı kayıt (24 kHz ham ses, en çok 3 dakika). */
 export async function masalSesiYukle(x: { id: string; kind: "anlatim" | "fon"; page: number; pcm: string }): Promise<Result> {
@@ -80,8 +80,9 @@ export async function masalSesiYukle(x: { id: string; kind: "anlatim" | "fon"; p
 export async function masalSesiYayinla(id: string): Promise<Result<number>> { if (!(await admin())) return NO; if (!z.uuid().safeParse(id).success) return err("Geçersiz kayıt."); const { data, error } = await (await db()).rpc("tale_audio_publish", { p_content: id }); return error ? err(trError(error)) : { ok: true, data: Number(data) }; }
 /** Kaydı kullanımdan kaldırır; o sayfayı yeniden cihazın sesi okur. Dosya silinmez. */
 export async function masalSesiKaldir(sesId: string): Promise<Result> { if (!(await admin())) return NO; if (!z.uuid().safeParse(sesId).success) return err("Geçersiz kayıt."); const { error } = await (await db()).from("tale_audio").update({ status: "arsiv" }).eq("id", sesId); return error ? err(trError(error)) : ok; }
-/** Masalları yayına alır ya da kaldırır; hiçbir masal kendiliğinden yayımlanmaz. */
-export async function masalYayini(ids: string[], ac: boolean): Promise<Result<{ n: number }>> {
+/** Masalları yayına alır ya da kaldırır; hiçbir masal kendiliğinden yayımlanmaz. Yayına alınan masalın bekleyen kayıtları da onunla birlikte yayına girer. */
+export async function masalYayini(ids: string[], ac: boolean): Promise<Result<{ n: number; ses: number }>> {
   if (!(await admin())) return NO; const p = z.object({ ids: z.array(z.uuid()).min(1).max(100), ac: z.boolean() }).safeParse({ ids, ac }); if (!p.success) return err("Geçersiz istek.");
-  const { data, error } = await (await db()).from("contents").update({ status: ac ? "yayinda" : "yayina-hazir" }).in("id", p.data.ids).eq("material_type", MASAL_TURU).neq("status", ac ? "yayinda" : "yayina-hazir").select("id"); return error ? err(trError(error)) : { ok: true, data: { n: data.length } };
+  const s = await db(); let ses = 0; if (ac) for (const id of p.data.ids) { const { data, error } = await s.rpc("tale_audio_publish", { p_content: id }); if (error) return err(trError(error)); ses += Number(data); }
+  const { data, error } = await s.from("contents").update({ status: ac ? "yayinda" : "yayina-hazir" }).in("id", p.data.ids).eq("material_type", MASAL_TURU).neq("status", ac ? "yayinda" : "yayina-hazir").select("id"); return error ? err(trError(error)) : { ok: true, data: { n: data.length, ses } };
 }
