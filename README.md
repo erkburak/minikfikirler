@@ -75,7 +75,7 @@ Aynı `APP_PORT` ve `API_PORT` değerleriyle ikinci bir terminalde `npm run smok
 - Tasarla stüdyosu `src/components/tasarim` altındadır: `studyo.tsx` düzenleyici, `baslangic.tsx` hızlı kurucu, `islem.ts` taşıma, hizalama ve boy hesapları. Hazır düzenler ve temalar `src/scene/duzen.ts` ile `src/scene/cizimler.ts` içindedir. Yeni yazı tipi eklerken `yazilar.ts`, `globals.css` ve `node scripts/font-widths.mjs` birlikte güncellenir. Tasarımlar `user_designs` tablosunda `serbest` türüyle tutulur; ekranda SVG, çıktıda PDF aynı sahneden çizilir.
 - Temalar: metinler ve seçimler `src/content/tema-setleri.ts`, her temanın 19 hazır sayfası `src/scene/tema-seti.ts`, beş günlük akış `src/content/tema-haftasi.ts` içindedir. PDF `/api/tema/<adres>/pdf?sayfa=<sayfa>` adresinden, önizlemeyle aynı düzenle anlık üretilir. Hazır sayfa düzenleri değişince önizlemeleri `node --experimental-strip-types scripts/tema-onizleme.mjs https://minikfikirler.vercel.app` ile, kapakları `scripts/tema-kapak.mjs` ile yenileyin. Yönetimden eklenen tema da seçilen çizim temasıyla aynı seti otomatik alır.
 - Fotoğraflı takvim: şablonlar `src/scene/takvim-sablon.ts`, ay çizimi ve özel günler `src/scene/takvim.ts` içindedir. Dinî bayram tarihleri yalnızca `DINI` listesindeki yıllar için işaretlenir; yeni yıl gelince Diyanet takvimine bakılarak oraya eklenir. Arka plan silme `public/arka-plan` altında, tamamen kullanıcının cihazında çalışır; fotoğraf hiçbir yere gönderilmez.
-- Ücretsiz ve Premium ayrımı: hazır oyunların tümü Premium'dur, laboratuvar etkinliklerinin yalnızca ilk örnek sayfası ücretsizdir (`sayfaAcik`). Tasarla'da ücretsiz çizimler `UCRETSIZ_CIZIM` listesindedir ve kaydederken sunucuda denetlenir. Sayı sınırları `ucretsiz_limitler` ayarındadır.
+- Ücretsiz ve Premium ayrımı: hazır oyunlar Premium'dur; yalnızca `ACIK_OYUNLAR` listesindekiler (`src/games/catalog.ts`) üye olmadan açılır. Masalların adı, kapağı ve özeti herkese, metni ve sesi en az ücretsiz üyelere açıktır (`can_open_content`). Laboratuvar etkinliklerinin yalnızca ilk örnek sayfası ücretsizdir (`sayfaAcik`). Tasarla'da ücretsiz çizimler `UCRETSIZ_CIZIM` listesindedir ve kaydederken sunucuda denetlenir. Sayı sınırları `ucretsiz_limitler` ayarındadır.
 - `npx vitest run tests/atolye.test.ts` baskı denetimini yapar ve örnek çıktıları `tmp/atolye-*.pdf` olarak yazar.
 - `src/server` yalnızca sunucuda çalışan kod. `ai/providers.ts` ve `payments/` yeni sağlayıcı eklenecek yerlerdir.
 
@@ -130,6 +130,14 @@ Resmî program `supabase/curriculum/okul-oncesi-2026.json` dosyasında, belge ad
 - Premium sayfanın büyük resmi `public` klasörüne yazılmaz; `/api/boyama/<id>` yetkiyi denetleyerek gösterir. Ücretsiz sayfanın `<kod>-s.webp` dosyası herkese açıktır.
 - Yeni sayfalar `yayina-hazir` eklenir; yönetici `/yonetim/boyama` ekranında resimlerine bakıp yayına alır.
 - PDF seçenekleri: tam sayfa, bir kâğıda iki, dört kâğıtlık dev boy, tek kâğıtlık öğretmen yönergesi. `/api/boyama/kitap` seçilen sayfalardan kapaklı kitap yapar.
+
+## İngilizce oyunlar
+
+`/okul-oncesi-ingilizce-oyunlar` sayfasında sekiz oyun ve dinlenebilir sözcük kartları vardır. Yönerge Türkçe, öğretilen sözler İngilizcedir.
+
+- Sözcükler, turlar ve sözcük kartları `src/games/ingilizce.ts`, ekranlar `ingilizce-turlar.tsx`, hareket eden çocuk ve parmaklar `figur.tsx`, şarkıların sözleri ve ezgileri `sarkilar.ts` içindedir. Sözler bu proje için yazıldı, ezgiler anonimdir.
+- İngilizce söz her yerde `en("…")` ile işaretlenir; seslendirmede ve cihaz sesinde dil bu işaretten anlaşılır. Kaydı olmayan söz cihazın İngilizce sesiyle okunur, o da yoksa ekranda “öğretmenimiz okusun” notu çıkar.
+- Sayfanın metinleri ve haftalık kullanım örneği `src/content/ingilizce.ts` içindedir. Yayında İngilizce oyun yoksa sayfa, ana sayfa ve panel bölümleri görünmez.
 
 ## Oyun çizim ve sesleri
 

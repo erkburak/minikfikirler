@@ -2,7 +2,7 @@
 import sharp from "sharp";
 import { z } from "zod";
 import type { Result } from "@/lib/utils";
-import { okunusla, okunus, type Okunuslar } from "@/games/varlik";
+import { ingilizceMi, okunacak, type Okunuslar } from "@/games/varlik";
 import { AiError } from "../ai/providers";
 import { imageProvider, runImage } from "../ai/run";
 import { duzelt, efektUret, mp3, gunlukSinir, okumaSuresi, sessizliktenBol, sozlereBol, SESLENDIRME, type Ses } from "../ai/ses";
@@ -51,26 +51,32 @@ export async function cizimUret(x: z.input<typeof adimSema>): Promise<Result<Adi
   }));
   const yapilan = isler.slice(0, sonuc.length).flatMap((i) => i.parcalar.map((q) => q.key)), hepsi = sonuc.every((s) => s.hata); return cevap({ hazir: sonuc.reduce((t, s) => t + s.hazir, 0), kalan: [...eksik].filter((k) => !yapilan.includes(k)).length, harcanan: (await harcanan()).usd, yapilan, olmadi: sonuc.reduce((t, s) => t + s.olmadi.length, 0), ...(hepsi ? { dur: sonuc[0].hata } : {}) });
 }
+type Dil = "tr" | "en";
+/** Tek sözcüğün önünde ve arkasında okutulan, sonra atılan tanıdık sözler */
+const TASIYAN: Record<Dil, [string, string]> = { tr: ["Top.", "Kuş."], en: ["Ball.", "Bird."] };
+/** Sözleri n'li gruplara böler; Türkçe ve İngilizce aynı kayıtta okutulmaz. */
+const dilli = <T extends { dil: Dil }>(l: T[], n: number): T[][] => (["tr", "en"] as const).flatMap((d) => { const x = l.filter((s) => s.dil === d); return Array.from({ length: Math.ceil(x.length / n) }, (_, i) => x.slice(i * n, i * n + n)); });
 /** Bir seferde bir grup sözü seslendirir. Sayılar tek kayıtta okunup sessizlikten bölünür. */
 export async function sesUret(x: z.input<typeof adimSema>): Promise<Result<Adim>> {
   const v = await admin(); if (!v) return NO; const p = adimSema.safeParse(x); if (!p.success) return err("Geçersiz istek."); const ayar = await sesAyari(), P = SESLENDIRME[ayar.saglayici], key = await sesAnahtari(ayar.saglayici); if (!key) return err("Seslendirme için önce API anahtarını kaydedin.");
-  const [var_, h, oku_] = await Promise.all([varliklar("ses"), harcanan(), okunusAyari()]), varlar = new Set(var_.filter((c) => !p.data.yeniden || c.voice === ELLE || c.key.startsWith("efekt-") || (c.voice === ayar.ses && c.model === ayar.model)).map((c) => c.key)), atla = new Set(p.data.atla), sec = p.data.yalniz && new Set(p.data.yalniz), gerek = (k: string) => !atla.has(k) && (sec ? sec.has(k) : !varlar.has(k)), soz = SOZLER.filter((s) => gerek(s.key)).map((s) => ({ ...s, okunan: oku_.soz[s.key] ?? okunusla(s.okunan, oku_.sozcuk) })), sayi = SAYI_SESLERI.some((s) => gerek(s.key)), efektler = ayar.saglayici === "elevenlabs" ? EFEKTLER.filter((e) => gerek(e.key)) : [], toplam = soz.length + (sayi ? SAYI_SESLERI.length : 0) + efektler.length;
+  const [var_, h, oku_] = await Promise.all([varliklar("ses"), harcanan(), okunusAyari()]), varlar = new Set(var_.filter((c) => !p.data.yeniden || c.voice === ELLE || c.key.startsWith("efekt-") || (c.voice === ayar.ses && c.model === ayar.model)).map((c) => c.key)), atla = new Set(p.data.atla), sec = p.data.yalniz && new Set(p.data.yalniz), gerek = (k: string) => !atla.has(k) && (sec ? sec.has(k) : !varlar.has(k)), soz = SOZLER.filter((s) => gerek(s.key)).map((s) => ({ ...s, okunan: oku_.soz[s.key] ?? okunacak(s.metin, oku_.sozcuk) })), sayi = SAYI_SESLERI.some((s) => gerek(s.key)), efektler = ayar.saglayici === "elevenlabs" ? EFEKTLER.filter((e) => gerek(e.key)) : [], toplam = soz.length + (sayi ? SAYI_SESLERI.length : 0) + efektler.length;
   const cevap = (o: Partial<Adim>): Result<Adim> => ({ ok: true, data: { hazir: 0, kalan: toplam, harcanan: h.usd, kur: h.kur, yapilan: [], olmadi: 0, ...o } }); if (!toplam) return cevap({});
   const gemini = ayar.saglayici === "gemini", grup = soz.slice(0, gemini ? 90 : 36), tahmin = grup.reduce((t, s) => t + P.fiyat(ayar.model, s.metin.length), 0) + 0.002; if (h.usd + tahmin > p.data.butce / h.kur) return cevap({ dur: "Bütçe sınırına gelindi." });
   const bas = Date.now(), olmadi: string[] = [], yapilan: string[] = []; let usd = 0, hazir = 0, son = "", ustuste = 0;
-  const oku = async (metin: string) => { const o = await P.oku({ key, model: ayar.model, ses: ayar.ses, tarz: ayar.tarz, metin }); usd += o.usd; return o.pcm; };
-  type Soz = { key: string; metin: string; okunan: string }; const yaz = async (s: { key: string; metin: string }, pcm: Int16Array) => { const m = mp3(duzelt(pcm)); if (m.ms < 150 || m.ms > 20_000 || !(await kaydet({ kind: "ses", key: s.key, title: s.metin, bytes: m.bytes, ms: m.ms, provider: ayar.saglayici, model: ayar.model, voice: ayar.ses }))) return; hazir++; bitti.add(s.key); }, bitti = new Set<string>(), artik: Soz[] = [];
+  const oku = async (metin: string, dil?: Dil) => { const o = await P.oku({ key, model: ayar.model, ses: ayar.ses, tarz: ayar.tarz, metin, dil }); usd += o.usd; return o.pcm; };
+  type Soz = { key: string; metin: string; okunan: string; dil: Dil }; const yaz = async (s: { key: string; metin: string }, pcm: Int16Array) => { const m = mp3(duzelt(pcm)); if (m.ms < 150 || m.ms > 20_000 || !(await kaydet({ kind: "ses", key: s.key, title: s.metin, bytes: m.bytes, ms: m.ms, provider: ayar.saglayici, model: ayar.model, voice: ayar.ses }))) return; hazir++; bitti.add(s.key); }, bitti = new Set<string>(), artik: Soz[] = [];
   // Gemini günde yalnızca 100 istek kabul eder: sözler gruplar hâlinde tek kayıtta okunur, sonra bölünür. Güvenle ayrılamayanlar toplanıp bir kez daha, yine topluca okunur.
   // "Ev." gibi tek sözcük kendi başına okutulunca model fazladan ses ekler ya da yabancı aksana kayar; iki tanıdık sözün arasında okutulup ortası alınır.
-  const kisa = async (s: Soz): Promise<void> => { const l = ["Top.", s.okunan, "Kuş."], x = sozlereBol(await oku(l.join(" <long pause> ")), l.map(okumaSuresi))[1]; await yaz(s, x ?? (await oku(s.okunan))); };
-  const paket = async (l: Soz[]): Promise<void> => { if (l.length === 1 && !/\s/.test(l[0].okunan)) return kisa(l[0]); const pcm = await oku(l.map((s) => (/[.!?…]$/.test(s.okunan) ? s.okunan : `${s.okunan}.`)).join(" <long pause> ")), b = l.length === 1 ? [pcm] : sozlereBol(pcm, l.map((s) => okumaSuresi(s.okunan))); await Promise.all(l.map((s, i) => { const x = b[i]; if (x) return yaz(s, x); artik.push(s); })); };
-  type Is = { keys: string[]; yap: () => Promise<unknown> }; const isler: Is[] = []; for (let i = 0, n = gemini && grup.length > 8 ? 15 : 1; i < grup.length; i += n) { const l = grup.slice(i, i + n); isler.push({ keys: l.map((s) => s.key), yap: gemini ? () => paket(l) : async () => yaz(l[0], await oku(l[0].okunan)) }); }
+  const kisa = async (s: Soz): Promise<void> => { const [a, z] = TASIYAN[s.dil], l = [a, s.okunan, z], x = sozlereBol(await oku(l.join(" <long pause> "), s.dil), l.map(okumaSuresi))[1]; await yaz(s, x ?? (await oku(s.okunan, s.dil))); };
+  /** Bir gruptaki sözlerin dili aynıdır. */
+  const paket = async (l: Soz[]): Promise<void> => { if (l.length === 1 && !/\s/.test(l[0].okunan)) return kisa(l[0]); const pcm = await oku(l.map((s) => (/[.!?…]$/.test(s.okunan) ? s.okunan : `${s.okunan}.`)).join(" <long pause> "), l[0].dil), b = l.length === 1 ? [pcm] : sozlereBol(pcm, l.map((s) => okumaSuresi(s.okunan))); await Promise.all(l.map((s, i) => { const x = b[i]; if (x) return yaz(s, x); artik.push(s); })); };
+  type Is = { keys: string[]; yap: () => Promise<unknown> }; const isler: Is[] = []; for (const l of dilli(grup, gemini && grup.length > 8 ? 15 : 1)) isler.push({ keys: l.map((s) => s.key), yap: gemini ? () => paket(l) : async () => yaz(l[0], await oku(l[0].okunan, l[0].dil)) });
   if (sayi) isler.unshift({ keys: SAYI_SESLERI.map((s) => s.key), yap: async () => { const l = sessizliktenBol(await oku(SAYI_SESLERI.map((s) => `${s.metin}.`).join(gemini ? " <long pause> " : " ... ")), SAYI_SESLERI.length); if (l) await Promise.all(SAYI_SESLERI.map((s, i) => yaz(s, l[i]))); } });
   if (!grup.length || efektler.length < 6) isler.push(...efektler.slice(0, 8).map((e): Is => ({ keys: [e.key], yap: async () => { const o = await efektUret(key, e.tarif); usd += o.usd; await yaz(e, o.pcm); } })));
   try {
     const kapat = await sesKaydi(v.profile.id, ayar.saglayici, ayar.model), kuyruk = [...isler], isci = async () => { while (ustuste < 4 && Date.now() - bas < 170_000) { const i = kuyruk.shift(); if (!i) return; yapilan.push(...i.keys); try { await i.yap(); ustuste = 0; } catch (e) { son = hata(e); ustuste += gunlukSinir((e as Error).message) ? 9 : 1; if (ustuste >= 9) return; } } };
     await Promise.all(Array.from({ length: gemini ? 4 : 2 }, isci));
-    if (artik.length && ustuste < 4 && Date.now() - bas < 200_000) { const l = artik.splice(0); for (let i = 0; i < l.length; i += 12) kuyruk.push({ keys: [], yap: () => paket(l.slice(i, i + 12)) }); await Promise.all([isci(), isci()]); }
+    if (artik.length && ustuste < 4 && Date.now() - bas < 200_000) { for (const l of dilli(artik.splice(0), 12)) kuyruk.push({ keys: [], yap: () => paket(l) }); await Promise.all([isci(), isci()]); }
     olmadi.push(...yapilan.filter((k) => !bitti.has(k))); await kapat(usd, hazir ? "ok" : "error", son);
   } catch (e) { return err(hata(e)); }
   return cevap({ hazir, kalan: Math.max(0, toplam - yapilan.length), harcanan: (await harcanan()).usd, yapilan, olmadi: olmadi.length, ...(ustuste >= 4 || (!hazir && son) ? { dur: son } : {}) });
@@ -87,12 +93,12 @@ export async function sesOkut(x: { key: string; metin: string; tarz: keyof typeo
   const v = await admin(); if (!v) return NO; const p = z.object({ key: anahtarS, metin: z.string().trim().min(1, "Okunacak metni yazın.").max(300, "Metin en çok 300 harf olabilir."), tarz: z.enum(Object.keys(TARZ) as [keyof typeof TARZ]) }).safeParse(x); if (!p.success) return err(p.error.issues[0].message); if (p.data.key.startsWith("efekt-")) return err("Bu bir ses efekti. Kendi kaydınızı ya da dosyanızı ekleyin.");
   const [ayar, h] = await Promise.all([sesAyari(), harcanan()]), P = SESLENDIRME[ayar.saglayici], key = await sesAnahtari(ayar.saglayici); if (!key) return err("Seslendirme için önce API anahtarını kaydedin."); const m = p.data.metin.replace(/[<>]/g, ""), kac = m.length > 120 ? 1 : 3;
   if (h.usd + P.fiyat(ayar.model, m.length) * (kac + 1) > ayar.butce / h.kur) return err("Oyunlar için ayırdığınız bütçe doldu. Sınırı seslendirme ayarlarından yükseltebilirsiniz.");
-  let usd = 0; const oku = async (metin: string) => { const o = await P.oku({ key, model: ayar.model, ses: ayar.ses, tarz: [ayar.tarz, TARZ[p.data.tarz]].filter(Boolean).join(", "), metin }); usd += o.usd; return o.pcm; };
+  const dil: Dil = ingilizceMi(SOZ.get(p.data.key)!) ? "en" : "tr"; let usd = 0; const oku = async (metin: string) => { const o = await P.oku({ key, model: ayar.model, ses: ayar.ses, tarz: [ayar.tarz, TARZ[p.data.tarz]].filter(Boolean).join(", "), metin, dil }); usd += o.usd; return o.pcm; };
   try {
     const kapat = await sesKaydi(v.profile.id, ayar.saglayici, ayar.model); let l: Int16Array[] = [], son = "";
     try {
-      // Gemini'de üç okuma tek istekte alınır; baştaki Türkçe cümle hem dili belli eder hem de atılır.
-      if (ayar.saglayici === "gemini" && kac > 1) { const s = ["Haydi söyleyelim.", ...Array<string>(kac).fill(/[.!?…]$/.test(m) ? m : `${m}.`)]; const hepsi = await oku(s.join(" <long pause> ")); l = (sessizliktenBol(hepsi, s.length) ?? sozlereBol(hepsi, s.map(okumaSuresi))).slice(1).filter((q) => q !== null); if (!l.length) l = [await oku(m)]; }
+      // Gemini'de üç okuma tek istekte alınır; baştaki cümle hem dili belli eder hem de atılır.
+      if (ayar.saglayici === "gemini" && kac > 1) { const s = [dil === "en" ? "Let's say it together." : "Haydi söyleyelim.", ...Array<string>(kac).fill(/[.!?…]$/.test(m) ? m : `${m}.`)]; const hepsi = await oku(s.join(" <long pause> ")); l = (sessizliktenBol(hepsi, s.length) ?? sozlereBol(hepsi, s.map(okumaSuresi))).slice(1).filter((q) => q !== null); if (!l.length) l = [await oku(m)]; }
       else l = await Promise.all(Array.from({ length: ayar.saglayici === "gemini" ? 1 : kac }, () => oku(m)));
     } catch (e) { son = hata(e); }
     l = l.map(duzelt).filter((q) => q.length > HZ * 0.15); await kapat(usd, l.length ? "ok" : "error", son); return l.length ? { ok: true, data: l.map(b64) } : err(son || "Okuma anlaşılamadı. Yeniden deneyin.");
@@ -106,7 +112,7 @@ export async function sesYayinla(x: { key: string; pcm: string; tur: "okuma" | "
   if (d.tur === "okuma") kim = { provider: ayar.saglayici, model: ayar.model, voice: ayar.ses }; else if (d.tur === "kirpma") { const { data } = await s.from("game_assets").select("provider,model,voice").eq("id", d.kimden ?? "").eq("key", d.key).maybeSingle(); if (!data) return err("Kırpılan kayıt bulunamadı."); kim = data; }
   const m = mp3(pcm), id = await kaydet({ kind: "ses", key: d.key, title: SOZ.get(d.key)!, bytes: m.bytes, ms: m.ms, ...kim }); if (!id) return err("Ses kaydedilemedi. Yeniden deneyin.");
   // Yazılan okunuş saklanır; ileride toplu seslendirmede de böyle okunur.
-  if (d.tur === "okuma" && d.metin) { const o = await okunusAyari(), oz = okunusla(okunus(SOZ.get(d.key)!), o.sozcuk); if (d.metin !== (o.soz[d.key] ?? oz)) { const soz = { ...o.soz }; if (d.metin === oz) delete soz[d.key]; else soz[d.key] = d.metin; await okunusYaz({ ...o, soz }); } }
+  if (d.tur === "okuma" && d.metin) { const o = await okunusAyari(), oz = okunacak(SOZ.get(d.key)!, o.sozcuk); if (d.metin !== (o.soz[d.key] ?? oz)) { const soz = { ...o.soz }; if (d.metin === oz) delete soz[d.key]; else soz[d.key] = d.metin; await okunusYaz({ ...o, soz }); } }
   const r = await varlikYayinla("ses", [id]); return r.ok ? ok : r;
 }
 const okunusYaz = async (value: Okunuslar): Promise<Result> => { const { error } = await (await db()).from("system_settings").upsert({ key: "oyun_okunus", value, is_public: false }, { onConflict: "key" }); return error ? err(trError(error)) : ok; };

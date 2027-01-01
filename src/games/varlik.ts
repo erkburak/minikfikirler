@@ -31,7 +31,7 @@ export const YAPBOZ: [string, string, string][] = [["s1-3", "Güneş açtı", "g
 /** Kategori → arka plan sahnesi */
 const Z: Record<string, string> = {
   "sanat-atolyesi": "sinif", "hikaye-ve-kukla": "oda", "deney-ve-kesif": "deniz", "saglikli-aliskanliklar": "gokyuzu",
-  "hareket-ve-ritim": "gokyuzu", "ilk-kodlama": "cayir", "hafiza-oyunlari": "orman", "gorsel-eslestirme": "deniz", "golge-eslestirme": "gece", "renkleri-kesfediyorum": "gokyuzu", "sekilleri-taniyorum": "sinif", "oruntu-olusturuyorum": "cayir", "sayma-ve-miktar": "pazar", "siralama-ve-gruplama": "kasaba", "parca-butun": "sinif", "hikayeyi-sirala": "oda", "dikkat-ve-gorsel-algi": "orman", "sesleri-kesfediyorum": "oda", "doga-ve-canlilar": "cayir", "duygulari-taniyorum": "oda", "yon-ve-mekansal-algi": "kasaba",
+  "hareket-ve-ritim": "gokyuzu", "ilk-kodlama": "cayir", "hafiza-oyunlari": "orman", "gorsel-eslestirme": "deniz", "golge-eslestirme": "gece", "renkleri-kesfediyorum": "gokyuzu", "sekilleri-taniyorum": "sinif", "oruntu-olusturuyorum": "cayir", "sayma-ve-miktar": "pazar", "siralama-ve-gruplama": "kasaba", "parca-butun": "sinif", "hikayeyi-sirala": "oda", "ingilizce-oyunlar": "gokyuzu", "dikkat-ve-gorsel-algi": "orman", "sesleri-kesfediyorum": "oda", "doga-ve-canlilar": "cayir", "duygulari-taniyorum": "oda", "yon-ve-mekansal-algi": "kasaba",
 };
 export const ZEMINLER = ["orman", "deniz", "gece", "gokyuzu", "sinif", "cayir", "pazar", "kasaba", "oda"] as const;
 export const zemin = (kategori?: string) => `zemin-${(kategori && Z[kategori]) || ZEMINLER[kategori ? [...kategori].reduce((n, c) => n + c.charCodeAt(0), 0) % ZEMINLER.length : 5]}`;
@@ -41,6 +41,8 @@ export type Durus = "selam" | "anlat" | "sevin" | "dusun";
 export const minik = (d: Durus) => cizimUrl(`minik-${d}`, { yedek: "yildiz" });
 
 // ───── Seslendirilen sözler ─────
+/** İngilizce oyunlarda öğretilen sözler bu işaretle yazılır; kaydın anahtarı, cihazın sesi ve üretimin dili buna göre ayrılır. */
+export const en = (t: string) => `en|${t}`, ingilizceMi = (t: string) => t.startsWith("en|"), yalin = (t: string) => (ingilizceMi(t) ? t.slice(3) : t);
 /** Övgü yapılan işe uyar: aranıp bulunan bir şey yoksa "Birlikte bulduk!" denmez. */
 export const OVGU = ["Birlikte bulduk!", "Harika gidiyoruz!", "İşte bu!", "Çok dikkatli baktınız!", "Güzel düşündünüz!", "Aferin size!"], OVGU_HAREKET = ["Birlikte yaptık!", "Harika gidiyoruz!", "İşte bu!", "Aferin size!"], TEKRAR = ["Bir daha bakalım.", "Acele yok, birlikte düşünelim.", "Başka birini deneyelim mi?"], BITIS = ["Birlikte tamamladık! Hepimize kocaman bir alkış.", "Oyunu bitirdik! Çok güzel çalıştınız."];
 export const SELAM = "Merhaba çocuklar, ben Minik! Hadi birlikte oynayalım.", BIR_DAHA = "Bir tane daha var!", BASKA = "Başka var mı?", SAYALIM = "Birlikte bir daha sayalım.", ANLATALIM = "Şimdi hikâyeyi birlikte anlatalım.", SIRA_SIZDE = "Şimdi sıra sizde!", DINLEYIN = "Önce dinleyelim.";
@@ -48,16 +50,18 @@ export const SAYILAR = ["Bir", "İki", "Üç", "Dört", "Beş", "Altı", "Yedi",
 /** Bulunan nesnenin adı da söylenir; çocuk sözcüğü resimle birlikte duyar. */
 export const evet = (ad: string) => `Evet, ${ad.toLocaleLowerCase("tr")}!`;
 /** Birbirinden bağımsız iki bölümü olan yönergeler ayrı kayıtlardan art arda çalınır; yoksa binlerce birleşim gerekir. */
-export function parca(t: string): string[] { const son = t.match(/^(.+) (Fenerle bulalım!|Haydi davulla söyleyelim!)$/); if (son) return [son[1], son[2]]; return /^Sepete .+, |^(Önce|En sona) .+(, |\. )|^En üstte .+, | masanın .+, .+ Hangi resim/.test(t) ? t.split(/(?<=[,.])\s+/) : [t]; }
+export function parca(t: string): string[] { if (ingilizceMi(t)) return [t]; const son = t.match(/^(.+) (Fenerle bulalım!|Haydi davulla söyleyelim!)$/); if (son) return [son[1], son[2]]; return /^Sepete .+, |^(Önce|En sona) .+(, |\. )|^En üstte .+, | masanın .+, .+ Hangi resim/.test(t) ? t.split(/(?<=[,.])\s+/) : [t]; }
 /** Rakam ve tırnaklar okunuşuyla yazılır. */
 /** Yönetimin yazdığı okunuşlar: bir sözcüğün her yerdeki okunuşu ve tek bir sözün (anahtarıyla) okunuşu */
 export type Okunuslar = { sozcuk: Record<string, string>; soz: Record<string, string> };
 const kucuk = (t: string) => t.toLocaleLowerCase("tr"), uyar = (s: string, sozcuk: string) => { const k = kucuk(s); return k === sozcuk || (sozcuk.length >= 4 && k.startsWith(sozcuk)); };
 /** Sözcük metinde geçiyor mu? Dört harften uzun sözcükler ekleriyle de aranır: zürafa, zürafanın. */
-export const gecer = (t: string, sozcuk: string) => (t.match(/\p{L}+/gu) ?? []).some((s) => uyar(s, sozcuk));
+export const gecer = (t: string, sozcuk: string) => !ingilizceMi(t) && (t.match(/\p{L}+/gu) ?? []).some((s) => uyar(s, sozcuk));
 /** Sözlükteki sözcükleri okunuşuyla değiştirir; ek ve büyük harf korunur. */
 export function okunusla(t: string, sozluk: Record<string, string>): string {
   const l = Object.keys(sozluk).sort((a, b) => b.length - a.length);
   return t.replace(/\p{L}+/gu, (s) => { const k = l.find((x) => uyar(s, x)); if (!k) return s; const y = sozluk[k] + s.slice(k.length); return s[0] === kucuk(s[0]) ? y : y[0].toLocaleUpperCase("tr") + y.slice(1); });
 }
-export const okunus = (t: string) => t.replace(/\d+/g, (n) => SAYILAR[+n - 1]?.toLocaleLowerCase("tr") ?? n).replace(/[“”"]/g, "").trim();
+export const okunus = (t: string) => ingilizceMi(t) ? yalin(t) : t.replace(/\d+/g, (n) => SAYILAR[+n - 1]?.toLocaleLowerCase("tr") ?? n).replace(/[“”"]/g, "").trim();
+/** Seslendirmeye giden metin. Türkçe okunuş sözlüğü İngilizce sözlere uygulanmaz. */
+export const okunacak = (metin: string, sozluk: Record<string, string>) => (ingilizceMi(metin) ? yalin(metin) : okunusla(okunus(metin), sozluk));

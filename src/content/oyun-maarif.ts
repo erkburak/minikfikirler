@@ -8,6 +8,15 @@
  */
 type Oneri = [cikti: string, oge: string, neden: string];
 export const OYUN_MAARIF: Record<string, Oneri> = {
+  // ── İngilizce oyunlar ── Programda yabancı dil alanı yoktur; öneriler yalnızca oyundaki sayma, şarkı, hareket ve dinleme işiyle ilgilidir.
+  "parmak-sayma-sarkisi": ["MAB.1 KabOaçBabç|MSB.1 KcOcçBcç|MSB.2 KaOaBa|MHB.2 KaOaBa", "SDB2.1|E2.5|k:1-20 Arası Sayılar", "Çocuk şarkının temposuna uyarak parmaklarıyla sayar, duyduğu sayı kadar parmağını kaldırır."],
+  "merhaba-sarkisi": ["MSB.1 KcOcBc|MSB.2 KaOaBa", "SDB1.2|SDB2.1|E2.1|k:Mutluluk|k:Üzüntü|k:Öfke", "Çocuk selamlaşma şarkısını grupla söyler, duyguları yüz ifadesinden tanır ve kendi duygusunu seçer."],
+  "burnuna-dokun-sarkisi": ["HSAB.3 KabOabBa|HSAB.4 KaObBb|MSB.1 KcOcçBcç|MHB.1 KaOaBa|MHB.2 KaOaBa", "E2.5|k:Hızlı-Yavaş", "Çocuk şarkının hızına uyarak söylenen beden bölümüne dokunur ve müzikle birlikte hareket eder."],
+  "minik-says": ["HSAB.4 KabObBb|HSAB.5 KabOabBa|HSAB.7 KaOaBb", "SDB1.2|SDB2.1|E2.5|k:Hareketli-Hareketsiz", "Çocuk yönergeyi dinleyip bedeniyle uygular, kural gereği hareketini durdurur."],
+  "saklambac-where-is-it": ["TAOB.3 KaOa|FAB.1 KaOa", "SDB1.2|E3.2|OB4", "Çocuk hayvanların saklandığı yeri dikkatle izler, aklında tutar ve sorulan hayvanı bulur."],
+  "ac-hayvanlar": ["MAB.1 KbOçBç|MAB.5 OaBa", "SDB2.1|E2.1|k:Az-Çok|k:Aç-Tok", "Çocuk istenen yiyeceği birer birer sayarak hazırlar, eksik ya da fazla olunca düzeltir."],
+  "minik-boyaci": ["FAB.2 KabOabBa", "SDB2.1|E3.2", "Çocuk söylenen rengi dinleyip doğru boyayı seçer, aynı renkteki nesneleri çevresinde bulur."],
+  "ingilizce-bingo": ["TAOB.3 KaOa|FAB.2 KbOb", "SDB2.2|E3.2|OB4|k:Aynı-Farklı", "Çocuk duyduğu sözü resmiyle eşleştirir, takım arkadaşlarıyla sırasını bekleyerek kartı tamamlar."],
   // ── Akıllı tahta oyunları ──
   "ebru-teknesi": ["SNAB.1 KaOaBab|SNAB.4 KbcçObcçBbcçd|SAB.14 OaBa", "E3.3|OB5|D7.2", "Çocuk ebruyu adıyla tanır, boyasını ve aracını seçer, kendi desenini yapar."],
   "hazine-haritasi": ["TAOB.3 Ka|MAB.3 OçBd|MAB.9 Be|SAB.11 OaBac|SAB.12 Bb", "E1.1|E3.2|OB4|k:Yanında", "Çocuk kuşbakışı haritayı okur, işareti gerçek yerle eşler ve hazinenin yerini tarif eder."],

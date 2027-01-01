@@ -23,8 +23,15 @@ describe("masallar", () => {
     await db.query("update contents set status='yayinda' where id = any($1)", [[ucretsiz, premium]]); const s1 = await ekle(ADM, ucretsiz, 0, 10), s2 = await ekle(ADM, premium, 0, 11), gor = async (u: string | null) => (await q(u, "select id from tale_audio where id = any($1) order by path", [[s1, s2]])).map((x) => x.id).sort(), dosya = async (u: string | null) => (await q(u, "select name from storage.objects where bucket_id='masal-sesleri'")).length;
     for (const u of [null, A, B]) { expect(await gor(u)).toEqual([]); expect(await dosya(u)).toBe(0); } expect(await gor(ED)).toEqual([s1, s2].sort());
     for (const c of [ucretsiz, premium]) expect(Number((await q(ADM, "select tale_audio_publish($1) n", [c]))[0].n)).toBe(1);
-    expect(await gor(null)).toEqual([s1]); expect(await gor(A)).toEqual([s1]); expect(await gor(B)).toEqual([s1, s2].sort()); expect(await dosya(A)).toBe(1); expect(await dosya(B)).toBe(2);
+    expect(await gor(null)).toEqual([]); expect(await dosya(null)).toBe(0); expect(await gor(A)).toEqual([s1]); expect(await gor(B)).toEqual([s1, s2].sort()); expect(await dosya(A)).toBe(1); expect(await dosya(B)).toBe(2);
     await db.query("update contents set status='yayina-hazir' where id=$1", [ucretsiz]); expect(await gor(A)).toEqual([]); await db.query("update contents set status='yayinda' where id=$1", [ucretsiz]); for (const u of [null, A]) await expect(q(u, "select created_by from tale_audio")).rejects.toThrow(/permission denied/);
+  });
+  it("yayındaki masalın adı ve özeti herkese, metni yalnızca üyeye açılır", async () => {
+    const ozet = async (u: string | null, id: string) => (await q(u, "select title,summary from contents where id=$1", [id])).length, metin = async (u: string | null, id: string) => (await q(u, "select body from content_details where content_id=$1", [id])).length;
+    for (const u of [null, A, B]) for (const c of [ucretsiz, premium]) expect(await ozet(u, c)).toBe(1);
+    expect(await metin(null, ucretsiz)).toBe(0); expect(await metin(A, ucretsiz)).toBe(1); expect(await metin(B, ucretsiz)).toBe(1); expect(await metin(null, premium)).toBe(0); expect(await metin(A, premium)).toBe(0); expect(await metin(B, premium)).toBe(1);
+    // Masal dışındaki ücretsiz içerik ziyaretçiye açık kalır.
+    const diger = (await db.query("select id from contents where status='yayinda' and not is_premium and material_type <> 'masal' limit 1")).rows[0].id as string; expect(await metin(null, diger)).toBe(1);
   });
   it("yeni kayıt eskisinin yerine geçer, eskisi silinmez", async () => {
     await ekle(ADM, ucretsiz, 0, 20); const son = await ekle(ADM, ucretsiz, 0, 21), fon = await ekle(ADM, ucretsiz, 0, 22, "fon", 0); expect(Number((await q(ADM, "select tale_audio_publish($1) n", [ucretsiz]))[0].n)).toBe(2);

@@ -1,6 +1,6 @@
 "use server";
 import { z } from "zod";
-import { SKILL_AREAS } from "@/content/types";
+import { OYUN_ALANLARI } from "@/content/types";
 import { catalogSchema, CUSTOM_KINDS, emptyCustom, problems, type CustomKind } from "@/games/custom";
 import { labDataSchema, type LabData } from "@/games/lab-data";
 import { emptyPlan, readPlan, type PlanRow } from "@/lib/plans";
@@ -56,7 +56,7 @@ export async function uploadGameFile(form: FormData): Promise<Result<{ path: str
 
 // ───── Yönetim: oyun kataloğu ─────
 const lines = z.array(z.string().trim().max(400)).max(12), t = (n: number) => z.string().trim().max(n), color = z.string().regex(/^#[0-9a-fA-F]{6}$/), art = z.string().refine((a) => a in ART, "Çizim seçin."), slug = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Adres yalnızca küçük harf, rakam ve tire içerebilir.").max(80);
-const meta = z.object({ name: t(120).min(2, "Oyunun adını yazın."), summary: t(300), instruction: t(160), category_id: uuid, age_groups: z.array(z.string().refine((a) => a in AGES)).max(3), skill_area: z.enum(SKILL_AREAS).nullable(), duration_min: z.number("Süre sayı olmalı.").int().min(1, "Süre 1–120 dakika olmalı.").max(120, "Süre 1–120 dakika olmalı.").nullable(), difficulty: z.enum(["ayarlanir", "kolay", "orta", "zor"]), is_premium: z.boolean(), status: z.enum(["taslak", "yayinda", "arsivlendi"]), art, color, tags: z.array(t(40).min(1)).max(20), sort: z.number().int().min(0).max(9999), prepared_by: t(120), license_note: t(400), guide: z.object({ amac: t(600), materyal: lines, hazirlik: t(1000), adimlar: lines, sorular: lines, gozlem: lines, kolay: t(600), zor: t(600), fiziksel: t(600), gunluk: t(600), yaslar: z.partialRecord(z.enum(["36-48", "48-60", "60-72"]), z.object({ dusunme: t(400), yonerge: t(200), sure: z.number("Süre sayı olmalı.").int().min(1, "Süre 1–60 dakika olmalı.").max(60, "Süre 1–60 dakika olmalı.") })).optional() }) });
+const meta = z.object({ name: t(120).min(2, "Oyunun adını yazın."), summary: t(300), instruction: t(160), category_id: uuid, age_groups: z.array(z.string().refine((a) => a in AGES)).max(3), skill_area: z.enum(OYUN_ALANLARI).nullable(), duration_min: z.number("Süre sayı olmalı.").int().min(1, "Süre 1–120 dakika olmalı.").max(120, "Süre 1–120 dakika olmalı.").nullable(), difficulty: z.enum(["ayarlanir", "kolay", "orta", "zor"]), is_premium: z.boolean(), status: z.enum(["taslak", "yayinda", "arsivlendi"]), art, color, tags: z.array(t(40).min(1)).max(20), sort: z.number().int().min(0).max(9999), prepared_by: t(120), license_note: t(400), guide: z.object({ amac: t(600), materyal: lines, hazirlik: t(1000), adimlar: lines, sorular: lines, gozlem: lines, kolay: t(600), zor: t(600), fiziksel: t(600), gunluk: t(600), yaslar: z.partialRecord(z.enum(["36-48", "48-60", "60-72"]), z.object({ dusunme: t(400), yonerge: t(200), sure: z.number("Süre sayı olmalı.").int().min(1, "Süre 1–60 dakika olmalı.").max(60, "Süre 1–60 dakika olmalı.") })).optional() }) });
 export type GameMeta = z.infer<typeof meta>;
 /** Süzgeçteki etkinlik türü, panelde hazırlanan etkinlikte etiketten okunur. */
 const LAB_ETIKET: Record<CustomKind, string> = { hafiza: "kart oyunu", secme: "bul ve seç", esleme: "eşleştirme", gruplama: "sürükle ve grupla", siralama: "sıralama", oruntu: "bul ve seç", sohbet: "" };

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { listContents, type Card, type Category } from "@/server/contents";
 import type { Approved } from "@/server/maarif";
+import { ING_KAT, ING_YOL } from "@/content/ingilizce";
+import { listGames } from "@/server/games";
 import { masallar } from "@/server/masal";
 import { PRINTABLE, type ContentBody } from "@/content/types";
 import { AGES, cx } from "@/lib/utils";
@@ -8,10 +10,10 @@ import { Cover } from "./content";
 import { catHref } from "./explore";
 import { Badge } from "./ui";
 
-const HUBS = [["/akilli-tahta", "Akıllı tahta"], ["/masallar", "Masallar"], ["/kavram-ve-dikkat", "Kavram ve dikkat"], ["/sinif-panosu", "Sınıf panosu"], ["/yazdirilabilir-materyaller", "Yazdırılabilir materyaller"]] as const;
+const HUBS = [["/akilli-tahta", "Akıllı tahta"], [ING_YOL, "İngilizce oyunlar"], ["/masallar", "Masallar"], ["/kavram-ve-dikkat", "Kavram ve dikkat"], ["/sinif-panosu", "Sınıf panosu"], ["/yazdirilabilir-materyaller", "Yazdırılabilir materyaller"]] as const;
 /** “Sınıfta Kullan” grubunun merkezleri arasında geçiş */
-/** Yayında masal yoksa Masallar bağlantısı gösterilmez. */
-export async function HubNav({ at }: { at: (typeof HUBS)[number][0] }) { const l = (await masallar()).length || at === "/masallar" ? HUBS : HUBS.filter(([h]) => h !== "/masallar"); return <nav aria-label="Sınıfta kullan" className="-mx-4 mb-6 flex gap-2 flex-wrap px-4 sm:mx-0 sm:px-0">{l.map(([h, n]) => <Link key={h} href={h} aria-current={h === at ? "page" : undefined} className={cx("btn btn-s shrink-0", h === at ? "btn-1" : "btn-2")}>{n}</Link>)}</nav>; }
+/** Yayında masal ya da İngilizce oyun yoksa bağlantısı gösterilmez. */
+export async function HubNav({ at }: { at: (typeof HUBS)[number][0] }) { const [m, g] = await Promise.all([masallar(), listGames({ kategori: ING_KAT })]), l = HUBS.filter(([h]) => h === at || (h === "/masallar" ? m.length > 0 : h === ING_YOL ? g.length > 0 : true)); return <nav aria-label="Sınıfta kullan" className="-mx-4 mb-6 flex gap-2 flex-wrap px-4 sm:mx-0 sm:px-0">{l.map(([h, n]) => <Link key={h} href={h} aria-current={h === at ? "page" : undefined} className={cx("btn btn-s shrink-0", h === at ? "btn-1" : "btn-2")}>{n}</Link>)}</nav>; }
 
 /** Her tür için o türden bir materyalin ön izlemesi. İçeriği olmayan tür gösterilmez. */
 export async function TypeTiles({ cats }: { cats: Category[] }) {

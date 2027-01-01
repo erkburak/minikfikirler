@@ -10,7 +10,7 @@ const HZ = 24_000;
 /** Sağlayıcının günlük istek hakkı dolduysa ne zaman yenileneceği ("3 saat 32 dakika"); başka hatalarda null. */
 export function gunlukSinir(m: string): string | null { if (!/per day/i.test(m)) return null; const [, s, d] = m.match(/retry in (?:(\d+)h)?(?:(\d+)m)?/i) ?? []; return [s && `${s} saat`, d && `${d} dakika`].filter(Boolean).join(" ") || "birkaç saat"; }
 export type Okuma = { pcm: Int16Array; usd: number };
-type Istek = { key: string; model: string; ses: string; tarz: string; metin: string };
+type Istek = { key: string; model: string; ses: string; tarz: string; metin: string; /** Sözün dili; belirtilmezse Türkçe */ dil?: "tr" | "en" };
 type Saglayici = { ad: string; gizli: string; modeller: SesModel[]; /** Tahmini maliyet, dolar */ fiyat: (model: string, harf: number, now?: Date) => number; sesler: (key: string) => Promise<Ses[]>; oku: (i: Istek) => Promise<Okuma> };
 
 async function istek(url: string, init: RequestInit, sure = 60_000): Promise<Response> {
@@ -30,17 +30,17 @@ const ELEVEN = () => (process.env.ELEVENLABS_BASE_URL || "https://api.elevenlabs
 function sesBlogu(j: unknown): string | null { if (!j || typeof j !== "object") return null; const o = j as Record<string, unknown>; if (typeof o.data === "string" && o.data.length > 400 && (o.type === "audio" || /audio/.test(String(o.mime_type ?? o.mimeType ?? "")))) return o.data; for (const v of Object.values(o)) { const x = sesBlogu(v); if (x) return x; } return null; }
 /** [28.12.2026 fiyatı, 1.1.2027 sonrası], 1 milyon ses birimi için dolar; saniyede 25 birim */
 const G_FIYAT: Record<string, [number, number]> = { "gemini-3.8-flash-tts": [9, 18], "gemini-3.8-flash-lite-tts": [6, 12] }, E_FIYAT: Record<string, number> = { eleven_v4: 0.08, eleven_v4_turbo: 0.04, eleven_v3: 0.08, eleven_multilingual_v2: 0.08, eleven_flash_v2_5: 0.04 };
-/** Model kısa sözlerin dilini kendi tahmin edip yabancı aksanla okuyabiliyor; Türkçe olduğu açıkça söylenir. Belgede değerin yazımı verilmediğinden, geri çevrilirse sıradaki denenir. */
-const DILLER = ["tr-TR", "tr", undefined]; let dil = 0;
+/** Model kısa sözlerin dilini kendi tahmin edip yanlış aksanla okuyabiliyor; Türkçe ya da İngilizce olduğu açıkça söylenir. Belgede değerin yazımı verilmediğinden, geri çevrilirse sıradaki denenir. */
+const DILLER = [{ tr: "tr-TR", en: "en-US" }, { tr: "tr", en: "en" }, { tr: undefined, en: undefined }]; let yazim = 0;
 const birim = (m: string, now: Date) => (G_FIYAT[m] ?? [9, 18])[now.toISOString() >= "2027" ? 1 : 0] / 1e6;
 export const SESLENDIRME: Record<string, Saglayici> = {
   gemini: {
     ad: "Gemini (Google)", gizli: "ai:gemini", modeller: [{ id: "gemini-3.8-flash-tts", ad: "Gemini 3.8 Flash TTS", not: "Doğal ses, önerilen" }, { id: "gemini-3.8-flash-lite-tts", ad: "Gemini 3.8 Flash-Lite TTS", not: "Üçte bir daha ucuz" }],
     fiyat: (m, harf, now = new Date()) => (harf / 11 + 3.5) * 25 * birim(m, now), // sözler arasındaki durak ve yeniden okunanlar da ücrete girer (28 Aralık 2026 ölçümü)
     sesler: async () => ([["Sulafat", "sıcak"], ["Vindemiatrix", "yumuşak"], ["Leda", "genç"], ["Laomedeia", "neşeli"], ["Aoede", "ferah"], ["Achernar", "sakin"], ["Autonoe", "parlak"], ["Zephyr", "parlak"], ["Kore", "net"], ["Despina", "akıcı"], ["Achird", "arkadaşça"], ["Puck", "neşeli"], ["Sadachbia", "canlı"], ["Iapetus", "net"]] as const).map(([id, not]) => ({ id, ad: id, not })),
-    oku: async ({ key, model, ses, tarz, metin }) => {
-      const gonder = () => istek(`${GEMINI()}/interactions`, { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key }, body: JSON.stringify({ model, input: [{ type: "user_input", content: [{ type: "text", text: metin, ...(tarz ? { annotations: [{ type: "speech_metadata", style: tarz }] } : {}) }] }], response_format: { type: "audio", mime_type: "audio/l16", sample_rate: HZ }, generation_config: { speech_config: [{ voice: ses, language: DILLER[dil] }] } }) }); let r: Response;
-      for (;;) { const d = dil; try { r = await gonder(); break; } catch (e) { if (d >= DILLER.length - 1 || !(e instanceof AiError) || !/^HTTP 400.*language/i.test(e.message)) throw e; if (dil === d) dil++; } }
+    oku: async ({ key, model, ses, tarz, metin, dil = "tr" }) => {
+      const gonder = () => istek(`${GEMINI()}/interactions`, { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key }, body: JSON.stringify({ model, input: [{ type: "user_input", content: [{ type: "text", text: metin, ...(tarz ? { annotations: [{ type: "speech_metadata", style: tarz }] } : {}) }] }], response_format: { type: "audio", mime_type: "audio/l16", sample_rate: HZ }, generation_config: { speech_config: [{ voice: ses, language: DILLER[yazim][dil] }] } }) }); let r: Response;
+      for (;;) { const d = yazim; try { r = await gonder(); break; } catch (e) { if (d >= DILLER.length - 1 || !(e instanceof AiError) || !/^HTTP 400.*language/i.test(e.message)) throw e; if (yazim === d) yazim++; } }
       const d = sesBlogu(await r.json()); if (!d) throw new AiError("Ses yanıtı okunamadı"); const pcm = pcmOku(Buffer.from(d, "base64")); return { pcm, usd: (pcm.length / HZ) * 25 * birim(model, new Date()) + (metin.length / 3) * 0.5e-6 };
     },
   },
@@ -50,8 +50,8 @@ export const SESLENDIRME: Record<string, Saglayici> = {
     sesler: async (key) => {
       const l: Ses[] = []; let next = ""; for (let i = 0; i < 3; i++) { const j = await (await istek(`${ELEVEN()}/v2/voices?page_size=100${next && `&next_page_token=${encodeURIComponent(next)}`}`, { headers: { "xi-api-key": key } }, 20_000)).json(); for (const v of (j.voices ?? []) as { voice_id: string; name: string; category?: string; labels?: Record<string, string>; preview_url?: string }[]) l.push({ id: v.voice_id, ad: v.name, not: [v.labels?.gender === "female" ? "kadın" : v.labels?.gender === "male" ? "erkek" : "", v.labels?.accent, v.category === "premade" ? "hazır ses" : v.category].filter(Boolean).join(", ") }); if (!j.has_more || !j.next_page_token) break; next = j.next_page_token; } return l;
     },
-    oku: async ({ key, model, ses, metin }) => {
-      const r = await istek(`${ELEVEN()}/v1/text-to-speech/${encodeURIComponent(ses)}?output_format=pcm_24000`, { method: "POST", headers: { "content-type": "application/json", "xi-api-key": key }, body: JSON.stringify({ text: metin, model_id: model, ...(model === "eleven_multilingual_v2" ? {} : { language_code: "tr" }), voice_settings: { stability: 0.5, similarity_boost: 0.8, ...(/v3|v4/.test(model) ? {} : { style: 0.25, speed: 0.92 }) } }) });
+    oku: async ({ key, model, ses, metin, dil = "tr" }) => {
+      const r = await istek(`${ELEVEN()}/v1/text-to-speech/${encodeURIComponent(ses)}?output_format=pcm_24000`, { method: "POST", headers: { "content-type": "application/json", "xi-api-key": key }, body: JSON.stringify({ text: metin, model_id: model, ...(model === "eleven_multilingual_v2" ? {} : { language_code: dil }), voice_settings: { stability: 0.5, similarity_boost: 0.8, ...(/v3|v4/.test(model) ? {} : { style: 0.25, speed: 0.92 }) } }) });
       const pcm = pcmOku(Buffer.from(await r.arrayBuffer())); if (pcm.length < HZ / 5) throw new AiError("Ses yanıtı okunamadı"); return { pcm, usd: (metin.length / 1000) * (E_FIYAT[model] ?? 0.08) };
     },
   },

@@ -5,7 +5,7 @@ import { SAYFALAR } from "./boyama/sayfalar.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import { CATEGORIES } from "../src/content/taxonomy.ts";
 import { THEMES } from "../src/content/seed-themes.ts";
-import { GAMES, GAME_CATS } from "../src/games/catalog.ts";
+import { ACIK_OYUNLAR, GAMES, GAME_CATS } from "../src/games/catalog.ts";
 import { LAB_CATS, LAB_SEED } from "../src/games/lab-catalog.ts";
 import { CONTENTS as LIB, type ContentSeed } from "../src/content/seed-contents.ts";
 import { ATOLYE, EK } from "../src/content/seed-atolye.ts";
@@ -33,7 +33,7 @@ const contentCats = new Set(CATEGORIES.flatMap((c) => [c.slug, ...c.children.map
   for (const r of c.related) if (!contentCats.has(r)) throw new Error(`Oyun kategorisi ${c.slug}: içerik kategorisi yok: ${r}`);
   o.push(`insert into public.interactive_game_categories (slug,name,description,art,color,module,related,sort) values (${[c.slug, c.name, c.desc, c.art, c.color, c.mod].map(q).join(",")},${arr(c.related)},${i}) on conflict do nothing;`);
 });
-[...GAMES, ...LAB_SEED].forEach((g, i) => o.push(`insert into public.interactive_games (slug,name,summary,instruction,category_id,engine,age_groups,skill_area,duration_min,difficulty,is_premium,status,art,color,tags,guide,prepared_by,license_note,sort) select ${[g.slug, g.name, g.desc, g.how].map(q).join(",")},id,'hazir',${arr(g.ages)},${q(g.skill)},${g.min},'ayarlanir',true,'yayinda',${q(g.art)},${q(g.color)},${arr(g.tags)},${js(g.guide)},'minikfikirler içerik ekibi','Özgün çizim ve yazılım. Sınıf içi kullanım içindir.',${i} from public.interactive_game_categories where slug=${q(g.cat)} on conflict do nothing;`));
+[...GAMES, ...LAB_SEED].forEach((g, i) => o.push(`insert into public.interactive_games (slug,name,summary,instruction,category_id,engine,age_groups,skill_area,duration_min,difficulty,is_premium,status,art,color,tags,guide,prepared_by,license_note,sort) select ${[g.slug, g.name, g.desc, g.how].map(q).join(",")},id,'hazir',${arr(g.ages)},${q(g.skill)},${g.min},'ayarlanir',${!ACIK_OYUNLAR.has(g.slug)},'yayinda',${q(g.art)},${q(g.color)},${arr(g.tags)},${js(g.guide)},'minikfikirler içerik ekibi','Özgün çizim ve yazılım. Sınıf içi kullanım içindir.',${i} from public.interactive_game_categories where slug=${q(g.cat)} on conflict do nothing;`));
 
 // Sayfası olan materyallerde eksik sohbet sorusu ve fiziksel etkinlik önerisi tamamlanır.
 /** Temanın ilk etiketi, o temaya da yakışan içeriklere eklenir (var olan kayıtlarda bunu 0012 yapar). */

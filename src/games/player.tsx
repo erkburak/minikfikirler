@@ -16,6 +16,8 @@ import { CANLI } from "./canli-turlar";
 import { kesifResimler, type KesifRound } from "./kesif";
 import { KESIF } from "./kesif-turlar";
 import { SAHNELER } from "./sahne-turlar";
+import { ingMi, ingResimler } from "./ingilizce";
+import { INGILIZCE } from "./ingilizce-turlar";
 import { BITIS, cizimUrl, minik, OVGU, OVGU_HAREKET, SELAM, TEKRAR, zemin, type Durus } from "./varlik";
 export { gameFile, PicView } from "./gorsel";
 
@@ -33,12 +35,12 @@ function useKonfeti() {
 }
 /** Bir turda söylenecek ve gösterilecek her şey; oyun başlarken indirilir, tur arasında beklenmez. */
 const sozleri = (r: Round) => [...(r.snd ? [] : [r.t === "sec" ? r.say : r.ask]), ...(r.t === "sec" && r.why ? [r.why] : []), ...(r.t === "sirala" && r.tell ? r.steps.map((s) => s.label) : []), ...(r.sozler ?? [])];
-const canliMi = (r: Round): r is Round & CanliRound => r.t in CANLI, EKRAN = { ...TURLAR, ...CANLI, ...KESIF, ...SAHNELER }, kesifMi = (r: Round): r is Round & KesifRound => r.t in KESIF || r.t in SAHNELER;
-const resimleri = (r: Round): string[] => { if (canliMi(r)) return canliResimler(r); if (kesifMi(r)) return kesifResimler(r); const p: Pic[] = r.t === "sec" ? [...(r.show ?? []), ...r.opts] : r.t === "esle" ? [...r.left, ...r.right] : r.t === "hafiza" ? r.cards.map((c) => c.p) : r.t === "grupla" ? [...r.bins.flatMap((b) => b.pic ?? []), ...r.items.map((x) => x.pic)] : r.t === "sirala" ? [...r.steps, ...(r.ek ?? [])] : r.t === "topla" ? r.items.map((x) => x.pic) : r.t === "sohbet" ? [...(r.show ? [r.show] : []), ...r.opts] : r.t === "balon" ? r.balonlar.flatMap((b) => [{ art: "balon", tint: b.renk, label: "" }, ...(b.pic ? [b.pic] : [])]) : []; return [...p.flatMap(cizimleri), ...(r.t === "yapboz" ? [cizimUrl(r.foto, { yedek: r.yedek })] : r.t === "zil" ? ZIL_RENK.slice(0, r.n).map(([, renk]) => cizimUrl("zil", { renk })) : r.t === "iz" ? [cizimUrl(r.kim), cizimUrl(r.hedef)] : r.t === "hafiza" ? [cizimUrl("kart", { yedek: "yildiz" })] : r.t === "topla" ? [cizimUrl("sepet", { yedek: "kutu" })] : [])]; };
+const canliMi = (r: Round): r is Round & CanliRound => r.t in CANLI, EKRAN = { ...TURLAR, ...CANLI, ...KESIF, ...SAHNELER, ...INGILIZCE }, kesifMi = (r: Round): r is Round & KesifRound => r.t in KESIF || r.t in SAHNELER;
+const resimleri = (r: Round): string[] => { if (canliMi(r)) return canliResimler(r); if (kesifMi(r)) return kesifResimler(r); if (ingMi(r)) return ingResimler(r); const p: Pic[] = r.t === "sec" ? [...(r.show ?? []), ...r.opts] : r.t === "esle" ? [...r.left, ...r.right] : r.t === "hafiza" ? r.cards.map((c) => c.p) : r.t === "grupla" ? [...r.bins.flatMap((b) => b.pic ?? []), ...r.items.map((x) => x.pic)] : r.t === "sirala" ? [...r.steps, ...(r.ek ?? [])] : r.t === "topla" ? r.items.map((x) => x.pic) : r.t === "sohbet" ? [...(r.show ? [r.show] : []), ...r.opts] : r.t === "balon" ? r.balonlar.flatMap((b) => [{ art: "balon", tint: b.renk, label: "" }, ...(b.pic ? [b.pic] : [])]) : []; return [...p.flatMap(cizimleri), ...(r.t === "yapboz" ? [cizimUrl(r.foto, { yedek: r.yedek })] : r.t === "zil" ? ZIL_RENK.slice(0, r.n).map(([, renk]) => cizimUrl("zil", { renk })) : r.t === "iz" ? [cizimUrl(r.kim), cizimUrl(r.hedef)] : r.t === "hafiza" ? [cizimUrl("kart", { yedek: "yildiz" })] : r.t === "topla" ? [cizimUrl("sepet", { yedek: "kutu" })] : [])]; };
 
 export type PlayGame = { slug: string; name: string; how: string; art: string; color: string; ages: string[]; /** Kategori: arka plan sahnesini belirler */ cat?: string; custom?: { kind: CustomKind; data: CustomData }; /** Yönetimin hazırladığı laboratuvar etkinliği: her yaş için ayrı oyun */ yaslar?: Partial<Record<Level, { kind: CustomKind; data: CustomData }>> };
 /** Aranıp bulunan bir şey olmayan, bedenle ya da elle yapılan turlar */
-const HAREKETLI = new Set(["dans", "komut", "kod", "iz", "zil", "oylama", "ebru", "kukla", "orkestra", "el"]);
+const HAREKETLI = new Set(["dans", "komut", "kod", "iz", "zil", "oylama", "ebru", "kukla", "orkestra", "el", "sarki", "parmak", "emir", "yuz", "renkavi"]);
 /** Başlangıç kartı sayfada durur; oyun, menülerin olmadığı sınıf modunda (tam ekran katmanında) açılır. */
 export function GamePlayer({ game, sorular = [], fiziksel = "", auto = false, label = "Tam ekran başlat", yas }: { yas?: Level; game: PlayGame; sorular?: string[]; fiziksel?: string; auto?: boolean; label?: string }) {
   const [level, setLevel] = useState<Level>((yas ?? game.ages[Math.min(1, game.ages.length - 1)] ?? "48-60") as Level), [rounds, setRounds] = useState<Round[] | null>(null), [i, setI] = useState(0), [run, setRun] = useState(0), [sound, setSound] = useState(true), [msg, setMsg] = useState<{ ok: boolean; t: string; n: number } | null>(null), [voice, setVoice] = useState(true), [paused, setPaused] = useState(false), [open, setOpen] = useState(false), [durus, setDurus] = useState<Durus>("selam"), [hazirlik, setHazirlik] = useState(false);

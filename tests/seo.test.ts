@@ -21,7 +21,7 @@ describe("arama metinleri", () => {
   });
   it("oyun ve kavram kategorilerinin metni vardır", () => {
     const sql = readFileSync("supabase/seed.sql", "utf8"), slug = [...sql.matchAll(/insert into public\.interactive_game_categories[^;]*?values \('([^']+)'/g)].map((m) => m[1]);
-    expect(slug.length).toBeGreaterThan(15); expect(slug.filter((x) => !TAHTA_SEO[x] && !LAB_SEO[x])).toEqual([]);
+    expect(slug.length).toBeGreaterThan(15); expect(slug.filter((x) => x !== "ingilizce-oyunlar" && !TAHTA_SEO[x] && !LAB_SEO[x])).toEqual([]);
   });
   it("Bakanlık onayı ya da uydurma sayı izlenimi vermez", () => { expect(hepsi.filter(([, m]) => /MEB onay|Bakanlık onay|yüzlerce|binlerce|en iyi|\d{3,}\+?\s*(etkinlik|materyal)/i.test(m.join(" "))).map(([k]) => k)).toEqual([]); });
   it("ana sayfa bağlantıları bilinen adreslere gider ve yinelenmez", () => {

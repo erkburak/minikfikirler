@@ -82,3 +82,7 @@ button:disabled { cursor: not-allowed; }
 @keyframes sars { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 
 fieldset { min-width: 0; }
+/* İngilizce oyunlar: parmakların kıpırdaması, el sallama, uykuya dalma */
+@keyframes parmak { 25% { transform: rotate(-5deg); } 75% { transform: rotate(5deg); } }
+@keyframes elsalla { 25% { transform: rotate(-9deg); } 75% { transform: rotate(9deg); } }
+@keyframes elyat { to { transform: rotate(10deg) translateY(6%); opacity: .8; } }

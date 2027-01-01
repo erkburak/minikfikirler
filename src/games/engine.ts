@@ -3,6 +3,7 @@ import type { ShapeKind } from "@/scene/types";
 import { derange, shuffle } from "@/scene/sheets";
 import { canliTurlar, type CanliRound } from "./canli";
 import { kesifTurlar, type KesifRound } from "./kesif";
+import { ingilizceTurlar, ingSozler, type IngRound } from "./ingilizce";
 import { SAHNE, YAPBOZ } from "./varlik";
 export type Dir = "yukari" | "asagi" | "sag" | "sol";
 /** Bir oyun görseli. Tek bir tür alan dolu olur; label her zaman ekran okuyucu ve yedek metindir. */
@@ -20,6 +21,7 @@ export type Yer = "ustunde" | "altinda" | "yaninda" | "icinde";
 export type Round = { snd?: string; sozler?: string[] } & (
   | CanliRound
   | KesifRound
+  | IngRound
   | { t: "sec"; ask: string; say: string; show?: Pic[]; gap?: number; opts: Pic[]; ok: number[]; cols?: number; hidden?: boolean; why?: string; /** Varsa yönergeden önce çalınacak gerçek ses */ efekt?: string }
   | { t: "esle"; ask: string; left: Pic[]; right: Pic[]; key: number[] }
   | { t: "hafiza"; ask: string; cards: { p: Pic; k: string }[] }
@@ -96,7 +98,7 @@ export function makeRounds(slug: string, level: Level): Round[] {
   const quiz = (opts: Pic[], ask: string, rest: Partial<Extract<Round, { t: "sec" }>> = {}): Round => { const s = shuffle(opts, R); return { t: "sec", ask, say: ask, opts: s, ok: [s.indexOf(opts[0])], ...rest }; };
   const match = (ask: string, left: Pic[], f: (p: Pic) => Pic): Round => { const idx = derange(left.map((_, i) => i), R); return { t: "esle", ask, left, right: idx.map((i) => f(left[i])), key: idx }; };
   const n = [3, 4, 5][L];
-  const canli = canliTurlar(slug, L) ?? kesifTurlar(slug, L); if (canli) return canli;
+  const canli = canliTurlar(slug, L) ?? kesifTurlar(slug, L); if (canli) return canli; const ing = ingilizceTurlar(slug, L); if (ing) return ing.map((r) => ({ ...r, sozler: ingSozler(r) }));
   switch (slug) {
     case "hafiza-kartlari": return times(2, (i) => { const p = pick(POOL, [3, 6, 8][L] + (i && L === 0 ? 1 : 0)); return { t: "hafiza", ask: "Aynı iki resmi bulalım", cards: shuffle([...p, ...p], R).map((a) => ({ p: A(a), k: a })) }; });
     case "gorsel-eslestirme": return times(3, () => match("Aynı resimleri eşleştirelim", pick(POOL, n).map((a) => A(a)), (p) => p));

@@ -1,3 +1,5 @@
+import { ingMi } from "@/games/ingilizce";
+import { ingOynanir } from "./ingilizce-ortak";
 import { createHmac } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import { GAME_CATS, GAMES } from "@/games/catalog";
@@ -38,6 +40,7 @@ function solvable(r: Round) {
   else if (r.t === "yapboz") expect(r.c * r.r).toBeGreaterThan(1);
   else if (r.t === "iz") for (const [x, y] of r.yol) expect(x > 4 && x < 156 && y > 4 && y < 80).toBe(true);
   else if (r.t === "zil") { expect(r.dizi.length).toBeGreaterThan(1); for (const i of r.dizi) expect(i).toBeLessThan(r.n); }
+  else if (ingMi(r)) ingOynanir(r);
   else canli(r);
 }
 /** Canlı oyunlar: her tur sonuna kadar oynanabilir ve yalnızca var olan çizimleri kullanır. */

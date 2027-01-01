@@ -83,6 +83,6 @@ describe("okunuş düzeltmeleri", () => {
   it("Gemini'ye dil Türkçe diye bildirilir; değer geri çevrilirse sıradaki denenir", async () => {
     const eski = globalThis.fetch, giden: unknown[] = []; const ses = Buffer.alloc(24_000, 1).toString("base64");
     globalThis.fetch = (async (_: string, o: RequestInit) => { const l = JSON.parse(String(o.body)).generation_config.speech_config[0].language; giden.push(l); return l === "tr-TR" ? new Response(JSON.stringify({ error: { message: "Invalid value at speech_config.language" } }), { status: 400 }) : new Response(JSON.stringify({ steps: [{ content: [{ type: "audio", data: ses }] }] })); }) as typeof fetch;
-    try { const i = { key: "k", model: "gemini-3.8-flash-tts", ses: "Sulafat", tarz: "", metin: "Zürafa!" }; expect((await SESLENDIRME.gemini.oku(i)).pcm.length).toBe(12_000); await SESLENDIRME.gemini.oku(i); expect(giden).toEqual(["tr-TR", "tr", "tr"]); } finally { globalThis.fetch = eski; }
+    try { const i = { key: "k", model: "gemini-3.8-flash-tts", ses: "Sulafat", tarz: "", metin: "Zürafa!" }; expect((await SESLENDIRME.gemini.oku(i)).pcm.length).toBe(12_000); await SESLENDIRME.gemini.oku(i); expect(giden).toEqual(["tr-TR", "tr", "tr"]); await SESLENDIRME.gemini.oku({ ...i, metin: "A cat!", dil: "en" }); expect(giden.at(-1)).toBe("en"); } finally { globalThis.fetch = eski; }
   });
 });

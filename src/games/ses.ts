@@ -1,6 +1,7 @@
 /** Oyun sesleri (yalnızca tarayıcı): kayıtlı seslendirme, yedek cihaz sesi ve oyun efektleri. */
 import { sayfaHisirtisi } from "./sayfa-sesi";
-import { efektUrl, parca, sesUrl } from "./varlik";
+import { cizelge, type Sarki } from "./sarkilar";
+import { efektUrl, ingilizceMi, parca, sesUrl, yalin } from "./varlik";
 
 let ac: AudioContext | null = null;
 const ctx = () => { try { ac ??= new AudioContext(); if (ac.state === "suspended") void ac.resume(); return ac; } catch { return null; } };
@@ -23,13 +24,22 @@ export const bekle = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms
 export const bitince = () => sira.then(() => {});
 let nesil = 0, kaynak: AudioBufferSourceNode | null = null, sira: Promise<unknown> = Promise.resolve();
 const canSpeak = () => typeof window !== "undefined" && "speechSynthesis" in window;
-function cihaz(t: string, hiz = 0.88): Promise<boolean> {
-  if (!canSpeak()) return Promise.resolve(false); const v = speechSynthesis.getVoices().find((x) => x.lang.toLowerCase().startsWith("tr")), u = new SpeechSynthesisUtterance(t); u.lang = "tr-TR"; if (v) u.voice = v; u.rate = hiz;
+/** İngilizce sözler için en doğal cihaz sesi: önce Amerikan ve İngiliz, sonra öteki aksanlar */
+const ingSes = (l: SpeechSynthesisVoice[]) => { const p = (x: SpeechSynthesisVoice) => (/^en[-_]us/i.test(x.lang) ? 4 : /^en[-_]gb/i.test(x.lang) ? 3 : 1) + (/natural|google|aria|jenny|ava|samantha/i.test(x.name) ? 4 : 0); return l.filter((x) => /^en/i.test(x.lang)).sort((a, b) => p(b) - p(a))[0]; };
+let enYok = false; const enYaz = (b: boolean) => { if (enYok !== b) { enYok = b; for (const f of dinleyen) f(); } };
+/** İngilizce sözün ne kaydı ne de cihazda okuyacak sesi var: söz ekranda yazılı durur, öğretmen okur. */
+export const ingSesYok = () => enYok;
+function cihaz(m: string, hiz = 0.88): Promise<boolean> {
+  const ing = ingilizceMi(m), t = yalin(m); if (!canSpeak()) { if (ing) enYaz(true); return Promise.resolve(false); }
+  const l = speechSynthesis.getVoices(), v = ing ? ingSes(l) : l.find((x) => x.lang.toLowerCase().startsWith("tr")); if (ing) { const yok = !v && l.length > 0; enYaz(yok); if (yok) return Promise.resolve(false); } // İngilizce söz Türkçe sesle yanlış okunur; hiç okunmaz
+  const u = new SpeechSynthesisUtterance(t); u.lang = ing ? "en-US" : "tr-TR"; if (v) u.voice = v; u.rate = hiz;
   return new Promise((ok) => { const son = setTimeout(() => ok(!!v), 1200 + t.length * 110); u.onend = u.onerror = () => { clearTimeout(son); ok(!!v); }; speechSynthesis.speak(u); });
 }
 /** Konuşmayı susturur; sıradaki sözler de iptal olur. */
 export function sus() { nesil++; sira = Promise.resolve(); if (canSpeak()) speechSynthesis.cancel(); try { kaynak?.stop(); } catch { /* zaten durmuş */ } kaynak = null; }
 const cal = (b: AudioBuffer) => new Promise<void>((ok) => { const c = ctx(); if (!c) return ok(); const s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.onended = () => { if (kaynak === s) kaynak = null; ok(); }; kaynak = s; s.start(); });
+/** Bağlantı çok yavaşsa kayıt beklenmez: oyun susup kalmasın diye söz bu kez cihazın sesiyle okunur, kayıt indikçe sonrakiler ondan çalınır. */
+const gecikmeden = (p: Promise<(AudioBuffer | null)[]>) => Promise.race([p, bekle(4000).then(() => [null] as (AudioBuffer | null)[])]);
 /** Sözleri art arda okur. `sonra`: süren sözü kesmeden sıraya girer. Türkçe okunamadıysa false döner; metin o zaman ekranda gösterilir. */
 export function soyle(t: string | string[], o: { sonra?: boolean; /** Kaydı yoksa cihaz sesine geçmeden atlanır */ kayitli?: boolean; adim?: (i: number) => void; efekt?: string; dosya?: string } = {}): Promise<boolean> {
   if (!o.sonra) sus(); const ben = nesil, once = sira;
@@ -40,7 +50,7 @@ export function soyle(t: string | string[], o: { sonra?: boolean; /** Kaydı yok
     if (o.efekt) { const b = await hazirla(efektUrl(o.efekt)); if (ben !== nesil) return true; if (b) await cal(b); }
     let hepsi = true;
     for (const [i, m] of l0.entries()) {
-      const p = parca(m), l = await Promise.all(p.map((x) => hazirla(sesUrl(x)))); if (ben !== nesil) return true; o.adim?.(i);
+      const p = parca(m), l = await gecikmeden(Promise.all(p.map((x) => hazirla(sesUrl(x))))); if (ben !== nesil) return true; o.adim?.(i);
       if (l.every(Boolean)) for (const b of l) { await cal(b!); if (ben !== nesil) return true; } else if (o.kayitli) { if (o.adim) await bekle(550); } else { hepsi = (await cihaz(m)) && hepsi; if (ben !== nesil) return true; }
     }
     return hepsi;
@@ -130,6 +140,36 @@ export function muzik(tempo: number, no: number): () => void {
   } };
   cal(); const z = setInterval(cal, 70);
   return () => { clearInterval(z); if (bant === b) bant = null; b.gain.cancelScheduledValues(a.currentTime); b.gain.setTargetAtTime(0, a.currentTime, 0.012); setTimeout(() => b.disconnect(), 250); };
+}
+
+// ───── Şarkı ─────
+/** Kaydın başındaki sessizlik: sözcük tam vuruşunda duyulsun diye atlanır. */
+const baslangic = (b: AudioBuffer) => { const d = b.getChannelData(0); for (let i = 0; i < d.length; i++) if (Math.abs(d[i]) > 0.03) return Math.max(0, i / b.sampleRate - 0.015); return 0; };
+/** Şarkının ezgisini ve eşliğini çalar. Sözleri sınıf söyler; kaydı olan sayılar vuruşunda duyulur. Dört vuruş giriş vardır. `bas`: başlanacak dize. Dönen işlev susturur.
+ *  Zaman ses saatinden okunur; ses çalışmıyorsa ekrandaki sözler yine tempoyla ilerler. */
+export function sarkiCal(s: Sarki, o: { tempo: number; bas?: number; an: (dize: number, hece: number) => void; giris?: (kalan: number) => void; bitti: () => void }): () => void {
+  let c: AudioContext | null = null; try { c = ctx(); } catch { /* sessiz */ } const a = c, z = cizelge(s, o.tempo, o.bas), t0 = a ? a.currentTime + 0.12 : 0, p0 = performance.now(), b = a?.createGain();
+  const simdi = () => { const p = (performance.now() - p0) / 1000 - 0.12, x = a ? a.currentTime - t0 : -1; return a && (x > -0.1 || p < 0.8) ? x : p; };
+  if (a && b) { b.gain.value = acik ? BANT : 0; b.connect(a.destination); bant = b; }
+  const uzun = (f: number, t: number, sure: number, g: number, tur: OscillatorType) => { if (!a || !b) return; const w = a.createOscillator(), v = a.createGain(); w.type = tur; w.frequency.value = f; v.gain.setValueAtTime(0.0001, t); v.gain.linearRampToValueAtTime(g, t + 0.035); v.gain.setValueAtTime(g, t + Math.max(0.04, sure * 0.72)); v.gain.linearRampToValueAtTime(0.0001, t + sure * 0.97); w.connect(v).connect(b); w.start(t); w.stop(t + sure + 0.02); };
+  const kayit = new Map<string, AudioBuffer>(); for (const x of new Set(z.anlar.flatMap((q) => q.soz ?? []))) void hazirla(sesUrl(x)).then((k) => { if (k) kayit.set(x, k); });
+  const gurultu = a?.createBuffer(1, Math.ceil(a.sampleRate * 0.1), a.sampleRate); if (gurultu) { const d = gurultu.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3; }
+  const cirt = (t: number, g: number) => { if (!a || !b || !gurultu) return; const q = a.createBufferSource(), f = a.createBiquadFilter(), v = a.createGain(); q.buffer = gurultu; f.type = "highpass"; f.frequency.value = 5200; v.gain.value = g; q.connect(f).connect(v).connect(b); q.start(t); };
+  let n = 0, k = 0, v = 0, son = -1, sonGiris = 5, bitik = false; const GIRIS = 4;
+  const adim = () => {
+    const t = simdi(), ileri = t + 0.3;
+    if (a && b && a.state === "running") {
+      for (; n < z.anlar.length && z.anlar[n].t < ileri; n++) { const q = z.anlar[n], x = t0 + q.t, r = q.soz && kayit.get(q.soz); if (x < a.currentTime) continue; uzun(q.hz, x, q.sure, r ? 0.13 : 0.2, "triangle"); uzun(q.hz * 2, x, q.sure, r ? 0.03 : 0.05, "sine"); vurus(a, b, q.hz * 2, q.hz * 2, x, r ? 0.1 : 0.17, 0.3);
+        if (r) { const w = a.createBufferSource(), g = a.createGain(), uz = Math.min(r.duration, z.v * 1.5); w.buffer = r; g.gain.setValueAtTime(1.9, x); g.gain.setValueAtTime(1.9, x + uz * 0.8); g.gain.linearRampToValueAtTime(0.0001, x + uz); w.connect(g).connect(b); w.start(x, baslangic(r), uz); } }
+      for (; k < z.akorlar.length && z.akorlar[k].t < ileri; k++) { const q = z.akorlar[k], bas = s.ana * 2 ** ((q.kok > 6 ? q.kok - 24 : q.kok - 12) / 12); for (let u = 0; u * z.v < q.sure - 0.01; u++) { const x = t0 + q.t + u * z.v; if (x < a.currentTime) continue; if (u % 2 === 0) vurus(a, b, bas, bas, x, 0.3, 0.42, "triangle"); else vurus(a, b, bas * 1.5, bas * 1.5, x, 0.2, 0.34, "triangle"); for (const m of [0, 4, 7]) { const f = s.ana * 2 ** ((q.kok + m - (q.kok > 6 ? 12 : 0)) / 12); vurus(a, b, f, f, x + z.v / 2, 0.045, 0.2, "triangle"); } } }
+      for (; v < z.vuruslar.length && z.vuruslar[v] < ileri; v++) { const x = t0 + z.vuruslar[v]; if (x < a.currentTime) continue; if (v < GIRIS) vurus(a, b, v ? 980 : 1320, v ? 980 : 1320, x, 0.4, 0.09); else { if (v % 2 === 0) vurus(a, b, 130, 52, x, 0.4, 0.17); cirt(x, v % 2 ? 0.2 : 0.09); cirt(x + z.v / 2, 0.07); } }
+    }
+    const g = Math.max(0, GIRIS - Math.floor(Math.max(0, t) / z.v)); if (g !== sonGiris) { sonGiris = g; o.giris?.(g); }
+    let i = son; while (i + 1 < z.anlar.length && z.anlar[i + 1].t <= t + 0.03) i++; if (i !== son) { son = i; o.an(z.anlar[i].dize, z.anlar[i].hece); }
+    if (t > z.son + 0.35 && !bitik) { bitik = true; clearInterval(saat); o.bitti(); }
+  };
+  const saat = setInterval(adim, 40); adim();
+  return () => { clearInterval(saat); bitik = true; if (!a || !b) return; if (bant === b) bant = null; b.gain.cancelScheduledValues(a.currentTime); b.gain.setTargetAtTime(0, a.currentTime, 0.02); setTimeout(() => b.disconnect(), 300); };
 }
 export const zilCal = (i: number) => { if (!acik) return; try { nota(ZIL_NOTA[i % ZIL_NOTA.length], 0, 0.3, 1.1); } catch { /* sessiz */ } };
 
