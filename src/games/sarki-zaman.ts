@@ -24,6 +24,11 @@ export function heceAnlari(s: Sarki, sozler: SozAni[], son: number): SarkiZamani
 /** Verilen anda söylenen hecenin sırası; daha başlamadıysa -1 */
 export const siradaki = (anlar: number[], ms: number) => { let a = 0, b = anlar.length; while (a < b) { const o = (a + b) >> 1; if (anlar[o] <= ms) a = o + 1; else b = o; } return a - 1; };
 
+/** Kaydın çalınacak aralığı (ms). Söyleten model söze girmeden on saniyeden uzun çalabiliyor, sonuna da sözsüz müzik ekleyebiliyor; çocuklar beklemesin diye sözden dört vuruş önce girilir, son heceden sekiz vuruş sonra kısılarak bitirilir. */
+export function calinanAralik({ anlar, son }: Pick<SarkiZamani, "anlar" | "son">, vurus: number): { bas: number; bit: number } {
+  const bas = (anlar[0] ?? 0) - 4 * vurus, bit = (anlar.at(-1) ?? 0) + 8 * vurus; return { bas: bas > 1000 ? bas : 0, bit: son && bit > son - 1500 ? son : bit };
+}
+
 // ───── Söyletme ─────
 export const SARKI_TARZ = {
   koro: { ad: "Kadın şarkıcı ve çocuk korosu", tarz: ["warm friendly female lead singer", "small happy children's choir joining in"] },
@@ -39,6 +44,6 @@ export function sarkiPlani(s: Sarki, tarz: SarkiTarz) {
   const ortak = { positive_styles: ["preschool sing-along nursery song", ...SARKI_TARZ[tarz].tarz, "very clear American English pronunciation", `steady ${tempo} BPM`, "simple major-key melody, ukulele, glockenspiel, soft hand claps"], negative_styles: ["spoken word", "rap", "ad-libs", "extra lyrics", "heavy drums", "distorted guitar", "autotune"], context_adherence: "high" };
   return { chunks: [{ text: "[Intro]", duration_ms: GIRIS, ...ortak }, { text: `[Verse]\n${sarkiMetni(s)}`, duration_ms: sure, ...ortak }] };
 }
-/** Üretilecek kaydın uzunluğu (ms) ve ElevenLabs hesabından gidecek yaklaşık kredi: dakikası 900 */
+/** Üretilecek kaydın uzunluğu (ms) ve ElevenLabs hesabından gidecek yaklaşık kredi: dakikası 750 (ilk 11 şarkıda ölçüldü) */
 export const sarkiSuresi = (s: Sarki) => sarkiPlani(s, "koro").chunks.reduce((t, c) => t + c.duration_ms, 0);
-export const sarkiKredi = (s: Sarki) => Math.ceil((sarkiSuresi(s) / 60_000) * 900);
+export const sarkiKredi = (s: Sarki) => Math.ceil((sarkiSuresi(s) / 60_000) * 750);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { heceAnlari, heceler, sarkiKredi, sarkiMetni, sarkiPlani, siradaki, type SozAni } from "@/games/sarki-zaman";
+import { calinanAralik, heceAnlari, heceler, sarkiKredi, sarkiMetni, sarkiPlani, siradaki, type SozAni } from "@/games/sarki-zaman";
 import { SARKILAR, sarkiBul, type Sarki } from "@/games/sarkilar";
 import { cokParca } from "@/lib/cok-parca";
 
@@ -24,6 +24,13 @@ describe("söylenen şarkının ekrandaki sözlerle eşlenmesi", () => {
     const z = heceAnlari(s, [], 20_000); expect(z.uyum).toBe(0); expect(z.anlar.every((t) => t >= 0 && t <= 20_000)).toBe(true);
   });
   it("sayılar parmakla aynı anda gelir", () => { const s = sarkiBul("bes"), z = heceAnlari(s, soylenis(s), 30_000), H = heceler(s), i = siradaki(z.anlar, z.anlar[2] + 10); expect(H[i].h.trim()).toBe("three,"); expect(s.dizeler[0].an?.[2]?.p).toBe(3); expect(siradaki(z.anlar, 0)).toBe(-1); expect(siradaki(z.anlar, 1e9)).toBe(H.length - 1); });
+});
+describe("çalınan aralık", () => {
+  const v = 600;
+  it("uzun giriş atlanır: sözden dört vuruş önce başlar", () => expect(calinanAralik({ anlar: [13_200, 20_000], son: 25_000 }, v)).toEqual({ bas: 10_800, bit: 25_000 }));
+  it("kısa girişe ve kaydın kendi kapanışına dokunulmaz", () => expect(calinanAralik({ anlar: [3000, 22_000], son: 25_000 }, v)).toEqual({ bas: 0, bit: 25_000 }));
+  it("sondaki uzun müzik kısılarak biter", () => expect(calinanAralik({ anlar: [3000, 32_000], son: 50_000 }, v)).toEqual({ bas: 0, bit: 36_800 }));
+  it("hiçbir hece aralığın dışında kalmaz", () => { for (const [, s] of sarkilar) { const z = heceAnlari(s, soylenis(s).map((w) => ({ ...w, bas: w.bas + 11_000, son: w.son + 11_000 })), 120_000), a = calinanAralik(z, 60_000 / (s.tempo * 0.9)); expect(a.bas).toBeLessThan(z.anlar[0]); expect(a.bas).toBeGreaterThan(5000); expect(a.bit).toBeGreaterThan(z.anlar.at(-1)! + 3000); } });
 });
 it.each(sarkilar)("%s: söyletme planı kısa, sözleri aynen ve yalnız İngilizce içerir", (_, s) => {
   for (const t of ["koro", "solo", "cocuk"] as const) { const p = sarkiPlani(s, t), sure = p.chunks.reduce((x, c) => x + c.duration_ms, 0); for (const c of p.chunks) { expect(c.duration_ms).toBeGreaterThanOrEqual(3000); expect(c.duration_ms).toBeLessThanOrEqual(120_000); } expect(sure).toBeLessThan(65_000); expect(p.chunks[1].text).toBe(`[Verse]\n${sarkiMetni(s)}`); expect(p.chunks[1].text).not.toMatch(/[çğıöşüÇĞİÖŞÜ_]/); }
