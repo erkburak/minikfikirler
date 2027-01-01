@@ -1,10 +1,11 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ArrowLeftRight, ArrowRight, Plus } from "lucide-react";
 import { planOlustur } from "@/server/actions/plan";
-import { ayHaftalari, haftaAraligi, SPECIAL_DAYS, type PlanData } from "@/lib/plans";
+import { ayHaftalari, haftaAraligi, SPECIAL_DAYS } from "@/lib/plans";
+import type { PlanData } from "@/lib/plan-sema";
 import { cx, fmtDate, type Result } from "@/lib/utils";
 import { useAction } from "../client";
 import { Bolum, Kapak, Metin, TemaPenceresi, type TemaOzet } from "./ortak";

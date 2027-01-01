@@ -1,7 +1,8 @@
 import "server-only";
 import { evrakBul } from "@/content/evrak";
-import { ALANLAR, ayHaftalari, CENTERS, DAILY, DAYS, haftaAraligi, isAlan, itemKind, itemParts, PLAN_NAMES, readPlan, type PlanItem, type PlanRow } from "@/lib/plans";
-import { storySchema } from "@/lib/stories";
+import { ALANLAR, ayHaftalari, CENTERS, DAILY, DAYS, haftaAraligi, isAlan, itemKind, itemParts, PLAN_NAMES, type PlanRow } from "@/lib/plans";
+import { readPlan, type PlanItem } from "@/lib/plan-sema";
+import { storySchema } from "@/lib/story-sema";
 import { AGES, addDays, fmtDate } from "@/lib/utils";
 import { designSchemas, designScene, type DesignKind } from "@/scene/schema";
 import { toBlackWhite } from "@/scene/sheets";

@@ -1,6 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { redirect } from "next/navigation";
 import { Check } from "lucide-react";
 import { Grid } from "@/components/content";
@@ -12,15 +12,14 @@ import { AtolyeSeridi } from "@/components/minik-atolye";
 import { MASAL_TURU } from "@/content/masal";
 import { BoyamaSeridi } from "@/components/boyama";
 import { BOYAMA_TURU } from "@/content/boyama";
-import { boyamaVar } from "@/server/boyama";
 import { KIT_TURU } from "@/content/minik-atolye";
 import { TemaKarti } from "@/components/tema";
-import { ArtSvg, JsonLd } from "@/components/ui";
+import { ArtSvg } from "@/components/art-svg";
+import { JsonLd } from "@/components/ui";
 import { listGames } from "@/server/games";
-import { SceneView } from "@/scene/SceneView";
-import { buildSheet } from "@/scene/sheets";
+import { tasarimOrnegi } from "@/content/tasarim-ornek";
 import { getViewer } from "@/server/auth";
-import { coverUrl, getThemes, listContents } from "@/server/contents";
+import { coverUrl, dolular, getThemes, listContents } from "@/server/contents";
 import { db } from "@/server/supabase";
 import { getSettings } from "@/server/system";
 import { MARKA, seo, seoBaslik } from "@/lib/seo";
@@ -42,24 +41,24 @@ const FAQ: [string, string][] = [
   ["İçerikler MEB onaylı mı?", "Hayır. minikfikirler bağımsız bir hizmettir ve Bakanlık onayı iddiası taşımaz. Maarif Modeli eşleştirmesi yalnızca incelenen içeriklerde gösterilir."],
   ["İndirdiğim materyalleri paylaşabilir miyim?", "Kendi sınıfınızda dilediğiniz kadar çoğaltabilirsiniz. Yeniden satış ve toplu dağıtım lisans koşullarına aykırıdır."],
 ];
-const heroA = buildSheet({ g: "golge", arts: ["inek", "koyun", "tavuk", "kopek"] }, "Çiftlik Gölgeleri", "Hayvanları gölgeleriyle eşleştirelim."), heroB = buildSheet({ g: "oruntu", rows: [["elma", "muz"], ["cilek", "armut"], ["uzum", "uzum", "portakal"], ["elma", "cilek", "muz"]] }, "Meyve Örüntüleri", "Sıradaki iki meyveyi çizelim."), heroC = buildSheet({ g: "kart", per: 4, cards: [{ art: "mutlu", ad: "Mutlu" }, { art: "uzgun", ad: "Üzgün" }, { art: "saskin", ad: "Şaşkın" }, { art: "sakin", ad: "Sakin" }] }, "Kart");
-const cardScene = buildSheet({ g: "kesyapistir", bins: [{ ad: "Meyveler", arts: ["elma", "muz", "cilek"] }, { ad: "Sebzeler", arts: ["havuc", "patlican", "misir"] }] }, "Meyve mi, Sebze mi?");
+/** Örnek çalışma kâğıdı resmi (A4 oranında); ekranın üstündekiler hemen yüklenir. */
+const Ornek = ({ ad, className, hemen }: { ad: string; className: string; hemen?: boolean }) => <img src={tasarimOrnegi(ad)} alt="" width={595} height={842} loading={hemen ? "eager" : "lazy"} decoding="async" className={`h-auto ${className}`} />;
 
 export default async function Page() {
   if (await getViewer()) redirect("/panel"); const ay = +today().slice(5, 7);
-  const [{ anasayfa, seo: arama, site }, free, themes, plan] = await Promise.all([getSettings(), listContents({ erisim: "ucretsiz", featured: true, limit: 4 }), getThemes(), (await db()).from("membership_plans").select("*").order("sort").limit(1)]);
-  const boyama = await boyamaVar(), price = plan.data?.[0], games = await listGames(), real = (await listContents({ gercek: true, haricTur: [KIT_TURU, MASAL_TURU, BOYAMA_TURU], limit: 8 })).items, sosyal = [site.instagram, site.youtube, site.facebook].filter((x) => /^https:\/\//.test(x));
+  const [{ anasayfa, seo: arama, site }, free, themes, plan, { boyama }, games, { items: real }] = await Promise.all([getSettings(), listContents({ erisim: "ucretsiz", featured: true, limit: 4 }), getThemes(), (await db()).from("membership_plans").select("*").order("sort").limit(1), dolular(), listGames(), listContents({ gercek: true, haricTur: [KIT_TURU, MASAL_TURU, BOYAMA_TURU], limit: 8 })]);
+  const price = plan.data?.[0], sosyal = [site.instagram, site.youtube, site.facebook].filter((x) => /^https:\/\//.test(x));
   const acikOyun = games.find((g) => !g.is_premium);
   return (
     <>
       <JsonLd data={{ "@context": "https://schema.org", "@graph": [{ "@type": "Organization", "@id": `${siteUrl()}/#kurum`, name: MARKA, alternateName: "minikfikirler.com", url: siteUrl(), description: arama.aciklama, logo: site.logo ? coverUrl(site.logo) : `${siteUrl()}/icon.png`, ...(sosyal.length ? { sameAs: sosyal } : {}) }, { "@type": "WebSite", "@id": `${siteUrl()}/#site`, name: MARKA, alternateName: ["minikfikirler", "minikfikirler.com"], url: siteUrl(), inLanguage: "tr", publisher: { "@id": `${siteUrl()}/#kurum` }, potentialAction: { "@type": "SearchAction", target: `${siteUrl()}/etkinlikler?q={search_term_string}`, "query-input": "required name=search_term_string" } }, { "@type": "FAQPage", mainEntity: FAQ.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) }] }} />
       <section className="overflow-hidden bg-gunes-l"><div className="wrap grid items-center gap-10 py-14 lg:grid-cols-[1.05fr_1fr] lg:py-20">
         <div><h1 className="max-w-xl text-4xl leading-[1.1] sm:text-5xl lg:text-6xl">{anasayfa.baslik}</h1><p className="mt-5 max-w-lg text-lg">{anasayfa.metin}</p><div className="mt-7 flex flex-wrap gap-3"><Link href="/kayit" className="btn btn-1 text-lg">Ücretsiz başla</Link><Link href="/etkinlikler" className="btn btn-2 text-lg">Etkinliklere göz at</Link></div><p className="mt-4 text-sm">Kart bilgisi gerekmez.</p></div>
-        <div className="relative mx-auto h-[25rem] w-full max-w-lg sm:h-[30rem]" aria-hidden><SceneView scene={heroC} className="absolute right-0 top-0 w-[44%] rotate-6 rounded-lg shadow-lift" /><SceneView scene={heroB} className="absolute right-[2%] bottom-[4%] w-[46%] rotate-2 rounded-lg shadow-lift" /><SceneView scene={heroA} className="absolute top-0 left-0 w-[48%] -rotate-3 rounded-lg shadow-lift" /><Minik d={mevsimlik(ay)} hemen className="absolute bottom-0 left-[4%] h-[62%] drop-shadow-lg" /></div>
+        <div className="relative mx-auto h-[25rem] w-full max-w-lg sm:h-[30rem]" aria-hidden><Ornek ad="ana-kart" hemen className="absolute right-0 top-0 w-[44%] rotate-6 rounded-lg shadow-lift" /><Ornek ad="ana-oruntu" hemen className="absolute right-[2%] bottom-[4%] w-[46%] rotate-2 rounded-lg shadow-lift" /><Ornek ad="ana-golge" hemen className="absolute top-0 left-0 w-[48%] -rotate-3 rounded-lg shadow-lift" /><Minik d={mevsimlik(ay)} hemen className="absolute bottom-0 left-[4%] h-[62%] drop-shadow-lg" /></div>
       </div></section>
       <section className="wrap py-16"><h2 className="max-w-2xl text-3xl sm:text-4xl">Hazırlık için beş ayrı siteye girmenize gerek yok</h2><p className="mt-3 max-w-2xl text-lg text-soft">Bulduğunuz etkinliği planınıza ekleyin, eksik materyali tasarlayın, aynı temanın oyununu tahtada açın.</p>
         <div className="mt-10 grid gap-5 lg:grid-cols-2">
-          {([["Keşfet", "Okul öncesi boyama, çizgi çalışması, kavram kartı, hikâye ve sanat etkinlikleri. Yaşa, alana ve temaya göre bulun.", "/etkinlikler", "bg-nar-l", <SceneView key="s" scene={cardScene} className="w-44 rounded-lg shadow-paper" />], ["Planla", "Konuyu seçin; okul öncesi günlük, haftalık ve aylık planınız etkinlikleriyle dolu gelsin. Düzenleyin, PDF alın.", "/planla", "bg-deniz-l", <div key="p" className="grid w-44 gap-1.5 text-xs font-bold">{["Pazartesi  Deniz sesi", "Salı  Batar mı, yüzer mi?", "Çarşamba  Balık sürüsü", "Perşembe  Denizi temizleyelim", "Cuma  Paylaşım günü"].map((x) => <span key={x} className="rounded-lg bg-card px-2.5 py-2 shadow-paper">{x.split("  ")[0]}<span className="block font-normal text-soft">{x.split("  ")[1]}</span></span>)}</div>], ["Tasarla", "Boyama sayfası, afiş, davetiye, isimlik ve sınıf panosu hazırlayın. Hazır çizimleri sürükleyin, yazınızı ekleyin, yazdırın.", "/tasarla", "bg-yaprak-l", <SceneView key="b" scene={buildSheet({ g: "pano", color: "#FCE9A9", items: ["mutlu", "uzgun", "kizgin", "sakin"].map((a, i) => ({ art: a, ad: ["Mutluyum", "Üzgünüm", "Kızgınım", "Sakinim"][i] })) }, "Bugün Nasılım?")} className="w-40 rounded-lg shadow-paper" />], ["Sınıfta Kullan", "Akıllı tahtada sınıfça oynanan hafıza, eşleştirme, sayma ve dikkat oyunları. Tam ekran, dokunmatik ve reklamsız.", "/akilli-tahta", "bg-lila-l", <div key="g" className="grid w-44 grid-cols-2 gap-2">{["kedi", "balik", "roket", "kedi"].map((a, i) => <span key={i} className="rounded-xl bg-card p-2 shadow-paper"><ArtSvg art={a} /></span>)}</div>]] as const).map(([t, d, h, bg, vis]) => (
+          {([["Keşfet", "Okul öncesi boyama, çizgi çalışması, kavram kartı, hikâye ve sanat etkinlikleri. Yaşa, alana ve temaya göre bulun.", "/etkinlikler", "bg-nar-l", <Ornek key="s" ad="ana-kesyapistir" className="w-44 rounded-lg shadow-paper" />], ["Planla", "Konuyu seçin; okul öncesi günlük, haftalık ve aylık planınız etkinlikleriyle dolu gelsin. Düzenleyin, PDF alın.", "/planla", "bg-deniz-l", <div key="p" className="grid w-44 gap-1.5 text-xs font-bold">{["Pazartesi  Deniz sesi", "Salı  Batar mı, yüzer mi?", "Çarşamba  Balık sürüsü", "Perşembe  Denizi temizleyelim", "Cuma  Paylaşım günü"].map((x) => <span key={x} className="rounded-lg bg-card px-2.5 py-2 shadow-paper">{x.split("  ")[0]}<span className="block font-normal text-soft">{x.split("  ")[1]}</span></span>)}</div>], ["Tasarla", "Boyama sayfası, afiş, davetiye, isimlik ve sınıf panosu hazırlayın. Hazır çizimleri sürükleyin, yazınızı ekleyin, yazdırın.", "/tasarla", "bg-yaprak-l", <Ornek key="b" ad="ana-pano" className="w-40 rounded-lg shadow-paper" />], ["Sınıfta Kullan", "Akıllı tahtada sınıfça oynanan hafıza, eşleştirme, sayma ve dikkat oyunları. Tam ekran, dokunmatik ve reklamsız.", "/akilli-tahta", "bg-lila-l", <div key="g" className="grid w-44 grid-cols-2 gap-2">{["kedi", "balik", "roket", "kedi"].map((a, i) => <span key={i} className="rounded-xl bg-card p-2 shadow-paper"><ArtSvg art={a} /></span>)}</div>]] as const).map(([t, d, h, bg, vis]) => (
             <Link key={t} href={h} className={`flex flex-col-reverse items-start justify-between gap-6 rounded-3xl p-7 transition hover:shadow-lift sm:flex-row sm:items-center ${bg}`}><span className="max-w-xs"><span className="block text-2xl font-extrabold">{t}</span><span className="mt-2 block">{d}</span></span><span className="shrink-0">{vis}</span></Link>))}
         </div></section>
       <IngilizceSeridi className="wrap pb-16" />

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { StudioForm } from "@/components/studio";
 import { BatchPanel, CoverQueue, type Batch } from "@/components/studio-admin";
 import { ActivityList, type Row } from "@/components/studio-list";

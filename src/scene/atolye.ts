@@ -12,7 +12,6 @@ export const SURUM_KODLARI = Object.keys(SURUMLER) as Surum[];
 export const surumOku = (s: string | null | undefined): Surum => (s && Object.hasOwn(SURUMLER, s) ? (s as Surum) : "renkli");
 
 const W = 595, H = 842, INK = "#2F2E41", CIZGI = "#4A4658", GRI = "#6F6C7D", ORTA = W / 2, n = (v: number) => Math.round(v * 100) / 100;
-export const KESIM_ANAHTARLARI = Object.keys(K);
 export const oranOf = (k: string) => K[k]?.[0] ?? 1;
 /** Çizimin çevresindeki kesim çizgisi; w: çizimin eni. Çizgi çizimin biraz dışından geçer. */
 export function kesimYolu(k: string, w: number): string {

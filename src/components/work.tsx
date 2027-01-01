@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import Link from "./link";
 import { ArrowLeft, Check, Copy, Download, Loader2, Pencil, Save, Star, Trash2 } from "lucide-react";
 import { deleteWork, duplicateWork, favoritePlan, saveWork, type WorkTable } from "@/server/actions/work";
 import type { Result } from "@/lib/utils";

@@ -1,9 +1,10 @@
 "use client";
-import Link from "next/link";
+import Link from "./link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Check, Copy, Download, ImagePlus, Plus, Send, Sparkles, Trash2, Undo2 } from "lucide-react";
-import { ACT_CATEGORIES, AGE_KEYS, DURATIONS, EXTRAS, FORMATS, imageKey, MATERIAL_PREFS, neededImages, SHEET_KINDS, TOPICS, visualUrl, type ActData, type ActForm, type Printable, type SheetKind } from "@/lib/activity";
+import { ACT_CATEGORIES, AGE_KEYS, DURATIONS, EXTRAS, FORMATS, imageKey, MATERIAL_PREFS, neededImages, SHEET_KINDS, TOPICS, visualUrl, type SheetKind } from "@/lib/activity";
+import type { ActData, ActForm, Printable } from "@/lib/activity-sema";
 import { MAX, PART_NAMES, type Quality } from "@/lib/activity-check";
 import { AREAS, ITEM_KINDS, KINDS } from "@/lib/maarif";
 import { AGES, cx, fmtDate, type Result } from "@/lib/utils";

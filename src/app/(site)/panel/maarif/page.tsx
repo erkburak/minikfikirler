@@ -1,9 +1,9 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { ChevronRight, SlidersHorizontal } from "lucide-react";
 import { Grid } from "@/components/content";
 import { outcomeHref, VersionNote } from "@/components/maarif";
 import { Empty, PageHead } from "@/components/ui";
-import { ArtSvg } from "@/components/ui";
+import { ArtSvg } from "@/components/art-svg";
 import { MATERIAL_TYPES } from "@/content/types";
 import { AREAS } from "@/lib/maarif";
 import { AGES, cx, fold } from "@/lib/utils";

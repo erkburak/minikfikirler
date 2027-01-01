@@ -28,7 +28,6 @@ export const getOutcomes = cache(async (versionId: string, yas?: string) => {
   const outcomes = all.flatMap((x) => { const l = links.filter((y) => y.outcome_id === x.id), own = l.find((y) => y.age === yas); return yas && !own ? [] : [{ ...x, title: own?.title ?? x.title, titles: Object.fromEntries(l.map((y) => [y.age, y.title])), ages: l.map((y) => y.age).sort() }]; });
   return { domains: domains.filter((x) => outcomes.some((y) => y.domain_id === x.id)), outcomes };
 });
-export type OutcomeView = Awaited<ReturnType<typeof getOutcomes>>["outcomes"][number];
 export async function getComponents(versionId: string, outcomeIds: string[]): Promise<(Component & { age: string })[]> {
   if (!outcomeIds.length) return [];
   const [r, ages] = await Promise.all([(await db()).from("curriculum_process_components").select("id,code,title,learning_outcome_id,age_group_id,sort").in("learning_outcome_id", outcomeIds).eq("status", "dogrulandi").order("sort"), byAge(versionId)]);

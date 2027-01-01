@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { Badge, PageHead } from "@/components/ui";
 import { MATERIAL_TYPES, PRINTABLE, STATUS } from "@/content/types";
 import { MAP_STATUS } from "@/lib/maarif";

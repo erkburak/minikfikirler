@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "./link";
 import { Clock, Lock } from "lucide-react";
 import type { Card } from "@/server/contents";
 import { coverUrl } from "@/server/contents";
@@ -10,7 +10,8 @@ import { MASAL_TURU, masalKapagi } from "@/content/masal";
 import { MATERIAL_TYPES, PRINTABLE } from "@/content/types";
 import { AGES, contentHref } from "@/lib/utils";
 import { paketKapagi } from "@/scene/tema-seti";
-import { ArtSvg, Badge } from "./ui";
+import { ArtSvg } from "./art-svg";
+import { Badge } from "./ui";
 import { CardActions, CoverImage } from "./content-client";
 
 export function Cover({ c, big }: { c: Card; big?: boolean }) {

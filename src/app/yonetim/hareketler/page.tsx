@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { Badge, PageHead } from "@/components/ui";
 import { DURUM, type Durum, durumu, HAREKET, once, type Rapor, TUR_ADI } from "@/lib/hareket";
 import { cx, fmtDate } from "@/lib/utils";

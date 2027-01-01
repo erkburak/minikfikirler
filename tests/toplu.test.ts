@@ -1,7 +1,8 @@
 import sharp from "sharp";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createDb, as } from "../scripts/local-db.mjs";
-import { drawGroups, emptyData, imageKey, type Printable } from "@/lib/activity";
+import { drawGroups, emptyData, imageKey } from "@/lib/activity";
+import type { Printable } from "@/lib/activity-sema";
 import { diffRows, type Row } from "@/lib/maarif";
 import { PROVIDERS } from "@/server/ai/providers";
 import { drawName, gridPrompt, splitGrid, toLine } from "@/server/drawing";

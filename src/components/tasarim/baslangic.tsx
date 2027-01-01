@@ -1,9 +1,11 @@
+/* eslint-disable @next/next/no-img-element */
 "use client";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/link";
 import { ArrowLeft, ArrowRight, Check, Loader2, RefreshCw } from "lucide-react";
 import { cizimUrl } from "@/games/varlik";
+import { TAKVIM_TANITIM, tasarimOrnegi } from "@/content/tasarim-ornek";
 import { createDesign } from "@/server/actions/work";
 import { cx } from "@/lib/utils";
 import { TEMALAR, type Cizim } from "@/scene/cizimler";
@@ -13,17 +15,14 @@ import { TAKVIM_SABLON } from "@/scene/takvim-sablon";
 import { useAction } from "../client";
 import { CizimPaneli, ucretsizMi } from "./paneller";
 import { BOYLAR } from "./islem";
-import { takvimOrnegi } from "./takvim-ornek";
 
 /** Biçim kartları: her birinde o biçimin gerçek bir örneği görünür. */
 export function BicimSecici({ adlar }: { adlar: Record<string, string> }) {
   const l = useMemo(() => BICIMLER.map((b, i) => ({ b, s: kur({ bicim: b.k, tema: b.tema, baslik: b.baslik, alt: b.alt ?? "", liste: b.liste ?? [], no: [0, 1, 0, 2, 0, 1, 1, 1, 0, 1, 1, 0][i] ?? 0, tohum: 2, ad: (k) => adlar[k] ?? "" }) })), [adlar]);
   return <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-6">{l.map(({ b, s }) => <li key={b.k}><Link href={`/panel/tasarla?bicim=${b.k}`} className="card group flex h-full flex-col overflow-hidden transition hover:-translate-y-0.5 hover:shadow-lift"><span className="grid h-44 place-items-center overflow-hidden bg-gunes-l p-3"><SceneView scene={s} title="" className="max-h-38 max-w-full rounded shadow-paper transition group-hover:scale-105" /></span><span className="p-3"><span className="block font-extrabold leading-tight group-hover:text-nar">{b.ad}</span><span className="mt-0.5 block text-sm text-soft">{b.ne}</span></span></Link></li>)}</ul>;
 }
-const TANITIM: [string, number][] = [["mevsim", 4], ["kahraman", 5], ["ani", 10], ["deniz", 7]];
 export function TakvimTanitim({ premium, href = "/panel/tasarla?bicim=takvim" }: { premium: boolean; href?: string }) {
-  const l = useMemo(() => TANITIM.map(([k, a]) => takvimOrnegi(k, a, premium || k === "deniz" ? undefined : ucretsizMi)), [premium]);
-  return <Link href={href} className="card group mb-8 grid items-center gap-5 overflow-hidden bg-gunes-l p-5 transition hover:shadow-lift sm:p-7 md:grid-cols-[1fr_1.1fr]"><span><span className="block text-2xl font-extrabold leading-tight sm:text-3xl">2027 takvimi hazırla</span><span className="mt-2 block max-w-md text-soft">Çocukların fotoğraflarını ekleyin, arka planını silin, {TAKVIM_SABLON.length} şablondan birini seçin. Bayramlar ve doğum günleri işaretli gelsin.</span><span className="btn btn-1 mt-4">Takvime başla<ArrowRight size={18} /></span></span><span aria-hidden className="flex justify-center gap-2 sm:gap-3">{l.map((s, i) => <SceneView key={i} scene={s} title="" className={cx("w-1/4 min-w-0 max-w-32 rounded shadow-paper transition duration-300", ["-rotate-3", "rotate-2", "-rotate-1", "rotate-3"][i], "group-hover:rotate-0")} />)}</span></Link>;
+  return <Link href={href} className="card group mb-8 grid items-center gap-5 overflow-hidden bg-gunes-l p-5 transition hover:shadow-lift sm:p-7 md:grid-cols-[1fr_1.1fr]"><span><span className="block text-2xl font-extrabold leading-tight sm:text-3xl">2027 takvimi hazırla</span><span className="mt-2 block max-w-md text-soft">Çocukların fotoğraflarını ekleyin, arka planını silin, {TAKVIM_SABLON.length} şablondan birini seçin. Bayramlar ve doğum günleri işaretli gelsin.</span><span className="btn btn-1 mt-4">Takvime başla<ArrowRight size={18} /></span></span><span aria-hidden className="flex justify-center gap-2 sm:gap-3">{TAKVIM_TANITIM.map(([k], i) => <img key={k} src={tasarimOrnegi(`takvim-${k}${premium ? "" : "-ucretsiz"}`)} alt="" width={595} height={842} decoding="async" className={cx("h-auto w-1/4 min-w-0 max-w-32 rounded shadow-paper transition duration-300", ["-rotate-3", "rotate-2", "-rotate-1", "rotate-3"][i], "group-hover:rotate-0")} />)}</span></Link>;
 }
 export function BosSayfalar() {
   const [run, busy] = useAction(), router = useRouter(), [k, setK] = useState("");
@@ -39,7 +38,7 @@ export function Kurucu({ bicim, liste, premium }: { bicim: string; liste: Cizim[
   const ac = (no: number) => { setSec(no); run(() => createDesign({ kind: "serbest", istek: { ...ortak, no } }), { refresh: false, done: (d) => router.push(`/panel/tasarla/${d.id}`) }); };
   return <><Link href="/panel/tasarla" className="mb-4 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-nar hover:underline"><ArrowLeft size={18} />Başka bir şey hazırla</Link><h1 className="text-3xl">{b.ad}</h1><p className="mb-6 mt-1 text-soft">Temayı ve yazıyı seçin, beğendiğiniz düzene dokunun. Açılan stüdyoda her şeyi değiştirebilirsiniz.</p>
     <div className="grid items-start gap-6 lg:grid-cols-[20rem_1fr]"><div className="card space-y-5 p-5 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto">
-      <fieldset><legend className="label">Tema</legend><div className="grid grid-cols-4 gap-2 lg:grid-cols-3">{TEMALAR.map((t) => <button key={t.k} type="button" aria-pressed={tema === t.k} onClick={() => setTema(t.k)} className={cx("relative rounded-xl border-2 px-1 pb-1.5 pt-1 text-xs font-extrabold leading-tight", tema === t.k ? "border-nar bg-nar-l" : "border-line hover:border-nar")}>{/* eslint-disable-next-line @next/next/no-img-element */}
+      <fieldset><legend className="label">Tema</legend><div className="grid grid-cols-4 gap-2 lg:grid-cols-3">{TEMALAR.map((t) => <button key={t.k} type="button" aria-pressed={tema === t.k} onClick={() => setTema(t.k)} className={cx("relative rounded-xl border-2 px-1 pb-1.5 pt-1 text-xs font-extrabold leading-tight", tema === t.k ? "border-nar bg-nar-l" : "border-line hover:border-nar")}>
         <img src={cizimUrl(t.kahraman)} alt="" loading="lazy" className="mx-auto h-11 w-11 object-contain" />{t.ad}{tema === t.k && <Check size={14} className="absolute right-1 top-1 text-nar" />}</button>)}</div></fieldset>
       <label className="block"><span className="label">{b.k === "flama" ? "Flamada ne yazsın?" : "Başlık"}</span><input className="input" value={baslik} maxLength={b.k === "flama" ? 40 : 80} onChange={(e) => setBaslik(e.target.value)} /></label>
       {b.altAd && <label className="block"><span className="label">{b.altAd}</span><textarea className="input" rows={2} value={alt} maxLength={160} onChange={(e) => setAlt(e.target.value)} /></label>}

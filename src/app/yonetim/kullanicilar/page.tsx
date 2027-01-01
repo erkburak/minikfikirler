@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { PremiumVer } from "@/components/premium-ver";
 import { Badge, PageHead } from "@/components/ui";
 import { once } from "@/lib/hareket";

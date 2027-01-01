@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { Empty, PageHead } from "@/components/ui";
 import { db, must } from "@/server/supabase";
 import { requireUser } from "@/server/auth";

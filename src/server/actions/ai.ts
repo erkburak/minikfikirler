@@ -1,8 +1,10 @@
 "use server";
 import { z } from "zod";
 import { ART } from "@/scene/art";
-import { DAILY, DAYS, planSchemas } from "@/lib/plans";
-import { ENDINGS, PAGES, storySchema } from "@/lib/stories";
+import { DAILY, DAYS } from "@/lib/plans";
+import { planSchemas } from "@/lib/plan-sema";
+import { ENDINGS, PAGES } from "@/lib/stories";
+import { storySchema } from "@/lib/story-sema";
 import { AGES, type Result } from "@/lib/utils";
 import { getContentById, getDetails, listContents } from "../contents";
 import { activeVersion, approvedFor, findTargets, getComponents, getOutcomes, versionLabel } from "../maarif";

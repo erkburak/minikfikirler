@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { ArrowRight, Printer } from "lucide-react";
 import { EvrakRafi, SinifKarti, SiradaDugme, type RafKart } from "@/components/evrak/raf";
 import { PageHead } from "@/components/ui";

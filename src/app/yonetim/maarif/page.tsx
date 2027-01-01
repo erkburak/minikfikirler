@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { VersionActions, VersionForm } from "@/components/maarif-admin";
 import { OfficialCheck } from "@/components/official-check";
 import { Badge, Empty, PageHead } from "@/components/ui";

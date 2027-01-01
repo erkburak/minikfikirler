@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { AGE_KEYS, dataSchema, emptyData, formSchema, imageKey, neededImages, SHEET_KINDS, type ActData, type Printable, type SheetKind } from "@/lib/activity";
+import { AGE_KEYS, emptyData, imageKey, neededImages, SHEET_KINDS, type SheetKind } from "@/lib/activity";
+import { dataSchema, formSchema, type ActData, type Printable } from "@/lib/activity-sema";
 import { checkActivity, nextStatus, safetyIssues } from "@/lib/activity-check";
 import { AREAS } from "@/lib/maarif";
 import { activityScene, sheetProblems } from "@/scene/activity-sheets";
 import { AI_JSON_SCHEMA, resolveCodes, toData, type Ctx } from "@/server/studio";
-import type { AiOut } from "@/lib/activity";
+import type { AiOut } from "@/lib/activity-sema";
 
 const PNG = "g/00000000-0000-4000-8000-000000000000/a.png";
 const good = (p: Partial<ActData> = {}): ActData => ({ ...emptyData(), description: "Çocuklar bahçede buldukları yaprakları inceler ve özelliklerine göre gruplar.", duration: 25, materials: ["Yapraklar", "Büyüteç"], learning_objectives: ["Yaprakları büyüklüğüne göre sıralar."], preparation: "Bahçeden yaprak toplayın.",

@@ -2,7 +2,8 @@
 import { useState } from "react";
 import { ArrowDown, ArrowLeftRight, ArrowUp, Pencil, Plus, Trash2 } from "lucide-react";
 import { planParcasi, type Secenek } from "@/server/actions/plan";
-import { itemKind, itemParts, type PlanData, type PlanItem } from "@/lib/plans";
+import { itemKind, itemParts } from "@/lib/plans";
+import type { PlanData, PlanItem } from "@/lib/plan-sema";
 import { cx } from "@/lib/utils";
 import { useAction } from "../client";
 import { PlanMaarifPanel } from "../plan-maarif";

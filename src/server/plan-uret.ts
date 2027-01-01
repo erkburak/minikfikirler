@@ -3,11 +3,12 @@ import type { ContentBody } from "@/content/types";
 import { HAFTA, gunEtkinlikleri } from "@/content/tema-haftasi";
 import { temaPlani, type TemaPlan } from "@/content/tema-plan";
 import { ayinTemalari, temaSeti } from "@/content/tema-setleri";
-import { AREA_TO_FIELD, ayHaftalari, CENTERS, haftaninGunleri, isAlan, itemKind, planSchemas, type AlanKey, type PlanData, type PlanItem } from "@/lib/plans";
+import { AREA_TO_FIELD, ayHaftalari, CENTERS, haftaninGunleri, isAlan, itemKind, type AlanKey } from "@/lib/plans";
+import { planSchemas, type PlanData, type PlanItem } from "@/lib/plan-sema";
 import { fmtDate, fold } from "@/lib/utils";
 import { temaSayfasi } from "@/scene/tema-seti";
 import { getDetails, listContents, type Card, type Theme } from "./contents";
-import { everyGame, type GameRow } from "./games";
+import { everyGame, type GameItem } from "./games";
 import { temaIcerikleri, temaOyunlari } from "./tema";
 
 /** Çocukların yaptığı etkinlikler; yazdırılacak materyaller ve plan örnekleri bunun dışındadır. */
@@ -15,7 +16,7 @@ export const ETKINLIK_TURLERI = ["etkinlik", "sanat", "oyun", "drama", "hikaye",
 const KAGIT_TURLERI = ["calisma-kagidi", "kart-seti"];
 type AlanMetni = { alan: string; baslik: string; metin: string };
 /** Planın kurulduğu malzeme. Üyenin açamayacağı hiçbir şey burada yer almaz: plan, kilitli bağlantılarla dolmaz. */
-export type Kaynak = { slug: string; ad: string; ozet: string; sorular: string[]; hedef: string[]; alanlar: AlanMetni[]; uyarlama: string; kartlar: Card[]; /** Kütüphanedeki çalışma sayfaları ve kartlar; üyeye açık tema sayfası olmayan günlere konur */ kagitlar: Card[]; oyunlar: GameRow[]; sayfa: (k: string) => boolean; plan: TemaPlan };
+export type Kaynak = { slug: string; ad: string; ozet: string; sorular: string[]; hedef: string[]; alanlar: AlanMetni[]; uyarlama: string; kartlar: Card[]; /** Kütüphanedeki çalışma sayfaları ve kartlar; üyeye açık tema sayfası olmayan günlere konur */ kagitlar: Card[]; oyunlar: GameItem[]; sayfa: (k: string) => boolean; plan: TemaPlan };
 
 export async function temaKaynagi(t: Theme, yas: string | undefined, premium: boolean): Promise<Kaynak> {
   const [{ body, resimli, diger }, oyunlar] = await Promise.all([temaIcerikleri(t, yas), temaOyunlari(t)]), acik = [...resimli, ...diger].filter((c) => premium || !c.is_premium);
@@ -34,7 +35,7 @@ const alani = (a: AlanMetni) => isAlan(AREA_TO_FIELD[a.alan]);
 const bul = (k: Kaynak, alan: string) => k.alanlar.find((a) => a.alan === alan);
 export const paketSatiri = (a: AlanMetni): Omit<PlanItem, "id"> => ({ alan: alanKey(a.alan), text: `${a.baslik}: ${a.metin}`.slice(0, 2000) });
 export const kartSatiri = (c: Pick<Card, "title" | "summary" | "slug" | "skill_area">): Omit<PlanItem, "id"> => ({ alan: alanKey(c.skill_area), slug: c.slug, text: `${c.title}: ${c.summary}`.slice(0, 2000) });
-export const oyunSatiri = (g: Pick<GameRow, "name" | "summary" | "slug">): Omit<PlanItem, "id"> => ({ oyun: g.slug, text: `${g.name}: ${g.summary}`.slice(0, 2000) });
+export const oyunSatiri = (g: Pick<GameItem, "name" | "summary" | "slug">): Omit<PlanItem, "id"> => ({ oyun: g.slug, text: `${g.name}: ${g.summary}`.slice(0, 2000) });
 export const sayfaSatiri = (tema: string, k: string): Omit<PlanItem, "id"> => { const s = temaSayfasi(k)!; return { sayfa: `${tema}/${k}`, text: `${s.ad}: ${s.ne}` }; };
 /** Günün hazır sayfaları ve oyunu. Üyeye açık sayfa yoksa boş kalır. */
 const gunEkleri = (k: Kaynak, i: number) => { const g = HAFTA[i], o = g.oyun === undefined ? undefined : k.oyunlar[g.oyun]; return [...(k.slug ? g.sayfa.filter(k.sayfa).map((s) => sayfaSatiri(k.slug, s)) : []), ...(o ? [oyunSatiri(o)] : [])]; };

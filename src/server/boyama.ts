@@ -22,15 +22,15 @@ export async function cizimOku(kod: string): Promise<BoyamaCizim | null> {
 const YASLAR = ["36-48", "48-60", "60-72"], TURLER = Object.keys(BOYAMA_TURLERI);
 /** Küçük yaştan büyüğe; her yaşta önce ücretsizler, sonra tür sırası. */
 export const boyamaSirala = <T extends Pick<Card, "age_groups" | "is_premium" | "cover" | "material_type">>(l: T[]) => l.map((c) => ({ c, s: YASLAR.indexOf(c.age_groups[0]) * 1000 + +c.is_premium * 100 + TURLER.indexOf(boyamaBul(c)?.tur ?? "buyuk") })).sort((a, b) => a.s - b.s).map((x) => x.c);
+/** Boyama kartında görünenler */
+export type BoyamaOzet = Pick<Card, "id" | "slug" | "title" | "theme_id" | "material_type" | "age_groups" | "is_premium" | "cover">;
 /** Yayındaki boyama sayfaları */
-export const boyamalar = cache(async (): Promise<Card[]> => {
-  const { data, error } = await (await db()).from("contents").select("id,slug,title,summary,category_id,theme_id,theme_section,skill_area,material_type,special_day,age_groups,tags,duration_min,is_premium,is_featured,is_demo,has_pdf,cover,cover_path,origin,published_at").eq("status", "yayinda").eq("material_type", BOYAMA_TURU).order("title").limit(1000);
-  if (error) throw new Error(error.message); return boyamaSirala((data as unknown as Card[]).filter((c) => boyamaBul(c)));
+export const boyamalar = cache(async (): Promise<BoyamaOzet[]> => {
+  const { data, error } = await (await db()).from("contents").select("id,slug,title,theme_id,material_type,age_groups,is_premium,cover").eq("status", "yayinda").eq("material_type", BOYAMA_TURU).order("title").limit(1000);
+  if (error) throw new Error(error.message); return boyamaSirala((data as unknown as BoyamaOzet[]).filter((c) => boyamaBul(c)));
 });
-/** Menü için: yayında boyama sayfası var mı? Her sayfada sorulduğundan yalnızca sayı alınır. */
-export const boyamaVar = cache(async () => { const { count, error } = await (await db()).from("contents").select("id", { count: "exact", head: true }).eq("status", "yayinda").eq("material_type", BOYAMA_TURU); if (error) console.error("[boyama sayısı]", error.message); return !!count; });
 /** Hazır listenin (yaş, tür ya da konu) sayfaları */
-export async function listedekiler(l: Pick<BoyamaListe, "yas" | "tur" | "temalar">): Promise<Card[]> {
+export async function listedekiler(l: Pick<BoyamaListe, "yas" | "tur" | "temalar">): Promise<BoyamaOzet[]> {
   const [hepsi, temalar] = await Promise.all([boyamalar(), l.temalar ? getThemes() : []]), t = new Set(temalar.filter((x) => l.temalar!.includes(x.slug)).map((x) => x.id));
   return hepsi.filter((c) => (!l.yas || c.age_groups.includes(l.yas)) && (!l.tur || boyamaBul(c)!.tur === l.tur) && (!l.temalar || t.has(c.theme_id ?? "")));
 }

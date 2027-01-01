@@ -1,4 +1,4 @@
-import type { ActData, Printable } from "../lib/activity.ts";
+import type { ActData, Printable } from "../lib/activity-sema.ts";
 import { imageKey } from "../lib/activity.ts";
 import { LINE, textWidth, wrap } from "./draw.ts";
 import { rng, shuffle } from "./sheets.ts";

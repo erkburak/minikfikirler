@@ -7,7 +7,8 @@ import { ciktiUygula, malzemeUygula, metinYap } from "@/components/planla/satir"
 import { THEMES } from "@/content/seed-themes";
 import { TEMA_PLAN, temaPlani } from "@/content/tema-plan";
 import { temaSeti } from "@/content/tema-setleri";
-import { ALANLAR, ayHaftalari, CENTERS, emptyPlan, haftaAraligi, itemKind, itemParts, okulGunu, planSchemas, readPlan, type PlanItem } from "@/lib/plans";
+import { ALANLAR, ayHaftalari, CENTERS, haftaAraligi, itemKind, itemParts, okulGunu } from "@/lib/plans";
+import { emptyPlan, planSchemas, readPlan, type PlanItem } from "@/lib/plan-sema";
 import { temaSayfasi } from "@/scene/tema-seti";
 import type { Card, Theme } from "@/server/contents";
 import type { GameRow } from "@/server/games";

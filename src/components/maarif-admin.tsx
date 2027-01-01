@@ -1,6 +1,6 @@
 "use client";
 import { useRouter, usePathname } from "next/navigation";
-import Link from "next/link";
+import Link from "./link";
 import { useMemo, useRef, useState } from "react";
 import { Download, ExternalLink, FileText, Pencil, Plus, Trash2, Upload } from "lucide-react";
 import * as M from "@/server/actions/maarif";

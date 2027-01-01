@@ -1,7 +1,8 @@
-import Link from "next/link";
+import Link from "./link";
 import { MapBadge } from "@/components/maarif-admin";
 import { NewCatalogGame } from "@/components/games-admin";
-import { ArtSvg, Badge, Empty, PageHead } from "@/components/ui";
+import { ArtSvg } from "@/components/art-svg";
+import { Badge, Empty, PageHead } from "@/components/ui";
 import { fold } from "@/lib/utils";
 import { requireStaff } from "@/server/auth";
 import { gameAdmin } from "@/games/href";

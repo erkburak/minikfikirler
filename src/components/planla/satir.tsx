@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeftRight, Check, Trash2 } from "lucide-react";
 import { planFarki, type PlanFarki } from "@/server/actions/plan";
-import { ALANLAR, DAYS, isAlan, itemKind, itemParts, type PlanItem } from "@/lib/plans";
+import { ALANLAR, DAYS, isAlan, itemKind, itemParts } from "@/lib/plans";
+import type { PlanItem } from "@/lib/plan-sema";
 import { cx, fold } from "@/lib/utils";
 import { AcBaglantisi } from "./ortak";
 

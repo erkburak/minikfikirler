@@ -1,6 +1,6 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
-import Link from "next/link";
+import Link from "./link";
 import { useState } from "react";
 import { Copy, Download, Eye, Lock } from "lucide-react";
 import { kitYayini } from "@/server/actions/atolye";

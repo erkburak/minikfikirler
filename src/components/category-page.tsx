@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "./link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { TemaKapagi } from "@/components/tema";
 import { getCategories, getThemes, listContents, type Filters } from "@/server/contents";

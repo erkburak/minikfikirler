@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { NavLinks } from "@/components/nav";
 import { requireStaff } from "@/server/auth";
 export const metadata: Metadata = { title: "Yönetim", robots: { index: false } };

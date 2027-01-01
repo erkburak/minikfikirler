@@ -1,0 +1,29 @@
+"use client";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { Sparkles } from "lucide-react";
+import { imageKey } from "@/lib/activity";
+import { DRAW_LISTS } from "@/lib/draw-lists";
+import { cx } from "@/lib/utils";
+import * as S from "@/server/actions/studio";
+import { Modal, useAction, useToast } from "./client";
+import { Fails, Progress, tl, useDrawing } from "./draw-tools";
+import { AssetCard, type Asset } from "./studio-admin";
+
+/** Yönetim: ortak kütüphane için toplu çizim. */
+export function LibraryDraw({ price, kur, have }: { price: number; kur: number; have: string[] }) {
+  const { live, failed, start, halt } = useDrawing(), [text, setText] = useState(""), [tag, setTag] = useState(""), [ask, setAsk] = useState(false), toast = useToast(), router = useRouter(), old = new Set(have.map(imageKey));
+  const all = [...new Map(text.split(/[\n,]/).map((x) => x.trim()).filter((x) => x.length > 1).map((x) => [imageKey(x), x])).values()], list = all.filter((x) => !old.has(imageKey(x))).slice(0, 80), groups = Array.from({ length: Math.ceil(list.length / 4) }, (_, i) => list.slice(i * 4, i * 4 + 4)), cost = groups.length * price * kur;
+  const go = async () => { setAsk(false); const r = await start(groups, (g) => S.drawLibrary(g, tag)); toast(`${r.drawn} çizim hazır. Kullanıma girmeleri için aşağıdan onaylayın.`, r.drawn > 0); setText(r.bad.filter((b) => !b.path).map((b) => b.subject).join("\n")); router.refresh(); };
+  return <section className="card mb-6 space-y-4 p-5"><div><h2 className="text-xl">Toplu çizim</h2><p className="text-sm text-soft">Kütüphaneye giren çizim sonraki etkinliklerde ücretsiz yeniden kullanılır. Dört çizim tek seferde üretildiği için maliyet dörtte bire iner.</p></div>
+    {live ? <div className="rounded-xl bg-yaprak-l p-4"><Progress live={live} halt={halt} /></div> : <><div><p className="label">Hazır listeler</p><div className="flex flex-wrap gap-2">{Object.entries(DRAW_LISTS).map(([k, l]) => <button key={k} type="button" className="btn btn-2 btn-s capitalize" onClick={() => { setText(l.join("\n")); setTag(k); }}>{k} ({l.length})</button>)}</div></div>
+      <div className="grid gap-4 sm:grid-cols-[1fr_14rem]"><label><span className="label">Neler çizilsin?</span><textarea className="input min-h-32" value={text} onChange={(e) => setText(e.target.value)} placeholder={"kedi\nköpek\nmutlu çocuk"} /><span className="mt-1 block text-sm text-soft">Her satıra bir konu. Bir seferde en çok 80.</span></label><label><span className="label">Etiket</span><input className="input" maxLength={40} value={tag} onChange={(e) => setTag(e.target.value)} placeholder="hayvanlar" /></label></div>
+      {all.length > 0 && <p>{all.length - list.length > 0 && `${all.length - list.length} konu kütüphanede var veya sınırı aşıyor, atlanacak. `}<b>{list.length} yeni çizim</b>{list.length > 0 && <>, yaklaşık <b>{price ? tl(cost) : "fiyat girilmemiş"}</b></>}</p>}<button type="button" className="btn btn-1" disabled={!list.length || !price} onClick={() => setAsk(true)}><Sparkles size={18} />Çizdir</button>{!price && <p className="text-sm text-nar-d">Önce Yapay zekâ sayfasında çizim fiyatını tamamlayın.</p>}</>}
+    <Fails list={failed} /><Modal open={ask} onClose={() => setAsk(false)} title="Toplu çizimi onaylayın"><p><b>{list.length}</b> çizim, <b>{groups.length}</b> üretim çağrısıyla hazırlanacak.</p><p className="mt-2 text-lg">Tahmini maliyet: <b>{tl(cost)}</b></p><p className="mt-1 text-sm text-soft">Başarısız çizimler kendiliğinden yeniden denenmez; tutar bu yüzden kendiliğinden artmaz.</p><div className="mt-5 flex justify-end gap-2"><button type="button" className="btn btn-2" onClick={() => setAsk(false)}>Vazgeç</button><button type="button" className="btn btn-1" onClick={go}>Onaylıyorum, başlat</button></div></Modal></section>;
+}
+/** Çizimleri tek tek veya seçerek onaylama. */
+export function AssetGrid({ rows, sources, pending }: { rows: Asset[]; sources: [string, string][]; pending: boolean }) {
+  const [sel, setSel] = useState<string[]>([]), [run, busy] = useAction(), on = sel.filter((p) => rows.some((r) => r.path === p)), act = (status: "onaylandi" | "reddedildi") => run(() => S.setVisuals(on, status), { ok: status === "onaylandi" ? "Seçilenler kütüphaneye eklendi." : "Seçilenler reddedildi.", done: () => setSel([]) });
+  return <>{pending && <div className="mb-4 flex flex-wrap items-center gap-2"><button type="button" className="btn btn-2 btn-s" onClick={() => setSel(on.length === rows.length ? [] : rows.map((r) => r.path))}>{on.length === rows.length ? "Seçimi kaldır" : `Tümünü seç (${rows.length})`}</button><button type="button" className="btn btn-1 btn-s" disabled={busy || !on.length} onClick={() => act("onaylandi")}>Seçilenleri onayla ({on.length})</button><button type="button" className="btn btn-3 btn-s" disabled={busy || !on.length} onClick={() => act("reddedildi")}>Seçilenleri reddet</button><span className="text-sm text-soft">Onaylamadan önce her çizime göz atın; yapay zekâ kontrolü hata kaçırabilir.</span></div>}
+    <ul className="grid grid-cols-2 gap-4 sm:grid-cols-4 xl:grid-cols-6">{rows.map((a) => <AssetCard key={a.path + a.status} a={a} sources={sources} pick={pending ? <label className={cx("flex min-h-10 cursor-pointer items-center gap-2 border-b border-line px-3 text-sm font-bold", sel.includes(a.path) && "bg-yaprak-l")}><input type="checkbox" className="h-4 w-4 accent-yaprak" checked={sel.includes(a.path)} onChange={(e) => setSel(e.target.checked ? [...sel, a.path] : sel.filter((p) => p !== a.path))} aria-label={`${a.title}: seç`} />Seç</label> : undefined} />)}</ul></>;
+}

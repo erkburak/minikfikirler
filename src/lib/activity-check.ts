@@ -1,4 +1,4 @@
-import type { ActData, ActForm } from "./activity.ts";
+import type { ActData, ActForm } from "./activity-sema.ts";
 import { missingImages, SHEET_KINDS } from "./activity.ts";
 import { fold } from "./utils.ts";
 

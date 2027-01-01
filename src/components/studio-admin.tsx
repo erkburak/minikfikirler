@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "./link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
 import { ACT_CATEGORIES, AGE_KEYS, FORMATS, TOPICS, visualUrl } from "@/lib/activity";

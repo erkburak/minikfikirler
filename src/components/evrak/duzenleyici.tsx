@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarClock, Eye, FileText, PenLine, Printer, Scale, UserPlus } from "lucide-react";

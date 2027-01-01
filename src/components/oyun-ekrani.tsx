@@ -3,7 +3,7 @@ import { Lock } from "lucide-react";
 import type { ReactNode } from "react";
 import EKRAN from "@/games/ekran.json";
 import { cx } from "@/lib/utils";
-import { ArtSvg } from "./ui";
+import { ArtSvg } from "./art-svg";
 
 /** Oyunun içinden gerçek ekran görüntüsü (public/oyun-ekran/<ad>.webp). Görüntüsü olmayan oyunda kapak çizimi gösterilir. */
 const VAR = new Set(EKRAN as string[]);

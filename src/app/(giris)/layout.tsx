@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Logo } from "@/components/shell";
 import { Balon, Minik, mevsimlik } from "@/components/minik";
-import { ArtSvg } from "@/components/ui";
+import { ArtSvg } from "@/components/art-svg";
 import { today } from "@/lib/utils";
 export const metadata: Metadata = { robots: { index: false } };
 export default function Layout({ children }: { children: React.ReactNode }) {

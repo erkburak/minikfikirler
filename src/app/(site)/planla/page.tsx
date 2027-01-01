@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { ArrowRight, Gamepad2, MessageCircle, Printer } from "lucide-react";
 import { Kapak } from "@/components/planla/ortak";
 import { Crumbs } from "@/components/ui";

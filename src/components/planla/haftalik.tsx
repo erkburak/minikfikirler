@@ -1,11 +1,12 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { DndContext, KeyboardSensor, MouseSensor, useDraggable, useDroppable, useSensor, useSensors } from "@dnd-kit/core";
 import { ArrowRight, Gamepad2, GripVertical, MessageCircle, Plus } from "lucide-react";
 import { gunuPlanla, type Secenek } from "@/server/actions/plan";
-import { DAYS, itemKind, itemParts, RESMI_TATIL, SPECIAL_DAYS, type PlanData, type PlanItem } from "@/lib/plans";
+import { DAYS, itemKind, itemParts, RESMI_TATIL, SPECIAL_DAYS } from "@/lib/plans";
+import type { PlanData, PlanItem } from "@/lib/plan-sema";
 import { addDays, cx, fmtDate, today, type Result } from "@/lib/utils";
 import { Modal, useAction } from "../client";
 import { PlanMaarifPanel } from "../plan-maarif";

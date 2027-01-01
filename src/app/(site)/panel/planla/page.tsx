@@ -1,10 +1,11 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { ArrowRight, Star } from "lucide-react";
 import { Kapak, type TemaOzet } from "@/components/planla/ortak";
 import { PlanOlustur } from "@/components/planla/olustur";
 import { Badge, PageHead } from "@/components/ui";
 import { RowActions } from "@/components/work";
-import { itemKind, itemParts, okulGunu, PLAN_NAMES, readPlan, type PlanRow, type PlanType } from "@/lib/plans";
+import { itemKind, itemParts, okulGunu, PLAN_NAMES, type PlanRow } from "@/lib/plans";
+import { readPlan, type PlanType } from "@/lib/plan-sema";
 import { addDays, AGES, cx, fmtDate, mondayOf, today } from "@/lib/utils";
 import { aiReady } from "@/server/ai/run";
 import { requireUser } from "@/server/auth";

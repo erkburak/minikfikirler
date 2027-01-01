@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { Grid } from "@/components/content";
 import { AddToPlan } from "@/components/content-client";
@@ -7,7 +7,8 @@ import { ageRange, GameGrid, LEVEL } from "@/components/games";
 import { GameFav } from "@/components/games-client";
 import { MaarifCard } from "@/components/maarif";
 import { KilitliOyun } from "@/components/oyun-ekrani";
-import { ArtSvg, Badge, Crumbs, JsonLd } from "@/components/ui";
+import { ArtSvg } from "@/components/art-svg";
+import { Badge, Crumbs, JsonLd } from "@/components/ui";
 import { ING_KAT, ING_YOL } from "@/content/ingilizce";
 import { gameHref } from "@/games/href";
 import { GamePlayer } from "@/games/player";

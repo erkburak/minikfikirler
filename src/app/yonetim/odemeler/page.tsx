@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { RecordButton, SecretInput, SettingForm, type F } from "@/components/admin";
 import { PageHead } from "@/components/ui";
 import { requireAdmin } from "@/server/auth";

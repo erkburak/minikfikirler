@@ -1,5 +1,5 @@
 import { ProposeButton } from "@/components/studio";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Grid } from "@/components/content";
 import { StoryNew } from "@/components/story";
 import { RowActions } from "@/components/work";

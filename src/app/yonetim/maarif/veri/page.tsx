@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { CurriculumRecord, DeleteCurriculum, SourceLink, VerifyButton } from "@/components/maarif-admin";
 import { Badge, Empty, PageHead } from "@/components/ui";
 import { KINDS, REC_STATUS, type DumpRow, type Kind } from "@/lib/maarif";

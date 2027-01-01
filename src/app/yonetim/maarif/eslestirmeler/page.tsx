@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { CarryButton, InceleSirasi, MapBadge, type Inceleme } from "@/components/maarif-admin";
 import { Empty, PageHead } from "@/components/ui";
 import { MATERIAL_TYPES } from "@/content/types";

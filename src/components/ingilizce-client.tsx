@@ -7,7 +7,7 @@ import { ingSesYok, sesDinle, soyle } from "@/games/ses";
 import { en } from "@/games/varlik";
 import { cx } from "@/lib/utils";
 import { SessizNotu } from "./sessiz-notu";
-import { ArtSvg } from "./ui";
+import { ArtSvg } from "./art-svg";
 
 /** Cihazda İngilizce okuyacak ses yoksa ve kayıt da yoksa söz yazılı kalır. */
 function SesYok() { const yok = useSyncExternalStore(sesDinle, ingSesYok, () => false); return yok ? <p role="status" className="rounded-xl bg-gunes-l px-4 py-2 text-sm font-bold">Bu cihazda İngilizce ses bulunamadı; sözü siz okuyabilirsiniz.</p> : null; }

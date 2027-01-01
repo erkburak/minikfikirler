@@ -4,12 +4,13 @@ import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, Maximize, Plus, Sparkles, Trash2, X } from "lucide-react";
 import { writeStory } from "@/server/actions/ai";
 import { createStory } from "@/server/actions/work";
-import { ENDINGS, LENGTHS, PAGES, type StoryData } from "@/lib/stories";
+import { ENDINGS, LENGTHS, PAGES } from "@/lib/stories";
+import type { StoryData } from "@/lib/story-sema";
 import { AGES } from "@/lib/utils";
 import { AiNote } from "./ai-tools";
 import { Modal, useAction } from "./client";
 import { ArtPicker } from "./art-picker";
-import { ArtSvg } from "./ui";
+import { ArtSvg } from "./art-svg";
 import { EditorBar, useAutosave } from "./work";
 
 const Sel = ({ l, v, on, o }: { l: string; v: string; on: (v: string) => void; o: Record<string, string> }) => <label><span className="label">{l}</span><select className="input" value={v} onChange={(e) => on(e.target.value)}>{Object.entries(o).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>;

@@ -93,15 +93,6 @@ export const temaSeti = (t: { slug: string; name: string; summary: string; stil?
 /** Verilen günün ayına uyan temalar, o aya en özgü olan (eşitlikte tek bir mevsimin teması) önce; `doldur` verilirse liste diğer temalarla o sayıya tamamlanır. */
 export function ayinTemalari<T extends Parameters<typeof temaSeti>[0]>(l: T[], gun: string, doldur = 0): T[] { const ay = +gun.slice(5, 7), ozgu = (t: T) => { const s = temaSeti(t); return s.aylar.length - (s.grup === "mevsim" && s.stil !== "mevsim" ? 0.5 : 0); }, uyan = l.filter((t) => temaSeti(t).aylar.includes(ay)).sort((a, b) => ozgu(a) - ozgu(b)).slice(0, doldur || 4); return [...uyan, ...l.filter((t) => !uyan.includes(t)).slice(0, Math.max(0, doldur - uyan.length))]; }
 
-/** Onaylanan stüdyo etkinliklerinin asıl teması */
-export const ETKINLIK_TEMA: Record<string, string> = {
-  "saglam-kopru-tasarliyorum": "tasitlar", "gizemli-torbadaki-dokular": "vucudumuz", "uyuyan-tohum-uyaniyor": "doga-ve-cevre", "adim-adim-oruntu-koprusu": "geometrik-sekiller", "icimizin-gokyuzu-bugun-hava-nasil": "duygular", "uykucu-ayicigin-sabah-rutini": "saglikli-yasam",
-  "buyulu-tohumun-yarim-kalan-masali": "kitaplar-ve-masallar", "buyuk-ve-kucuk-kahvalti-masasi": "saglikli-yasam", "ilk-seslerin-pesinde": "kitaplar-ve-masallar", "bedenimizdeki-yagmur-ormani": "vucudumuz", "suda-yuzenler-ve-dibe-dalanlar": "deniz-yasami", "orman-parkurunda-neseli-adimlar": "orman",
-  "karisik-kasabanin-ustalari": "meslekler", "buyuk-bloklarin-dedektifleri": "okula-baslangic", "kagidin-altindaki-gizli-yaprak": "sonbahar", "piknik-sepetinde-saymaca": "yaz", "yavrular-annelerini-ariyor": "ciftlik", "kucuk-adimlar-guvenli-yollar": "tasitlar", "kucuk-damla-nin-gokyuzu-yolculugu": "mevsimler",
-  "beyaz-tozlarin-pesinde-temiz-eller": "saglikli-yasam", "gunesin-pesinde-golgeler": "uzay", "uc-arkadas-ve-bir-top": "okula-baslangic", "bahcede-ve-sinifta-sekil-avcilari": "geometrik-sekiller", "torbadan-cikan-kahramanlar": "kitaplar-ve-masallar", "kim-saklandi-gizemli-ipuclari": "okula-baslangic", "ayicigin-sifa-cantasi": "meslekler",
-  "neseli-ciftler-sepeti": "ailem", "ruzgarin-pesinde-kipirdayan-nesneler-ve-minik-yelkenliler": "sonbahar", "topragin-ustunde-yasayan-heykeller": "orman", "ayicigin-karisik-giysi-sepeti": "kis", "donusum-dedektifleri-is-basinda": "geri-donusum", "meyve-sepetimizin-renkli-grafigi": "meyve-ve-sebzeler",
-  "ortak-karar-sandigi-yeni-kosemizi-belirliyoruz": "ulkemi-taniyorum", "bedenimizin-neseli-ritimleri": "vucudumuz", "havada-ucusan-neseli-kumaslar": "vucudumuz", "duygularin-dunyasi-ve-mantik-yolu": "duygular",
-};
 /** Birden çok temaya yakışan içerikler: temanın ilk etiketi bunlara da eklenir. */
 export const EK_ETIKET: Record<string, string> = {
   "okula-baslangic": "masa-isimlikleri dolap-isimlikleri sinif-kurallari-panosu gunun-ogrencisi-panosu ogrenme-merkezi-tabelalari sinif-gorev-kartlari dogum-gunu-panosu oyuncak-kutusu-etiketleri kitaplik-etiketleri yardimlasma-paylasma-panosu haftanin-gunleri-panosu ogrenci-sorumluluk-kartlari",

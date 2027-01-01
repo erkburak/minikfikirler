@@ -1,13 +1,14 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { Undo2, X } from "lucide-react";
-import { CENTERS, haftaAraligi, PLAN_NAMES, readPlan, type PlanData, type PlanRow } from "@/lib/plans";
+import { CENTERS, haftaAraligi, PLAN_NAMES, type PlanRow } from "@/lib/plans";
+import { readPlan, type PlanData } from "@/lib/plan-sema";
 import { AGES, cx, fmtDate, mondayOf } from "@/lib/utils";
 import { ayDegis, AylikPlan } from "./planla/aylik";
 import { GunlukPlan } from "./planla/gunluk";
 import { HaftalikPlan } from "./planla/haftalik";
 import { Bolum, Kapak, Metin, type TemaOzet } from "./planla/ortak";
-import { ArtSvg } from "./ui";
+import { ArtSvg } from "./art-svg";
 import { EditorBar, enSonHal, useAutosave } from "./work";
 
 /** Planı okunur kartlar hâlinde gösterir; her parça yerinde düzenlenir ve kendiliğinden kaydedilir. */

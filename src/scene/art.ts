@@ -153,7 +153,6 @@ export const ART: Record<string, Art> = {
   anahtar: { name: "Anahtar", group: "esya", p: [{ d: ell(28, 34, 17), s: "#E9B63C", w: 10 }, { d: "M41 46L84 88", s: "#E9B63C", w: 9 }, { d: "M66 70L76 60M77 81L88 70", s: "#E9B63C", w: 8 }, l("M22 26Q28 22 34 26", "#FBE29A", 3)] },
   canta: { name: "Çanta", group: "esya", p: [{ d: "M36 24Q36 8 50 8Q64 8 64 24", s: "#2F6FA8", w: 6 }, b(8, 50, 14, 32, 6, "#3F7FD0"), b(78, 50, 14, 32, 6, "#3F7FD0"), p("M18 46Q18 18 50 18Q82 18 82 46V86Q82 92 76 92H24Q18 92 18 86Z", "#4F93DB"), b(28, 56, 44, 28, 6, "#F9CF3A"), l("M28 66H72M50 66V72M18 46H82", K, 2.4), det(b(46, 40, 8, 13, 3, "#F28B36"))] },
 };
-export type ArtKey = keyof typeof ART;
 /** Sonradan eklenen resimler. Hazır sayfalar yayımlandıkları hâliyle kalsın diye onların rastgele seçiminde kullanılmaz. */
 export const SAYFA_DISI = new Set(["marakas", "flut", "baglama", "ksilofon", "tas", "kasik", "bilye", "sandik", "musluk", "havlu", "harita", "zurafa", "fare", "kurbaga", "kovan", "at", "ordek", "maymun", "tilki", "baykus", "sincap", "penguen", "yunus", "yengec", "denizyildizi", "ugurbocegi", "karpuz", "kiraz", "ananas", "bisiklet", "kamyon", "semsiye", "sapka", "anahtar", "canta"]);
 export const artsIn = (...groups: string[]) => Object.keys(ART).filter((k) => groups.includes(ART[k].group));

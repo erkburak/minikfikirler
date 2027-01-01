@@ -1,9 +1,9 @@
 "use server";
 import { z } from "zod";
 import { BOARD_TEMPLATES, CARD_SETS, LABEL_TEMPLATES, SHEET_TEMPLATES } from "@/content/design-templates";
-import { planSchemas, type PlanType } from "@/lib/plans";
-import { customSchema } from "@/games/custom";
-import { storySchema } from "@/lib/stories";
+import { planSchemas, type PlanType } from "@/lib/plan-sema";
+import { customSchema } from "@/games/custom-sema";
+import { storySchema } from "@/lib/story-sema";
 import { mondayOf, today, type Result } from "@/lib/utils";
 import { premiumCizimler, resimli, TEMALAR, UCRETSIZ_CIZIM } from "@/scene/cizimler";
 import { BICIMLER, kur, type Istek } from "@/scene/duzen";

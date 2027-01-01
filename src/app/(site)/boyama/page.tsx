@@ -1,6 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { BoyamaIzgara, BoyamaListeleri, karisik } from "@/components/boyama";
 import { KitapCubugu } from "@/components/boyama-client";

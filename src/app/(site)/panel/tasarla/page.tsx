@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { CreateButton, RowActions } from "@/components/work";
 import { Empty, PageHead } from "@/components/ui";
 import { ProposeButton } from "@/components/studio";

@@ -1,6 +1,6 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
-import Link from "next/link";
+import Link from "./link";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { BookOpen, Check, ChevronLeft, ChevronRight, Download, Eye, FileText, Lock, Paintbrush, Plus, Trash2, X } from "lucide-react";
 import { BOYAMA_TURLERI, boyamaKarti, KITAP_SINIRI, YAS_ADI, type BoyamaTur } from "@/content/boyama";

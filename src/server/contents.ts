@@ -2,6 +2,9 @@ import "server-only";
 import { cache } from "react";
 import { db, must } from "./supabase";
 import { fold } from "@/lib/utils";
+import { BOYAMA_TURU } from "@/content/boyama";
+import { ING_KAT } from "@/content/ingilizce";
+import { MASAL_TURU } from "@/content/masal";
 import { ayaGore, KIT_TURU, kitBul } from "@/content/minik-atolye";
 import { PRINTABLE, type ContentBody } from "@/content/types";
 import type { Section } from "@/content/taxonomy";
@@ -68,6 +71,19 @@ export async function listContents(f: Filters): Promise<{ items: Card[]; total: 
   if (error) throw new Error(error.message);
   return { items: data as unknown as Card[], total: count ?? 0 };
 }
+/** Yayında içeriği olan bölümler; olmayanın bağlantısı menüde ve sayfa altında gösterilmez. Her sayfada sorulduğu için listeler değil, yalnızca birer kayıt istenir. */
+export const dolular = cache(async () => {
+  const s = await db(), var_ = async (q: PromiseLike<{ data: unknown[] | null; error: { message: string } | null }>) => { const { data, error } = await q; if (error) console.error("[menü]", error.message); return !!data?.length; }, icerik = (tur: string) => var_(s.from("contents").select("id").eq("status", "yayinda").eq("material_type", tur).limit(1));
+  const [boyama, atolye, masal, ingilizce] = await Promise.all([icerik(BOYAMA_TURU), icerik(KIT_TURU), icerik(MASAL_TURU), s.from("interactive_game_categories").select("id").eq("slug", ING_KAT).limit(1).then(({ data }) => (data?.length ? var_(s.from("interactive_games").select("id").eq("status", "yayinda").eq("category_id", data[0].id).limit(1)) : false))]);
+  return { boyama, atolye, masal, ingilizce };
+});
+/** Her kategoride (alt kategorileriyle birlikte) yazdırılabilir materyal sayısı ve en yenisi. Kategori başına ayrı sorgu atılmaz. */
+export const materyalOrnekleri = cache(async (): Promise<Map<string, { n: number; c: Card }>> => {
+  const s = await db(), [cats, l] = await Promise.all([getCategories(), s.from("contents").select("id,category_id").eq("status", "yayinda").in("material_type", PRINTABLE).order("is_demo").order("published_at", { ascending: false }).limit(3000).then((r) => must(r) as { id: string; category_id: string }[])]);
+  const ilk = new Map(cats.flatMap((c) => { const k = new Set([c.id, ...cats.filter((x) => x.parent_id === c.id).map((x) => x.id)]), b = l.filter((x) => k.has(x.category_id)); return b.length ? [[c.id, { n: b.length, id: b[0].id }] as const] : []; }));
+  const kart = new Map((must(await s.from("contents").select(COLS).in("id", [...new Set([...ilk.values()].map((x) => x.id)), NONE[0]])) as unknown as Card[]).map((c) => [c.id, c]));
+  return new Map([...ilk].flatMap(([k, x]) => { const c = kart.get(x.id); return c ? [[k, { n: x.n, c }] as const] : []; }));
+});
 const kitler = cache(async () => { const { data, error } = await (await db()).from("contents").select(COLS).eq("status", "yayinda").eq("material_type", KIT_TURU).order("published_at", { ascending: false }).limit(60); if (error) throw new Error(error.message); return (data as unknown as Card[]).filter((c) => kitBul(c)); });
 /** Yayındaki Minik Atölye setleri; ay verilirse o aya uyanlar önce gelir. */
 export const atolyeSetleri = async (ay?: number) => { const l = await kitler(); return ay ? ayaGore(l, ay) : l; };

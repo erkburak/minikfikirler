@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { GameEditor } from "@/components/game-editor";
-import { customSchema, emptyCustom, type CustomKind } from "@/games/custom";
+import { emptyCustom, type CustomKind } from "@/games/custom";
+import { customSchema } from "@/games/custom-sema";
 import { requireUser } from "@/server/auth";
 import { db, must } from "@/server/supabase";
 export const metadata = { title: "Oyunumu düzenle" };

@@ -1,5 +1,5 @@
 /* eslint-disable @next/next/no-img-element */
-import Link from "next/link";
+import Link from "@/components/link";
 import { YayinButonu } from "@/components/minik-atolye-client";
 import { Badge, PageHead } from "@/components/ui";
 import { KIT_TURU, kitBul, kitResmi, kitSayfasi } from "@/content/minik-atolye";

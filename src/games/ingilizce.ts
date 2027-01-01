@@ -61,7 +61,6 @@ export function emirDizisi(l: EmirAdi[], n: number, kural: boolean): { k: EmirAd
 
 // ───── Bingo ─────
 export type Konu = "hayvan" | "yiyecek" | "renk" | "sayi";
-export const KONU: Record<Konu, string> = { hayvan: "Animals", yiyecek: "Food", renk: "Colours", sayi: "Numbers" };
 const HAVUZ: Record<Konu, string[]> = { hayvan: Object.keys(HAYVAN), yiyecek: Object.keys(YIYECEK), renk: Object.keys(RENK_EN), sayi: times(10, (i) => String(i + 1)) };
 export const bingoSozu = (konu: Konu, x: string): Cift => (konu === "hayvan" ? hayvanSozu(x) : konu === "yiyecek" ? [yiyecekSozu(x)[0], `${Bt(yiyecekSozu(x)[1])}!`] : konu === "renk" ? renkSozu(x) : sayiSozu(+x));
 /** İki takımın kartında aynı resimler farklı yerlerdedir: her sözde iki takımın da işi olur, Bingo'yu birlikte yaparlar. fazla: kartlarda bulunmayan sözler */

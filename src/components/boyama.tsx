@@ -1,12 +1,12 @@
 /* eslint-disable @next/next/no-img-element */
-import Link from "next/link";
+import Link from "./link";
 import { Clock, Lock } from "lucide-react";
 import { BOYAMA_LISTELERI, boyamaBul, boyamaKarti, boyamaSayfasi, type BoyamaKapak } from "@/content/boyama";
 import type { ContentBody } from "@/content/types";
 import { contentHref, cx, fmtDate, siteUrl } from "@/lib/utils";
 import type { Viewer } from "@/server/auth";
-import { boyamaEtiketi, boyamalar, cizimOku } from "@/server/boyama";
-import type { Card, Content, Theme } from "@/server/contents";
+import { boyamaEtiketi, boyamalar, cizimOku, type BoyamaOzet } from "@/server/boyama";
+import type { Content, Theme } from "@/server/contents";
 import type { Approved } from "@/server/maarif";
 import { AiAdapt } from "./ai-tools";
 import { BaskiSecici, KilitliDugme, KitabaEkle, KitapCubugu, TahtaDugmesi } from "./boyama-client";
@@ -17,18 +17,18 @@ import { KopyaButonu } from "./minik-atolye-client";
 import { Badge, Crumbs, JsonLd } from "./ui";
 
 /** acik: kullanıcı bu sayfayı açabiliyor mu? Açabildiği sayfayı boyama kitabına ekleyebilir. */
-export function BoyamaKarti({ c, acik, H = "h3", hemen }: { c: Card; acik?: boolean; H?: "h2" | "h3"; hemen?: boolean }) {
+export function BoyamaKarti({ c, acik, H = "h3", hemen }: { c: BoyamaOzet; acik?: boolean; H?: "h2" | "h3"; hemen?: boolean }) {
   const k = boyamaBul(c); if (!k) return null; const e = boyamaEtiketi(c);
   return <article className="group flex flex-col overflow-hidden rounded-3xl border border-line bg-card shadow-paper transition hover:shadow-lift">
     <Link href={contentHref(c)} className="block flex-1"><span className="relative block overflow-hidden"><img src={boyamaKarti(k.kod)} alt={`${c.title}: çizgili sayfa ve boyanmış örneği`} width={640} height={480} loading={hemen ? "eager" : "lazy"} decoding="async" className="aspect-[4/3] w-full object-cover transition duration-300 group-hover:scale-[1.03]" /><span className="absolute top-2 left-2">{c.is_premium ? <Badge tone="gunes"><Lock size={12} />Premium</Badge> : <Badge tone="yaprak">Ücretsiz</Badge>}</span></span>
       <span className="block p-3 sm:p-4"><H className="text-base leading-snug group-hover:text-nar-d sm:text-lg">{c.title}</H><span className="mt-1 block text-xs font-bold text-soft sm:text-sm">{e.yas} · {e.tur}</span></span></Link>
     {acik && <div className="px-3 pb-3 sm:px-4 sm:pb-4"><KitabaEkle s={{ id: c.id, ad: c.title, kod: k.kod }} /></div>}</article>;
 }
-export const BoyamaIzgara = ({ l, premium, H }: { l: Card[]; premium: boolean; H?: "h2" | "h3" }) => <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">{l.map((c, i) => <BoyamaKarti key={c.id} c={c} acik={premium || !c.is_premium} H={H} hemen={i < 4} />)}</div>;
+export const BoyamaIzgara = ({ l, premium, H }: { l: BoyamaOzet[]; premium: boolean; H?: "h2" | "h3" }) => <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">{l.map((c, i) => <BoyamaKarti key={c.id} c={c} acik={premium || !c.is_premium} H={H} hemen={i < 4} />)}</div>;
 /** Hazır liste düğmeleri; boş liste gösterilmez. */
 export const BoyamaListeleri = ({ dolu, etkin, yalin, className }: { dolu: Set<string>; etkin?: string; /** "Hepsi" düğmesi olmadan */ yalin?: boolean; className?: string }) => <nav aria-label="Boyama listeleri" className={cx("-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0", className)}>{[...(yalin ? [] : [{ slug: "", ad: "Hepsi" }]), ...BOYAMA_LISTELERI.filter((l) => dolu.has(l.slug))].map((l) => <Link key={l.slug} href={l.slug ? `/boyama/${l.slug}` : "/boyama"} aria-current={(etkin ?? "") === l.slug ? "page" : undefined} className={cx("shrink-0 rounded-xl border px-3.5 py-2 font-extrabold", (etkin ?? "") === l.slug ? "border-nar bg-nar text-white" : "border-line bg-card hover:border-nar hover:text-nar")}>{l.ad}</Link>)}</nav>;
 /** Seçkinin tekdüze olmaması için sayfaları yaş ve türe göre sırayla dağıtır. */
-export function karisik(l: Card[], n: number): Card[] { const g = new Map<string, Card[]>(); for (const c of l) { const k = `${boyamaBul(c)?.tur}|${c.age_groups[0]}`; g.set(k, [...(g.get(k) ?? []), c]); } const kol = [...g.values()], out: Card[] = []; for (let i = 0; out.length < Math.min(n, l.length); i++) for (const x of kol) if (x[i] && out.length < n) out.push(x[i]); return out; }
+export function karisik(l: BoyamaOzet[], n: number): BoyamaOzet[] { const g = new Map<string, BoyamaOzet[]>(); for (const c of l) { const k = `${boyamaBul(c)?.tur}|${c.age_groups[0]}`; g.set(k, [...(g.get(k) ?? []), c]); } const kol = [...g.values()], out: BoyamaOzet[] = []; for (let i = 0; out.length < Math.min(n, l.length); i++) for (const x of kol) if (x[i] && out.length < n) out.push(x[i]); return out; }
 /** Ana sayfa, panel ve Keşfet'teki tanıtım. Yayında sayfa yoksa hiç görünmez. */
 export async function BoyamaSeridi({ className, yas, adet = 4 }: { className?: string; yas?: string; adet?: number }) {
   const hepsi = await boyamalar(), l = yas ? hepsi.filter((c) => c.age_groups.includes(yas)) : hepsi; if (!l.length) return null; const liste = yas ? BOYAMA_LISTELERI.find((x) => x.yas === yas) : undefined;

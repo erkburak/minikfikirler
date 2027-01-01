@@ -1,6 +1,7 @@
-import Link from "next/link";
+import Link from "./link";
 import { CategoryForm, DeleteCategory } from "@/components/games-admin";
-import { ArtSvg, PageHead } from "@/components/ui";
+import { ArtSvg } from "@/components/art-svg";
+import { PageHead } from "@/components/ui";
 import { requireStaff } from "@/server/auth";
 import { LAB_BASE } from "@/games/href";
 import { allGames, getGameCats, type GameModule } from "@/server/games";

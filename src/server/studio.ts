@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
-import { ACT_CATEGORIES, aiSchema, dataSchema, DURATIONS, EXTRAS, FORMATS, formKey, formSchema, imageKey, itemSchema, MATERIAL_PREFS, missingImages, NO_MAPPING, SHEET_KINDS, type ActData, type ActForm, type AiOut } from "@/lib/activity";
+import { ACT_CATEGORIES, DURATIONS, EXTRAS, FORMATS, formKey, imageKey, MATERIAL_PREFS, missingImages, NO_MAPPING, SHEET_KINDS } from "@/lib/activity";
+import { aiSchema, dataSchema, formSchema, itemSchema, type ActData, type ActForm, type AiOut } from "@/lib/activity-sema";
 import { checkActivity, nextStatus, type Quality } from "@/lib/activity-check";
 import type { ContentBody } from "@/content/types";
 import { ITEM_KINDS, stripCodes } from "@/lib/maarif";

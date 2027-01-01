@@ -1,5 +1,5 @@
 /* eslint-disable @next/next/no-img-element */
-import Link from "next/link";
+import Link from "./link";
 import { ACT_CATEGORIES, ACT_STATUS, imageKey, visualUrl } from "@/lib/activity";
 import type { Quality } from "@/lib/activity-check";
 import { AGES, fmtDate } from "@/lib/utils";

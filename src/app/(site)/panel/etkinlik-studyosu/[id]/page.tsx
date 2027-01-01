@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { StudioEditor } from "@/components/studio";
 import { StatusBadge } from "@/components/studio-list";

@@ -13,7 +13,7 @@ import { buildSheet, type SheetSpec } from "@/scene/sheets";
 import { SceneView } from "@/scene/SceneView";
 import { AGES, slugify, type Result } from "@/lib/utils";
 import { ConfirmButton, Modal, useAction } from "./client";
-import { ArtSvg } from "./ui";
+import { ArtSvg } from "./art-svg";
 
 export type F = { k: string; l: string; t?: "text" | "area" | "bool" | "num" | "sel" | "art" | "color"; o?: [string, string][]; h?: string };
 type V = Record<string, unknown>;

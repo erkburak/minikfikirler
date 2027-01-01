@@ -1,10 +1,11 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { CalendarDays, CalendarRange, LayoutGrid, Loader2, Sparkles, Sun } from "lucide-react";
 import { bosPlan, planOlustur } from "@/server/actions/plan";
-import { haftaAraligi, okulGunu, type PlanType } from "@/lib/plans";
+import { haftaAraligi, okulGunu } from "@/lib/plans";
+import type { PlanType } from "@/lib/plan-sema";
 import { addDays, AGES, cx, fmtDate, mondayOf, type Result } from "@/lib/utils";
 import { useAction } from "../client";
 import { TemaIzgarasi, type TemaOzet } from "./ortak";

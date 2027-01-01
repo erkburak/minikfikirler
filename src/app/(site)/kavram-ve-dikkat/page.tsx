@@ -1,8 +1,9 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import type { SP } from "@/components/explore";
 import { HubNav } from "@/components/atolye";
 import { GameExplorer } from "@/components/games";
-import { ArtSvg, Crumbs, PageHead } from "@/components/ui";
+import { ArtSvg } from "@/components/art-svg";
+import { Crumbs, PageHead } from "@/components/ui";
 import { LAB_BASE } from "@/games/href";
 import { getGameCats, listGames } from "@/server/games";
 import { sayfaMetni, sayfaSeo } from "@/lib/seo";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { ImportWizard, TemplateButton } from "@/components/maarif-admin";
 import { Badge, Empty, PageHead } from "@/components/ui";
 import { fmtDate } from "@/lib/utils";

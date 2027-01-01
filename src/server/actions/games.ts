@@ -1,9 +1,11 @@
 "use server";
 import { z } from "zod";
 import { OYUN_ALANLARI } from "@/content/types";
-import { catalogSchema, CUSTOM_KINDS, emptyCustom, problems, type CustomKind } from "@/games/custom";
+import { CUSTOM_KINDS, emptyCustom, problems, type CustomKind } from "@/games/custom";
+import { catalogSchema } from "@/games/custom-sema";
 import { labDataSchema, type LabData } from "@/games/lab-data";
-import { emptyPlan, readPlan, type PlanRow } from "@/lib/plans";
+import type { PlanRow } from "@/lib/plans";
+import { emptyPlan, readPlan } from "@/lib/plan-sema";
 import { AGES, slugify, today, type Result } from "@/lib/utils";
 import { ART } from "@/scene/art";
 import { activeViewer } from "../auth";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "./link";
 import type { ComponentProps } from "react";
 import { CatalogForm } from "@/components/games-admin";
 import { PageHead } from "@/components/ui";

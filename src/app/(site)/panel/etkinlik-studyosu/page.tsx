@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { ActivityList, type Row } from "@/components/studio-list";
 import { StudioForm } from "@/components/studio";
 import { aiReady } from "@/server/ai/run";

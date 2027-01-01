@@ -1,5 +1,6 @@
 import { DeleteRecord, RecordButton, type F } from "@/components/admin";
-import { ArtSvg, Badge, PageHead } from "@/components/ui";
+import { ArtSvg } from "@/components/art-svg";
+import { Badge, PageHead } from "@/components/ui";
 import { allGames } from "@/server/games";
 import { TEMA_GRUP, temaSeti } from "@/content/tema-setleri";
 import { TEMALAR } from "@/scene/cizimler";

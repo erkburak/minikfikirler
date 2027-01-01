@@ -2,23 +2,21 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Pause, Play, RotateCcw, Volume2, VolumeX, X } from "lucide-react";
 import { SessizNotu } from "@/components/sessiz-notu";
-import { ArtSvg } from "@/components/ui";
+import { ArtSvg } from "@/components/art-svg";
 import { iz } from "@/lib/iz";
 import { AGES, cx } from "@/lib/utils";
-import { customRounds, type CustomData, type CustomKind } from "./custom";
+import { customRounds, type CustomKind } from "./custom";
+import type { CustomData } from "./custom-sema";
 import { LEVELS, makeRounds, type Level, type Pic, type Round, ZIL_RENK } from "./engine";
 import { cizimleri, Foto, gameFile } from "./gorsel";
 import { BAGLI, hasLab, labRounds } from "./lab";
 import { bellekOku, bellekYaz, cesitle, siradakiZemin } from "./cesit";
 import { bekle, efekt, onYukle, sesAc, soyle, sus } from "./ses";
-import { TURLAR, type Fb } from "./turlar";
-import { canliResimler, type CanliRound } from "./canli";
-import { CANLI } from "./canli-turlar";
-import { kesifResimler, type KesifRound } from "./kesif";
-import { KESIF } from "./kesif-turlar";
-import { SAHNELER } from "./sahne-turlar";
+import type { Fb } from "./turlar";
+import { canliResimler } from "./canli";
+import { canliMi, EKRAN, ekranlariYukle, kesifMi } from "./ekranlar";
+import { kesifResimler } from "./kesif";
 import { ingMi, ingResimler } from "./ingilizce";
-import { INGILIZCE } from "./ingilizce-turlar";
 import { BITIS, cizimUrl, minik, OVGU, OVGU_HAREKET, SELAM, TEKRAR, zemin, type Durus } from "./varlik";
 export { gameFile, PicView } from "./gorsel";
 
@@ -36,21 +34,24 @@ function useKonfeti() {
 }
 /** Bir turda söylenecek ve gösterilecek her şey; oyun başlarken indirilir, tur arasında beklenmez. */
 const sozleri = (r: Round) => [...(r.snd ? [] : [r.t === "sec" ? r.say : r.ask]), ...(r.t === "sec" && r.why ? [r.why] : []), ...(r.t === "sirala" && r.tell ? r.steps.map((s) => s.label) : []), ...(r.sozler ?? [])];
-const canliMi = (r: Round): r is Round & CanliRound => r.t in CANLI, EKRAN = { ...TURLAR, ...CANLI, ...KESIF, ...SAHNELER, ...INGILIZCE }, kesifMi = (r: Round): r is Round & KesifRound => r.t in KESIF || r.t in SAHNELER;
 const resimleri = (r: Round): string[] => { if (canliMi(r)) return canliResimler(r); if (kesifMi(r)) return kesifResimler(r); if (ingMi(r)) return ingResimler(r); const p: Pic[] = r.t === "sec" ? [...(r.show ?? []), ...r.opts] : r.t === "esle" ? [...r.left, ...r.right] : r.t === "hafiza" ? r.cards.map((c) => c.p) : r.t === "grupla" ? [...r.bins.flatMap((b) => b.pic ?? []), ...r.items.map((x) => x.pic)] : r.t === "sirala" ? [...r.steps, ...(r.ek ?? [])] : r.t === "topla" ? r.items.map((x) => x.pic) : r.t === "sohbet" ? [...(r.show ? [r.show] : []), ...r.opts] : r.t === "balon" ? r.balonlar.flatMap((b) => [{ art: "balon", tint: b.renk, label: "" }, ...(b.pic ? [b.pic] : [])]) : []; return [...p.flatMap(cizimleri), ...(r.t === "yapboz" ? [cizimUrl(r.foto, { yedek: r.yedek })] : r.t === "zil" ? ZIL_RENK.slice(0, r.n).map(([, renk]) => cizimUrl("zil", { renk })) : r.t === "iz" ? [cizimUrl(r.kim), cizimUrl(r.hedef)] : r.t === "hafiza" ? [cizimUrl("kart", { yedek: "yildiz" })] : r.t === "topla" ? [cizimUrl("sepet", { yedek: "kutu" })] : [])]; };
 
 export type PlayGame = { slug: string; name: string; how: string; art: string; color: string; ages: string[]; /** Kategori: arka plan sahnesini belirler */ cat?: string; custom?: { kind: CustomKind; data: CustomData }; /** Yönetimin hazırladığı laboratuvar etkinliği: her yaş için ayrı oyun */ yaslar?: Partial<Record<Level, { kind: CustomKind; data: CustomData }>> };
 /** Aranıp bulunan bir şey olmayan, bedenle ya da elle yapılan turlar */
 const HAREKETLI = new Set(["dans", "komut", "kod", "iz", "zil", "oylama", "ebru", "kukla", "orkestra", "el", "sarki", "parmak", "emir", "yuz", "renkavi"]);
+/** Hazır oyunun bir açılışlık turları */
+const uret = (slug: string, level: Level) => (hasLab(slug) ? labRounds(slug, level) : makeRounds(slug, level));
 /** Başlangıç kartı sayfada durur; oyun, menülerin olmadığı sınıf modunda (tam ekran katmanında) açılır. */
 export function GamePlayer({ game, sorular = [], fiziksel = "", auto = false, label = "Tam ekran başlat", yas }: { yas?: Level; game: PlayGame; sorular?: string[]; fiziksel?: string; auto?: boolean; label?: string }) {
-  const [level, setLevel] = useState<Level>((yas ?? game.ages[Math.min(1, game.ages.length - 1)] ?? "48-60") as Level), [rounds, setRounds] = useState<Round[] | null>(null), [i, setI] = useState(0), [run, setRun] = useState(0), [sound, setSound] = useState(true), [msg, setMsg] = useState<{ ok: boolean; t: string; n: number } | null>(null), [voice, setVoice] = useState(true), [paused, setPaused] = useState(false), [open, setOpen] = useState(false), [durus, setDurus] = useState<Durus>("selam"), [hazirlik, setHazirlik] = useState(false);
+  const [level, setLevel] = useState<Level>((yas ?? game.ages[Math.min(1, game.ages.length - 1)] ?? "48-60") as Level), [rounds, setRounds] = useState<Round[] | null>(null), [i, setI] = useState(0), [run, setRun] = useState(0), [sound, setSound] = useState(true), [msg, setMsg] = useState<{ ok: boolean; t: string; n: number } | null>(null), [voice, setVoice] = useState(true), [paused, setPaused] = useState(false), [open, setOpen] = useState(false), [durus, setDurus] = useState<Durus>("selam"), [hazirlik, setHazirlik] = useState(false), [kopuk, setKopuk] = useState(false), ozel = !!(game.custom || game.yaslar);
   /** Oyun bitince Minik'in sorduğu tek soru: rehberdeki ilk soru. Ötekiler öğretmenin rehberindedir. */
   const soru = sorular[0];
   const dlg = useRef<HTMLDialogElement>(null), box = useRef<HTMLDivElement>(null), timer = useRef<ReturnType<typeof setTimeout>>(undefined), live = useRef({ on: false, tur: "" }), sayac = useRef(0), kapandi = useRef(false), [tuval, konfeti] = useKonfeti(), [arka, setArka] = useState(() => cizimUrl(zemin(game.cat)));
   useEffect(() => { live.current = { on: open && !paused, tur: `${run}-${i}` }; }, [open, paused, run, i]);
   useEffect(() => { const d = dlg.current; if (open && !d?.open) d?.showModal(); if (!open && d?.open) d.close(); if (!open) return; const o = document.documentElement.style.overflow; document.documentElement.style.overflow = "hidden"; for (const k of ["selam", "anlat", "sevin", "dusun"] as const) new Image().src = minik(k); return () => { document.documentElement.style.overflow = o; }; }, [open]);
   useEffect(() => { const t = auto ? setTimeout(() => setOpen(true), 0) : undefined; return () => { clearTimeout(t); clearTimeout(timer.current); sus(); }; }, [auto]);
+  // Oyunun ekranları sayfa açılınca arkadan iner; "Başla"ya basılınca beklenmez.
+  useEffect(() => { if (!ozel) void ekranlariYukle(uret(game.slug, level)).catch(() => {}); }, [ozel, game.slug, level]);
   const say = useCallback((r: Round, once?: string) => {
     setDurus("anlat"); if (once) void soyle(once, { kayitli: true }); const t = r.t === "sec" ? r.say : r.ask;
     void soyle(t, { sonra: true, ...(r.snd ? { dosya: gameFile(r.snd) } : {}), ...(r.t === "sec" && r.efekt ? { efekt: r.efekt } : {}) }).then((ok) => { setVoice(ok); setDurus((d) => (d === "anlat" ? "selam" : d)); });
@@ -59,9 +60,9 @@ export function GamePlayer({ game, sorular = [], fiziksel = "", auto = false, la
   const start = async () => {
     if (hazirlik) return; kapandi.current = false; const c = game.custom ?? game.yaslar?.[level], ad = `${game.slug}:${level}`, once = bellekOku(ad);
     // Yeniden açılan oyun aynı soruları göstermez: en uzun süredir görülmeyenler öne gelir, arka plan da değişir.
-    const { turlar: l, bellek } = c ? { turlar: customRounds(c.kind, c.data), bellek: { ...once, n: once.n + 1 } } : cesitle(() => (hasLab(game.slug) ? labRounds(game.slug, level) : makeRounds(game.slug, level)), once, BAGLI.has(game.slug)), yeniArka = cizimUrl(siradakiZemin(game.cat, once.n)); bellekYaz(ad, bellek); sus(); sesAc(sound); setOpen(true); setPaused(false); setHazirlik(true); if (!document.fullscreenElement) setTimeout(() => box.current?.requestFullscreen?.().catch(() => {}), 0);
-    const ilk = new Set(l[0] ? resimleri(l[0]) : []), indir = (u: string) => new Promise<void>((ok) => { const m = new Image(); m.onerror = () => ok(); m.onload = () => void m.decode().catch(() => {}).then(() => ok()); m.src = u; }); if (sound) onYukle([...(run ? [] : [SELAM]), ...l.flatMap(sozleri), ...(l.some((x) => !HAREKETLI.has(x.t)) ? OVGU : OVGU_HAREKET), ...TEKRAR, ...BITIS, ...(soru ? [soru] : [])]); await Promise.race([Promise.all([...ilk, minik("anlat"), yeniArka].map(indir)), bekle(3000)]); setArka(yeniArka);
-    setHazirlik(false); if (kapandi.current) return; iz("oyun", game.slug); setRounds(l); setI(0); setRun((x) => x + 1); setMsg(null);
+    const { turlar: l, bellek } = c ? { turlar: customRounds(c.kind, c.data), bellek: { ...once, n: once.n + 1 } } : cesitle(() => uret(game.slug, level), once, BAGLI.has(game.slug)), yeniArka = cizimUrl(siradakiZemin(game.cat, once.n)); bellekYaz(ad, bellek); sus(); sesAc(sound); setOpen(true); setPaused(false); setHazirlik(true); if (!document.fullscreenElement) setTimeout(() => box.current?.requestFullscreen?.().catch(() => {}), 0);
+    const ekran = ekranlariYukle(l).then(() => true, () => false), ilk = new Set(l[0] ? resimleri(l[0]) : []), indir = (u: string) => new Promise<void>((ok) => { const m = new Image(); m.onerror = () => ok(); m.onload = () => void m.decode().catch(() => {}).then(() => ok()); m.src = u; }); if (sound) onYukle([...(run ? [] : [SELAM]), ...l.flatMap(sozleri), ...(l.some((x) => !HAREKETLI.has(x.t)) ? OVGU : OVGU_HAREKET), ...TEKRAR, ...BITIS, ...(soru ? [soru] : [])]); await Promise.race([Promise.all([...ilk, minik("anlat"), yeniArka].map(indir)), bekle(3000)]); setArka(yeniArka);
+    const indi = await ekran; setKopuk(!indi); setHazirlik(false); if (kapandi.current || !indi) return; iz("oyun", game.slug); setRounds(l); setI(0); setRun((x) => x + 1); setMsg(null);
     for (const u of new Set(l.flatMap(resimleri))) if (!ilk.has(u)) new Image().src = u;
     if (l[0]) say(l[0], run ? undefined : SELAM);
   };
@@ -95,6 +96,7 @@ export function GamePlayer({ game, sorular = [], fiziksel = "", auto = false, la
   const card = (inside: boolean) => <div key="kart" className={cx("rounded-[3vmin] bg-white/90 text-center shadow-lift", inside ? "p-[4vmin]" : "w-full max-w-xl p-5 sm:w-auto sm:p-8")}><div className="flex items-end justify-center gap-[2vmin]">{Minik({ d: "selam", className: "h-[min(20vmin,9rem)] w-[min(20vmin,9rem)]" })}<ArtSvg hemen art={game.art} className="h-[min(32vmin,14rem)] w-[min(32vmin,14rem)]" /></div><p className="mt-2 text-[clamp(1.5rem,5vmin,3rem)] font-extrabold leading-tight">{inside ? game.name : game.how}</p>
     {!game.custom && <div className="my-5 flex flex-wrap justify-center gap-2" role="group" aria-label="Düzey">{(Object.keys(LEVELS) as Level[]).filter((a) => !yas || game.ages.includes(a)).map((a) => <button key={a} type="button" data-g={inside || undefined} aria-pressed={level === a} onClick={() => setLevel(a)} className={cx("min-h-14 rounded-2xl px-5 py-1.5 leading-tight", level === a ? "bg-ink text-white" : "bg-paper")}><span className="block text-lg font-extrabold">{LEVELS[a]}</span><span className="block text-sm">{game.ages.includes(a) ? AGES[a] : "Kolaylaştırılmış"}</span></button>)}</div>}
     <SessizNotu className="justify-center" />
+    {kopuk && <p role="alert" className="mt-4 rounded-2xl bg-nar-l px-4 py-3 font-bold text-nar-d">Oyun yüklenemedi. İnternet bağlantınızı kontrol edip <button type="button" className="underline" onClick={() => location.reload()}>sayfayı yenileyin</button>.</p>}
     <button type="button" data-g={inside || undefined} onClick={() => void start()} disabled={hazirlik} className="btn btn-1 mt-4 min-h-16 max-w-full !rounded-2xl px-6 text-2xl sm:px-10"><Play fill="currentColor" />{hazirlik ? "Hazırlanıyor..." : inside ? "Başla" : label}</button></div>;
   return (
     <>

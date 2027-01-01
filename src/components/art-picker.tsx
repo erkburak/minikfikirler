@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { ART } from "@/scene/art";
 import { fold } from "@/lib/utils";
-import { ArtSvg } from "./ui";
+import { ArtSvg } from "./art-svg";
 const GROUPS: Record<string, string> = { hayvan: "Hayvanlar", oyun: "Oyun arkadaşları", deniz: "Deniz", bocek: "Böcekler", meyve: "Meyveler", sebze: "Sebzeler", tasit: "Taşıtlar", uzay: "Uzay", doga: "Doğa", meslek: "Meslekler", duygu: "Duygular", esya: "Eşyalar", muzik: "Müzik", mevsim: "Mevsim", atik: "Geri dönüşüm", saglik: "Sağlık", ozel: "Özel gün", hava: "Hava durumu", vucut: "Vücudumuz", sinif: "Sınıf" };
 /** Oyun ve hikâye düzenleyicilerindeki çizim seçici */
 export function ArtPicker({ onPick }: { onPick: (a: string) => void }) {

@@ -8,8 +8,6 @@ export type BoyamaCizim = {
   /** Kareli sayfa: satırlar; "." boş, "x" siyah, rakam renk sırası. model: rakam yerine küçük örneğe bakılır. */
   kare?: { s: string[]; r: [string, string, string][]; model?: boolean };
 };
-export const BOYAMA_SECENEK = ["tek", "iki", "dev"] as const;
-export type BoyamaSecenek = (typeof BOYAMA_SECENEK)[number];
 const INK = "#2F2E41", GRI = "#7A7788", yuv = (v: number) => Math.round(v * 100) / 100;
 
 /** Köşeleri yumuşatılmış kapalı yollar. Delikler ters yönde döndüğü için iki doldurma kuralında da doğru görünür. */

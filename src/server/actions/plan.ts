@@ -1,7 +1,8 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { emptyPlan, PLAN_NAMES, readPlan, type AlanKey, type PlanData, type PlanItem, type PlanRow, type PlanType } from "@/lib/plans";
+import { PLAN_NAMES, type AlanKey, type PlanRow } from "@/lib/plans";
+import { emptyPlan, readPlan, type PlanData, type PlanItem, type PlanType } from "@/lib/plan-sema";
 import { kapakCizimi, kapakSrc } from "@/lib/kapak";
 import { addDays, fmtDate, fold, mondayOf, type Result } from "@/lib/utils";
 import { hazirOnizleme, kapakResmi, TEMA_SAYFALARI } from "@/scene/tema-seti";

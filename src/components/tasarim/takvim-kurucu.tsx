@@ -1,7 +1,7 @@
 "use client";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/link";
 import { ArrowLeft, ChevronLeft, ChevronRight, ImagePlus, Loader2, Lock, Scissors, Trash2, Undo2 } from "lucide-react";
 import { createDesign } from "@/server/actions/work";
 import { cx } from "@/lib/utils";

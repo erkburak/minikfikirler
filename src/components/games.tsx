@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "./link";
 import { ArrowRight, Clock, Lock, Maximize, SlidersHorizontal } from "lucide-react";
 import { gameHref, LAB_BASE } from "@/games/href";
 import { LAB_TUR } from "@/games/lab";
@@ -6,7 +6,7 @@ import { ING_KAT, ING_YOL } from "@/content/ingilizce";
 import { OYUN_ALANLARI } from "@/content/types";
 import { AGES, cx } from "@/lib/utils";
 import { getViewer } from "@/server/auth";
-import { gameApprovals, gameFavIds, getGameCats, listGames, type GameCategory, type GameFilters, type GameModule, type GameRow } from "@/server/games";
+import { gameApprovals, gameFavIds, getGameCats, listGames, type GameCategory, type GameFilters, type GameModule, type GameItem } from "@/server/games";
 import { activeVersion, getOutcomes } from "@/server/maarif";
 import type { SP } from "./explore";
 import { GameFav } from "./games-client";
@@ -15,7 +15,7 @@ import { Badge, Empty } from "./ui";
 
 export const ageRange = (a: string[]) => { const l = [...a].sort(); return l.length ? `${l[0].split("-")[0]}–${l.at(-1)!.split("-")[1]} ay` : "Yaş belirtilmedi"; };
 export const LEVEL: Record<string, string> = { ayarlanir: "Kolay, orta, zor", kolay: "Kolay", orta: "Orta", zor: "Zor" };
-export function GameCard({ g, fav, signedIn, ok }: { g: GameRow; fav: boolean; signedIn: boolean; ok?: boolean }) {
+export function GameCard({ g, fav, signedIn, ok }: { g: GameItem; fav: boolean; signedIn: boolean; ok?: boolean }) {
   const href = gameHref(g), lab = g.module === "laboratuvar";
   return <article className="group flex flex-col rounded-3xl p-3 pb-4 transition hover:shadow-lift" style={{ background: g.color }}>
     <Link href={href} tabIndex={-1} aria-hidden className="block overflow-hidden rounded-2xl"><OyunEkrani g={g} className="transition duration-300 group-hover:scale-[1.03]" /></Link>
@@ -24,7 +24,7 @@ export function GameCard({ g, fav, signedIn, ok }: { g: GameRow; fav: boolean; s
     {(g.is_premium || ok || !lab) && <p className="mt-2 flex flex-wrap gap-1.5">{g.is_premium ? <Badge tone="gunes"><Lock size={12} />Premium</Badge> : !lab && <Badge tone="yaprak">Ücretsiz</Badge>}{ok && <Badge tone="yaprak">Maarif Modeli ile eşleştirilmiştir</Badge>}</p>}
     <div className="mt-auto flex items-center justify-between gap-1 pt-4">{lab ? <Link href={href} className="btn btn-1 btn-s" aria-label={`${g.name}: etkinliği aç`}>Etkinliği aç<ArrowRight size={17} /></Link> : <Link href={`${href}?tam=1`} className="btn btn-1 btn-s" aria-label={`${g.name}: tam ekran başlat`}><Maximize size={17} />Tam ekran başlat</Link>}<GameFav id={g.id} name={g.name} fav={fav} signedIn={signedIn} /></div></div></article>;
 }
-export const GameGrid = ({ items, favs, signedIn, ok }: { items: GameRow[]; favs: Set<string>; signedIn: boolean; ok?: Map<string, string[]> }) => <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{items.map((g) => <GameCard key={g.id} g={g} fav={favs.has(g.id)} signedIn={signedIn} ok={ok?.has(g.slug)} />)}</div>;
+export const GameGrid = ({ items, favs, signedIn, ok }: { items: GameItem[]; favs: Set<string>; signedIn: boolean; ok?: Map<string, string[]> }) => <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{items.map((g) => <GameCard key={g.id} g={g} fav={favs.has(g.id)} signedIn={signedIn} ok={ok?.has(g.slug)} />)}</div>;
 /** Ortak süzgeç. Seçimler adreste durur; bağlantı paylaşılabilir. */
 export async function GameExplorer({ base, sp, cat, mod = "tahta" }: { base: string; sp: SP; cat?: GameCategory; mod?: GameModule }) {
   const lab = mod === "laboratuvar", root = lab ? LAB_BASE : "/akilli-tahta", ad = lab ? "etkinlik" : "oyun";

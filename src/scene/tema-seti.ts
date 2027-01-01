@@ -10,7 +10,7 @@ type Metin = { baslik: string; alt?: string; liste?: string[] };
 export type TemaSayfa = { k: string; ad: string; ne: string; grup: SayfaGrup; bicim: string; no: number | "tema"; /** Ücretsiz üyelere de açık */ acik?: boolean; metin: (s: TemaSet, ad: string) => Metin };
 const y = (k: string, ad: string, ne: string, grup: SayfaGrup, bicim: string, no: TemaSayfa["no"], metin: TemaSayfa["metin"], acik?: boolean): TemaSayfa => ({ k, ad, ne, grup, bicim, no, metin, acik }), B = (baslik: string) => () => ({ baslik });
 export const TEMA_SAYFALARI: TemaSayfa[] = [
-  y("boyama", "Boyama sayfası", "Büyük çizim ve noktalı yazı", "masa", "boyama", 0, (s, ad) => ({ baslik: ad }), true),
+  y("boyama", "Boyama sayfası", "Büyük çizim ve noktalı yazı", "masa", "boyama", 0, (_, ad) => ({ baslik: ad }), true),
   y("sayma", "Say bakalım", "1-5 arası sayma", "masa", "calisma", 1, B("Say bakalım"), true),
   y("bul-say", "Bul ve say", "Resimde ara, sayısını yaz", "masa", "calisma", 6, B("Bul ve say")),
   y("golge", "Eşini bul", "Eşleştirme ve görsel algı", "masa", "calisma", 0, B("Eşini bul")),
@@ -19,7 +19,7 @@ export const TEMA_SAYFALARI: TemaSayfa[] = [
   y("cizgi", "Çizgiyi izle", "Kalem kontrolü", "masa", "calisma", 3, B("Çizgiyi izle")),
   y("boy", "Büyük mü, küçük mü?", "Boyutları karşılaştırma", "masa", "calisma", 5, B("Büyük mü, küçük mü?")),
   y("labirent", "Yolu bul", "Labirent ve planlama", "masa", "calisma", 7, B("Yolu bul")),
-  y("kartlar", "Kavram kartları", "Resimli ve yazılı", "oyun", "kart", "tema", (s, ad) => ({ baslik: ad })),
+  y("kartlar", "Kavram kartları", "Resimli ve yazılı", "oyun", "kart", "tema", (_, ad) => ({ baslik: ad })),
   y("hafiza", "Hafıza oyunu", "12 kart, arkası desenli", "oyun", "hafiza", "tema", B("Hafıza kartları")),
   y("tombala", "Tombala", "6 oyuncu kartı ve çağrı kartları", "oyun", "tombala", "tema", B("Tombala")),
   y("pano", "Pano başlığı", "Renkli, tam sayfa", "sinif", "pano", "tema", (s) => ({ baslik: s.pano }), true),

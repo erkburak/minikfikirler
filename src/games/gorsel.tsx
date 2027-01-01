@@ -1,6 +1,6 @@
 "use client";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from "lucide-react";
-import { ArtSvg } from "@/components/ui";
+import { ArtSvg } from "@/components/art-svg";
 import { ElView } from "@/scene/SceneView";
 import { ART } from "@/scene/art";
 import { cx } from "@/lib/utils";

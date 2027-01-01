@@ -1,11 +1,12 @@
-import Link from "next/link";
+import Link from "./link";
 import { Download, Lock } from "lucide-react";
 import { TEMA_SAYFALARI, hazirOnizleme, kapakResmi, temaSahnesi, type TemaSayfa } from "@/scene/tema-seti";
 import { SceneView } from "@/scene/SceneView";
 import { cx } from "@/lib/utils";
 import type { Theme } from "@/server/contents";
 import { DuzenleButonu } from "./tema-client";
-import { ArtSvg, Badge } from "./ui";
+import { ArtSvg } from "./art-svg";
+import { Badge } from "./ui";
 
 /** Temanın resimli kapağı; yönetimden eklenen temada çizimi ve rengi gösterilir. */
 export function TemaKapagi({ t, buyuk, className }: { t: Theme; buyuk?: boolean; className?: string }) {

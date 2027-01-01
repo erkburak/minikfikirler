@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { ArrowRight, Search } from "lucide-react";
 import { Grid } from "@/components/content";
 import { Balon, Minik, mevsimlik, type MinikHali } from "@/components/minik";

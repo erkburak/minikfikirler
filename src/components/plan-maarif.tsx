@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "./link";
 import { useEffect, useState } from "react";
 import { BookOpen, Plus, X } from "lucide-react";
 import { planMaarif, planOutcomes, type PlanMaarif, type PlanOutcomes } from "@/server/actions/maarif";

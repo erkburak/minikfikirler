@@ -55,7 +55,6 @@ export const SARKILAR = {
   hosca: { ad: "Goodbye Song", ezgi: "London Bridge", ana: D, tempo: 108, dizeler: london("Bye-_bye, bye-_bye, see you soon,", "see you soon,", "thank you, chil-dren!", ["Hoşça kalın, görüşürüz,", "görüşürüz,", "teşekkürler çocuklar!"], [{ 0: { poz: "salla" } }, { 0: { poz: "salla" } }, { 0: { yuz: "mutlu" } }]) },
   ...(Object.fromEntries(Object.entries(HIS).map(([k, [, h, tr]]) => [`merhaba-${k}`, { ad: "Hello Song", ezgi: "London Bridge", ana: D, tempo: 108, dizeler: london("Hel-lo, hel-lo, how are you?", "How are you?", h, ["Merhaba, merhaba, nasılsın?", "Nasılsın?", tr], [{ 0: { poz: "salla" } }, { 0: { poz: "salla" } }, { 0: { yuz: k } }]) }])) as Record<`merhaba-${string}`, Sarki>),
 } satisfies Record<string, Sarki>;
-export type SarkiAdi = keyof typeof SARKILAR;
 export const sarkiBul = (k: string): Sarki => (SARKILAR as Record<string, Sarki>)[k];
 
 /** Şarkıda geçen sayılar, kaydı varsa tam vuruşunda söylenir. */

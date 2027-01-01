@@ -1,5 +1,5 @@
 /* eslint-disable @next/next/no-img-element */
-import Link from "next/link";
+import Link from "@/components/link";
 import { SecretInput } from "@/components/admin";
 import { MasalKayitButonu, MasalSesAyari, MasalYayinButonu } from "@/components/masal-admin";
 import { Badge, PageHead } from "@/components/ui";

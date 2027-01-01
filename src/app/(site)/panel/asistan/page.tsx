@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { AiParent, AiPlan } from "@/components/ai-tools";
 import { Grid } from "@/components/content";
 import { PageHead } from "@/components/ui";

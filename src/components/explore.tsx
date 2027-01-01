@@ -1,8 +1,7 @@
-import Link from "next/link";
+import Link from "./link";
 import { getViewer } from "@/server/auth";
-import { favoriteIds, getCategories, getThemes, listContents, printableTags, type Category, type Filters } from "@/server/contents";
+import { dolular, favoriteIds, getCategories, getThemes, listContents, printableTags, type Category, type Filters } from "@/server/contents";
 import { BOYAMA_TURU } from "@/content/boyama";
-import { boyamaVar } from "@/server/boyama";
 import { MATERIAL_TYPES, PRINTABLE, SKILL_AREAS } from "@/content/types";
 import { AGES, cx } from "@/lib/utils";
 import { SlidersHorizontal } from "lucide-react";
@@ -34,7 +33,7 @@ export async function Explore({ base, sp, fixed = {}, cat, atolye }: { base: str
         <details className="mt-3" open={active > 0}><summary className="inline-flex items-center gap-2 rounded-lg py-1.5 font-extrabold text-soft hover:text-nar"><SlidersHorizontal size={18} />Filtreler{active > 0 && ` (${active})`}</summary>
           <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{filters}</div><div className="mt-4 flex gap-2"><button className="btn btn-1 btn-s">Uygula</button><Link href={base} className="btn btn-3 btn-s">Temizle</Link></div></details>
       </form>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 font-bold"><p className="text-soft" role="status">{total} içerik{ayri && (await boyamaVar()) && <>, ayrıca <Link href="/boyama" className="text-nar hover:underline">boyama sayfaları</Link></>}</p><Link href="/panel/maarif" className="text-nar hover:underline">Öğrenme çıktısına göre ara</Link></div>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 font-bold"><p className="text-soft" role="status">{total} içerik{ayri && (await dolular()).boyama && <>, ayrıca <Link href="/boyama" className="text-nar hover:underline">boyama sayfaları</Link></>}</p><Link href="/panel/maarif" className="text-nar hover:underline">Öğrenme çıktısına göre ara</Link></div>
       {items.length ? <Grid items={items} favs={favs} signedIn={!!v} /> : <Empty minik="buyutec" title="Bu aramaya uygun içerik bulamadık" desc="Daha kısa bir sözcük deneyin veya filtrelerden birini kaldırın."><Link href={base} className="btn btn-1">Aramayı temizle</Link></Empty>}
       {pages > 1 && <nav aria-label="Sayfalar" className="mt-8 flex justify-center gap-2">{page > 1 && <Link className="btn btn-2" rel="prev" href={href(page - 1)}>Önceki</Link>}<span className="self-center px-3 font-bold text-soft">{page} / {pages}</span>{page < pages && <Link className="btn btn-2" rel="next" href={href(page + 1)}>Sonraki</Link>}</nav>}
     </>

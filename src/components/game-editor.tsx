@@ -3,13 +3,14 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, Check, Image as ImageIcon, Plus, Trash2, Volume2, X } from "lucide-react";
 import { createGame, uploadGameFile } from "@/server/actions/games";
-import { CUSTOM_KINDS, emptyTur, hasPic, picName, problems, type CustomData, type CustomItem, type CustomKind, type CustomPic, type CustomTur } from "@/games/custom";
+import { CUSTOM_KINDS, emptyTur, hasPic, picName, problems, type CustomKind } from "@/games/custom";
+import type { CustomData, CustomItem, CustomPic, CustomTur } from "@/games/custom-sema";
 import { gameFile, GamePlayer, PicView } from "@/games/player";
 import { AGES, cx, type Result } from "@/lib/utils";
 import { ConfirmButton, Modal, useAction } from "./client";
 import { ArtPicker } from "./art-picker";
 import { PlanMaarifPanel } from "./plan-maarif";
-import { ArtSvg } from "./ui";
+import { ArtSvg } from "./art-svg";
 import { EditorBar, useAutosave } from "./work";
 
 const uid = () => crypto.randomUUID();

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { Palette } from "lucide-react";
 import { HubNav, TypeTiles } from "@/components/atolye";
 import { Explore, type SP } from "@/components/explore";

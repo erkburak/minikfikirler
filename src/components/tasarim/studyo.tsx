@@ -1,6 +1,6 @@
 "use client";
 import { memo, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, Copy, Download, FilePlus2, HelpCircle, ImageDown, ImagePlus, Images, Layers, LayoutTemplate, Loader2, Lock, Maximize, Minus, PaintBucket, PanelLeftClose, PanelLeftOpen, Plus, Puzzle, Redo2, Shapes, Trash2, Type, Undo2, X } from "lucide-react";
 import { deleteImage } from "@/server/actions/work";
 import { visualUrl } from "@/lib/activity";

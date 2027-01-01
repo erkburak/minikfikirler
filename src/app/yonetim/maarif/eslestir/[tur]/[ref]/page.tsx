@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { CarryButton, MappingEditor } from "@/components/maarif-admin";
 import { Empty, PageHead } from "@/components/ui";

@@ -1,5 +1,5 @@
-import Link from "next/link";
-import { AssetGrid, LibraryDraw } from "@/components/draw-tools";
+import Link from "@/components/link";
+import { AssetGrid, LibraryDraw } from "@/components/draw-admin";
 import { AssetUpload, SOURCE_TYPES, SourceButton, type Asset, type Source } from "@/components/studio-admin";
 import { Badge, PageHead } from "@/components/ui";
 import { cx, fold } from "@/lib/utils";

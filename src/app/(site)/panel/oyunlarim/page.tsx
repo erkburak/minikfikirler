@@ -1,6 +1,7 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { NewGame } from "@/components/game-editor";
-import { ArtSvg, PageHead, PremiumKutu } from "@/components/ui";
+import { ArtSvg, PremiumKutu } from "@/components/art-svg";
+import { PageHead } from "@/components/ui";
 import { RowActions } from "@/components/work";
 import { CUSTOM_KINDS, type CustomKind } from "@/games/custom";
 import { AGES, fmtDate } from "@/lib/utils";

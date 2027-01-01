@@ -1,10 +1,11 @@
 "use server";
 import { z } from "zod";
-import { ACT_CATEGORIES, AGE_KEYS, dataSchema, emptyData, missingImages, formKey, formSchema, imageKey, type ActData, type ActForm } from "@/lib/activity";
+import { ACT_CATEGORIES, AGE_KEYS, emptyData, missingImages, formKey, imageKey } from "@/lib/activity";
+import { dataSchema, formSchema, type ActData, type ActForm } from "@/lib/activity-sema";
 import type { Quality } from "@/lib/activity-check";
 import { checkNotes } from "@/lib/ai-check";
 import { AREAS } from "@/lib/maarif";
-import { storySchema } from "@/lib/stories";
+import { storySchema } from "@/lib/story-sema";
 import { AGES, fold, type Result } from "@/lib/utils";
 import { sheetProblems } from "@/scene/activity-sheets";
 import { designSchemas, designScene, type DesignKind } from "@/scene/schema";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { Grid } from "@/components/content";
 import { Empty, PageHead } from "@/components/ui";
 import { GameGrid } from "@/components/games";

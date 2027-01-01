@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { Minik } from "@/components/minik";
 import { PageHead } from "@/components/ui";
 import { MASAL_TURU } from "@/content/masal";

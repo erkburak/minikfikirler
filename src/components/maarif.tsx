@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "./link";
 import { ITEM_KINDS, KINDS, pdfPage } from "@/lib/maarif";
 import type { Approved, Version } from "@/server/maarif";
 import { AGES, fmtDate } from "@/lib/utils";

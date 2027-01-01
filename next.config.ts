@@ -28,7 +28,8 @@ const nextConfig: NextConfig = {
       { key: "Content-Security-Policy", value: csp }, { key: "X-Content-Type-Options", value: "nosniff" },
       { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" }, { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
     ] }, // Yalnızca yönetim, oyun sözünü kendi sesiyle kaydedebilir; tarayıcı yine de izin sorar.
-    { source: "/yonetim/:yol*", headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=()" }] }, { source: "/oyun-ekran/(.*)", headers: [{ key: "Cache-Control", value: "public, max-age=86400, s-maxage=604800, stale-while-revalidate=2592000" }] }, { source: "/arka-plan/(.*)", headers: [{ key: "Content-Security-Policy", value: kutu }, { key: "Cache-Control", value: "public, max-age=604800" }, { key: "X-Robots-Tag", value: "noindex" }] }];
+    { source: "/yonetim/:yol*", headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=()" }] }, // Sitenin kendi resimleri: tarayıcı bir gün hiç sormaz, sonra eskisini gösterip arkadan yeniler.
+    { source: "/:klasor(oyun-ekran|minik|temalar|atolye|boyama|masal|evrak|tasarim|paylasim)/:dosya(.+\\.(?:webp|jpg|png))", headers: [{ key: "Cache-Control", value: "public, max-age=86400, s-maxage=604800, stale-while-revalidate=2592000" }] }, { source: "/logo.png", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=2592000" }] }, { source: "/arka-plan/(.*)", headers: [{ key: "Content-Security-Policy", value: kutu }, { key: "Cache-Control", value: "public, max-age=604800" }, { key: "X-Robots-Tag", value: "noindex" }] }];
   },
 };
 export default nextConfig;

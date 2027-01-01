@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { MasalMasasi, MasalYayinButonu, type SayfaSesi } from "@/components/masal-admin";
 import { Badge, PageHead } from "@/components/ui";

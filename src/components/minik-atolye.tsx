@@ -1,5 +1,5 @@
 /* eslint-disable @next/next/no-img-element */
-import Link from "next/link";
+import Link from "./link";
 import { Clock, FileStack, Lock, Pencil } from "lucide-react";
 import { kitAdimi, kitBul, kitResmi, yaslaraAyir, type Kit } from "@/content/minik-atolye";
 import type { ContentBody } from "@/content/types";

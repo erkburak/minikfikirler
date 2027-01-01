@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "./link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { Clock, Download, Lock, Maximize, Pencil, Printer } from "lucide-react";
 import { AddToPlan, FavButton } from "@/components/content-client";

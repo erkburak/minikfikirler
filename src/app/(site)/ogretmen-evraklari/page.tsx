@@ -1,5 +1,5 @@
 /* eslint-disable @next/next/no-img-element */
-import Link from "next/link";
+import Link from "@/components/link";
 import { ArrowRight } from "lucide-react";
 import { Crumbs, JsonLd } from "@/components/ui";
 import { DOSYALAR, DOSYA_KODLARI, dosyaKartlari, EVRAKLAR, siradakiler } from "@/content/evrak";

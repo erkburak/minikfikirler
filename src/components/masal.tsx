@@ -1,5 +1,5 @@
 /* eslint-disable @next/next/no-img-element */
-import Link from "next/link";
+import Link from "./link";
 import { Clock, Download, Lock, Printer, Quote } from "lucide-react";
 import { TUR_ADI, masalKapagi } from "@/content/masal";
 import type { ContentBody } from "@/content/types";

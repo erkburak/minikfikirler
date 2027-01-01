@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Play, Volume2 } from "lucide-react";
-import { ArtSvg } from "@/components/ui";
+import { ArtSvg } from "@/components/art-svg";
 import { cx } from "@/lib/utils";
 import { ART } from "@/scene/art";
 import { type Pic, type Round, ZIL_RENK } from "./engine";

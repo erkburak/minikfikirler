@@ -1,12 +1,13 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, ExternalLink, Gamepad2, Lock, Pencil, Plus, Printer, Search } from "lucide-react";
 import { planSecenekleri, type Secenek } from "@/server/actions/plan";
-import { ALANLAR, itemKind, itemParts, isAlan, type ItemKind, type PlanItem } from "@/lib/plans";
+import { ALANLAR, itemKind, itemParts, isAlan, type ItemKind } from "@/lib/plans";
+import type { PlanItem } from "@/lib/plan-sema";
 import { cx, fold } from "@/lib/utils";
 import { Modal } from "../client";
-import { ArtSvg } from "../ui";
+import { ArtSvg } from "../art-svg";
 
 /** Seçim ekranlarında kullanılan tema özeti */
 export type TemaOzet = { slug: string; ad: string; ozet: string; kapak: string | null; renk: string; art: string; /** Hazır sayfaların resimleri var mı? */ onizleme: boolean };
@@ -41,7 +42,7 @@ export const AlanEtiketi = ({ alan }: { alan?: string }) => (isAlan(alan) ? <spa
 export function AcBaglantisi({ x, className, kisa }: { x: PlanItem; className?: string; kisa?: boolean }) {
   const u = satirBaglantisi(x), k = itemKind(x), ad = itemParts(x.text)[0]; if (!u) return null; const I = k === "sayfa" ? Printer : k === "oyun" ? Gamepad2 : ExternalLink;
   const ic = <><I size={16} aria-hidden />{!kisa && SATIR_ACMA[k]}</>, o = { className: cx("btn btn-s", className ?? "btn-2"), target: "_blank", "aria-label": `${ad}: ${SATIR_ACMA[k].toLocaleLowerCase("tr")}`, title: SATIR_ACMA[k] };
-  return k === "sayfa" ? <a href={u} rel="noopener" {...o}>{ic}</a> : <Link href={u} prefetch={false} {...o}>{ic}</Link>;
+  return k === "sayfa" ? <a href={u} rel="noopener" {...o}>{ic}</a> : <Link href={u} {...o}>{ic}</Link>;
 }
 
 /** Konu seçimi: tema kapakları ve öğretmenin kendi konusu */

@@ -3,7 +3,8 @@ import { z } from "zod";
 import { db, must, trError } from "../supabase";
 import { activeViewer } from "../auth";
 import { getContentById, getDetails, getThemes } from "../contents";
-import { AREA_TO_FIELD, DAILY, emptyPlan, isAlan, readPlan, type DailyKey, type PlanRow } from "@/lib/plans";
+import { AREA_TO_FIELD, DAILY, isAlan, type DailyKey, type PlanRow } from "@/lib/plans";
+import { emptyPlan, readPlan } from "@/lib/plan-sema";
 import { mondayOf, today, type Result } from "@/lib/utils";
 import { icerikParcasi, malzemeMetni } from "../plan-uret";
 

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import fontkit from "@pdf-lib/fontkit";
 import sharp from "sharp";
 import { elementPaths, yaziParcalari } from "../src/scene/draw.ts";
+import { takvimParcalari } from "../src/scene/takvim.ts";
 import { cerceveYollari, desenYollari, katmanlar, sekilYolu } from "../src/scene/sekiller.ts";
 import { YAZILAR } from "../src/scene/yazilar.ts";
 
@@ -32,7 +33,7 @@ const yazi = (e) => { const f = font(e), l = yaziParcalari(e), renk = e.color ??
   return (e.golge ? `<g fill="${e.golge}">${ciz(e.size * 0.05, e.size * 0.055)}</g>` : "") + (e.kontur ? hat(e.kontur, e.size * 0.2) : "") + (e.nokta ? hat(renk, e.size * 0.028, e.size * 0.03) : `<g fill="${renk}">${ciz()}</g>`); };
 let no = 0;
 export async function oge(e) {
-  let ic; if (e.t === "text") ic = yazi(e); else if (e.t === "cizim") {
+  let ic; if (e.t === "text") ic = yazi(e); else if (e.t === "takvim") ic = (await Promise.all(takvimParcalari(e).map(oge))).join(""); else if (e.t === "cizim") {
     const id = `k${++no}`, im = `<image href="${await resim(e)}" width="${e.w}" height="${e.h}" preserveAspectRatio="${{ sol: "xMinYMid", sag: "xMaxYMid", ust: "xMidYMin", alt: "xMidYMax" }[e.odak] ?? "xMidYMid"} ${(e.doldur || e.maske) && !e.sigsin ? "slice" : "meet"}"${e.flip ? ` transform="translate(${e.w} 0) scale(-1 1)"` : ""}/>`;
     ic = e.maske || e.doldur ? `<clipPath id="${id}"><path d="${e.maske ? sekilYolu(e.maske, e.w, e.h) : `M0 0H${e.w}V${e.h}H0Z`}"/></clipPath><g clip-path="url(#${id})">${im}</g>` : im;
   } else ic = yollar(elementPaths(e));

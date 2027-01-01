@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { Explore, type SP } from "@/components/explore";
 import { Crumbs, PageHead } from "@/components/ui";
 import { sayfaSeo } from "@/lib/seo";

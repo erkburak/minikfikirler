@@ -1,14 +1,11 @@
-import Link from "next/link";
+import Link from "./link";
 import type { ReactNode } from "react";
 import { CalendarDays, Compass, FolderOpen, Gamepad2, Home, Palette, Search } from "lucide-react";
 import { getViewer } from "@/server/auth";
 import { getSettings } from "@/server/system";
 import { db } from "@/server/supabase";
-import { boyamaVar } from "@/server/boyama";
-import { atolyeSetleri, coverUrl } from "@/server/contents";
-import { listGames } from "@/server/games";
-import { masallar } from "@/server/masal";
-import { ING_KAT, ING_YOL } from "@/content/ingilizce";
+import { coverUrl, dolular } from "@/server/contents";
+import { ING_YOL } from "@/content/ingilizce";
 import { waHref } from "@/lib/utils";
 import { IzSayfa } from "./iz-sayfa";
 import { NavLinks, Notices, ProfileMenu, WhatsApp, type Notice } from "./nav";
@@ -24,7 +21,7 @@ export async function Logo({ href = "/" }: { href?: string }) {
   );
 }
 export async function Shell({ children }: { children: ReactNode }) {
-  const [v, st, setler, masal, boyama, ing] = await Promise.all([getViewer(), getSettings(), atolyeSetleri(), masallar(), boyamaVar(), listGames({ kategori: ING_KAT })]);
+  const [v, st, { boyama, atolye, masal, ingilizce }] = await Promise.all([getViewer(), getSettings(), dolular()]);
   let unread = 0, notices: Notice[] = [];
   if (v) { const s = await db(), [a, b] = await Promise.all([s.from("notifications").select("id", { count: "exact" }).is("read_at", null).limit(1), s.from("notifications").select("id,title,body,link,read_at,created_at").order("created_at", { ascending: false }).limit(20)]); unread = a.count ?? 0; notices = b.data ?? []; }
   const wa = waHref(st.site.whatsapp);
@@ -50,7 +47,7 @@ export async function Shell({ children }: { children: ReactNode }) {
       <footer className="mt-16 border-t border-line bg-card pb-24 lg:pb-0">
         <div className="wrap grid gap-8 py-10 text-sm sm:grid-cols-2 lg:grid-cols-5">
           <div><p className="font-extrabold">{st.site.ad}</p><p className="mt-2 text-soft">{st.site.aciklama}</p></div>
-          {[["Merkezler", [["Okul öncesi etkinlikleri", "/etkinlikler"], ...(boyama ? [["Boyama sayfaları", "/boyama"]] : []), ...(setler.length ? [["Minik Atölye: sanat kalıpları", "/minik-atolye"]] : []), ...(masal.length ? [["Okul öncesi masallar", "/masallar"]] : []), ["Uzman onaylı etkinlikler", "/okul-oncesi-etkinlikleri"], ["Eğitim planları", "/planlar"], ["Akıllı Tahta Merkezi", "/akilli-tahta"], ...(ing.length ? [["Okul öncesi İngilizce oyunlar", ING_YOL]] : []), ["Kavram ve Dikkat Laboratuvarı", "/kavram-ve-dikkat"], ["Sınıf Panosu", "/sinif-panosu"], ["Yazdırılabilir Materyaller", "/yazdirilabilir-materyaller"], ["Temalar", "/temalar"], ["Öğretmen evrakları", "/ogretmen-evraklari"]]], ["Çok arananlar", [["3-4 yaş etkinlikleri", "/etkinlikler/3-4-yas"], ["4-5 yaş etkinlikleri", "/etkinlikler/4-5-yas"], ["5-6 yaş etkinlikleri", "/etkinlikler/5-6-yas"], ["Boyama sayfaları", boyama ? "/boyama" : "/etkinlikler/boyama"], ["Çizgi çalışması", "/etkinlikler/cizgi-calismalari"], ["Günlük plan örnekleri", "/planlar/gunluk-egitim-plani"], ["Sanat etkinlikleri", "/etkinlikler/sanat-ve-el-isi"], ["Kavram kartları", "/yazdirilabilir-materyaller/kavram-kartlari"], ["Belirli gün ve haftalar", "/etkinlikler/ozel-gunler"]]], ["Hakkında", [["Üyelik ve fiyat", "/fiyatlandirma"], ["Maarif Modeli yaklaşımımız", "/maarif-modeli-yaklasimi"], ["Lisans koşulları", "/lisans"], ["Kullanım koşulları", "/kullanim-kosullari"], ["Gizlilik", "/gizlilik"]]]].map(([t, ls]) => (
+          {[["Merkezler", [["Okul öncesi etkinlikleri", "/etkinlikler"], ...(boyama ? [["Boyama sayfaları", "/boyama"]] : []), ...(atolye ? [["Minik Atölye: sanat kalıpları", "/minik-atolye"]] : []), ...(masal ? [["Okul öncesi masallar", "/masallar"]] : []), ["Uzman onaylı etkinlikler", "/okul-oncesi-etkinlikleri"], ["Eğitim planları", "/planlar"], ["Akıllı Tahta Merkezi", "/akilli-tahta"], ...(ingilizce ? [["Okul öncesi İngilizce oyunlar", ING_YOL]] : []), ["Kavram ve Dikkat Laboratuvarı", "/kavram-ve-dikkat"], ["Sınıf Panosu", "/sinif-panosu"], ["Yazdırılabilir Materyaller", "/yazdirilabilir-materyaller"], ["Temalar", "/temalar"], ["Öğretmen evrakları", "/ogretmen-evraklari"]]], ["Çok arananlar", [["3-4 yaş etkinlikleri", "/etkinlikler/3-4-yas"], ["4-5 yaş etkinlikleri", "/etkinlikler/4-5-yas"], ["5-6 yaş etkinlikleri", "/etkinlikler/5-6-yas"], ["Boyama sayfaları", boyama ? "/boyama" : "/etkinlikler/boyama"], ["Çizgi çalışması", "/etkinlikler/cizgi-calismalari"], ["Günlük plan örnekleri", "/planlar/gunluk-egitim-plani"], ["Sanat etkinlikleri", "/etkinlikler/sanat-ve-el-isi"], ["Kavram kartları", "/yazdirilabilir-materyaller/kavram-kartlari"], ["Belirli gün ve haftalar", "/etkinlikler/ozel-gunler"]]], ["Hakkında", [["Üyelik ve fiyat", "/fiyatlandirma"], ["Maarif Modeli yaklaşımımız", "/maarif-modeli-yaklasimi"], ["Lisans koşulları", "/lisans"], ["Kullanım koşulları", "/kullanim-kosullari"], ["Gizlilik", "/gizlilik"]]]].map(([t, ls]) => (
             <nav key={t as string} aria-label={t as string}><p className="font-extrabold">{t as string}</p><ul className="mt-2 space-y-1.5">{(ls as string[][]).map(([n, h]) => <li key={h}><Link href={h} className="text-soft hover:text-nar">{n}</Link></li>)}</ul></nav>))}
           <div className="text-soft"><p>Bağımsız bir eğitim materyali hizmetidir. Millî Eğitim Bakanlığı ile bağlantısı veya Bakanlık onayı yoktur.</p>{wa && <p className="mt-2"><a href={wa} target="_blank" rel="noopener noreferrer" className="font-bold text-ink hover:text-nar">WhatsApp destek</a></p>}{st.site.iletisim && <p className="mt-2"><a href={`mailto:${st.site.iletisim}`} className="hover:text-nar">{st.site.iletisim}</a></p>}{soc.length > 0 && <p className="mt-2 flex gap-3">{soc.map(([n, u]) => <a key={n} href={u} rel="noopener noreferrer" target="_blank" className="hover:text-nar">{n}</a>)}</p>}</div>
         </div>

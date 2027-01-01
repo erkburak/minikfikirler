@@ -1,7 +1,7 @@
 import { listGames } from "@/server/games";
 import { UCRETSIZ_CIZIM } from "@/scene/cizimler";
 import { TEMA_SAYFALARI } from "@/scene/tema-seti";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Check } from "lucide-react";
 import { PageHead } from "@/components/ui";
 import { sayfaSeo } from "@/lib/seo";

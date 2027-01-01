@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { AiIdeas } from "@/components/ai-tools";
 import { Grid } from "@/components/content";
 import { outcomeHref, VersionNote } from "@/components/maarif";
-import { ArtSvg } from "@/components/ui";
+import { ArtSvg } from "@/components/art-svg";
 import { CreateButton } from "@/components/work";
 import { gameHref } from "@/games/href";
 import { everyGame } from "@/server/games";
