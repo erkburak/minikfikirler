@@ -13,8 +13,8 @@ export function cizimUrl(key: string, o: { golge?: boolean; /** Boyama sayfası:
   const q = [o.golge && "g=1", o.cizgi && "c=1", o.renk && `r=${o.renk.replace("#", "").toLowerCase()}`, o.yedek && o.yedek !== key && `y=${o.yedek}`].filter(Boolean).join("&"); return `${KOK}/cizim/${key}${q && `?${q}`}`;
 }
 export const sesUrl = (metin: string) => `${KOK}/ses/${ozet(metin)}`;
-/** ElevenLabs'te bir sözün harcadığı harf; sözler arasındaki boşluk da sayılır. */
-export const harfSay = (metin: string) => yalin(metin).length + 2, EFEKT_HARF = 80;
+/** ElevenLabs'te bir sözün harcadığı harf */
+export const harfSay = (metin: string) => yalin(metin).length, EFEKT_HARF = 80;
 export const efektUrl = (art: string) => `${KOK}/ses/efekt-${art}`;
 
 /** Hikâye ve günlük yaşam adımlarının sahneleri: adım metni → çizim anahtarı. */

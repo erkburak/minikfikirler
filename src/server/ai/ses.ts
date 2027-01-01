@@ -60,16 +60,6 @@ export const SESLENDIRME: Record<string, Saglayici> = {
 export async function efektUret(key: string, tarif: string): Promise<Okuma> {
   const r = await istek(`${ELEVEN()}/v1/sound-generation?output_format=pcm_24000`, { method: "POST", headers: { "content-type": "application/json", "xi-api-key": key }, body: JSON.stringify({ text: tarif, duration_seconds: 2, prompt_influence: 0.6, model_id: "eleven_text_to_sound_v3" }) }); return { pcm: tekKanal(pcmOku(Buffer.from(await r.arrayBuffer())), 2), usd: (2 / 60) * 0.12 };
 }
-const elevenGonder = (key: string, ses: string, yol: string, govde: object) => istek(`${ELEVEN()}/v1/text-to-speech/${encodeURIComponent(ses)}${yol}?output_format=pcm_24000`, { method: "POST", headers: { "content-type": "application/json", "xi-api-key": key }, body: JSON.stringify(govde) }, 120_000);
-type Hizalama = { characters?: string[]; character_start_times_seconds?: number[]; character_end_times_seconds?: number[] };
-/** ElevenLabs'te aynı dildeki birkaç kısa sözü tek istekte okutur ve hizalama bilgisiyle ayırır: ton tutarlı olur, tek sözcükler aceleye gelmez.
- *  Söz, iki yanındaki duraktan kesilir; durak yoksa ya da süresi beklenenden çok farklıysa yerinde null döner. */
-export async function elevenSozler(i: { key: string; model: string; ses: string; dil: "tr" | "en"; sozler: string[] }): Promise<{ parca: (Int16Array | null)[]; usd: number }> {
-  const ara = "\n\n", metin = i.sozler.join(ara), r = await elevenGonder(i.key, i.ses, "/with-timestamps", { text: metin, model_id: i.model, ...(i.model === "eleven_multilingual_v2" ? {} : { language_code: i.dil }), voice_settings: { stability: 0.5, similarity_boost: 0.8, ...(/v3|v4/.test(i.model) ? {} : { style: 0.25, speed: 0.92 }) } });
-  const j = (await r.json()) as { audio_base64?: string; alignment?: Hizalama }; if (!j.audio_base64) throw new AiError("Ses yanıtı okunamadı"); const p = pcmOku(Buffer.from(j.audio_base64, "base64")), usd = (metin.length / 1000) * (E_FIYAT[i.model] ?? 0.08);
-  const h = j.alignment?.characters, z = j.alignment?.character_start_times_seconds, sonu = j.alignment?.character_end_times_seconds; if (!h || !z || !sonu || h.length !== z.length || h.length !== sonu.length || h.join("") !== metin) return { parca: sozlereBol(p, i.sozler.map(okumaSuresi)), usd };
-  const yer: number[] = []; let n = 0; h.forEach((c, q) => { for (let k = 0; k < c.length; k++) yer[n++] = q; }); return { parca: hizadanBol(p, i.sozler.map((s, k) => { const b = i.sozler.slice(0, k).reduce((t, x) => t + x.length + ara.length, 0); return [z[yer[b]], sonu[yer[b + s.length - 1]]]; }), i.sozler.map(okumaSuresi)), usd };
-}
 // ───── Masallar ─────
 export const MASAL_TARZ = { sakin: { ad: "Sakin", not: "Yavaş ve yumuşak; uyku ve dinlenme saatine de uyar", stability: 0.65, style: 0.15, speed: 0.88 }, canli: { ad: "Canlı", not: "Daha duygulu ve hareketli", stability: 0.4, style: 0.4, speed: 0.94 } } as const;
 export type MasalTarz = keyof typeof MASAL_TARZ;
@@ -78,7 +68,7 @@ export type MasalTarz = keyof typeof MASAL_TARZ;
 export async function masalOku(i: { key: string; model: string; ses: string; tarz: MasalTarz; cumle: string[]; onceki?: string; sonraki?: string }): Promise<{ pcm: Int16Array; isaret: number[]; usd: number }> {
   const metin = i.cumle.join(" "), t = MASAL_TARZ[i.tarz], yeni = /v3|v4/.test(i.model), temel = { text: metin, model_id: i.model, voice_settings: yeni ? { stability: t.stability > 0.5 ? 1 : 0.5, similarity_boost: 0.8 } : { stability: t.stability, similarity_boost: 0.8, style: t.style, speed: t.speed } };
   const ek = { ...(i.model === "eleven_multilingual_v2" ? {} : { language_code: "tr" }), ...(yeni ? {} : { previous_text: i.onceki?.slice(-300) || undefined, next_text: i.sonraki?.slice(0, 300) || undefined }) };
-  const gonder = (yol: string, govde: object) => elevenGonder(i.key, i.ses, yol, govde);
+  const gonder = (yol: string, govde: object) => istek(`${ELEVEN()}/v1/text-to-speech/${encodeURIComponent(i.ses)}${yol}?output_format=pcm_24000`, { method: "POST", headers: { "content-type": "application/json", "xi-api-key": i.key }, body: JSON.stringify(govde) }, 120_000);
   const desteksiz = (e: unknown) => e instanceof AiError && /^HTTP (400|404|422)/.test(e.message) && !/voice|quota|credit/i.test(e.message); let ham: Int16Array, bas: number[] | null = null;
   try {
     let r: Response; try { r = await gonder("/with-timestamps", { ...temel, ...ek }); } catch (e) { if (!desteksiz(e)) throw e; r = await gonder("/with-timestamps", temel); }
@@ -144,10 +134,4 @@ export function sozlereDagit(l: [number, number][], sure: number[]): ([number, n
 }
 /** Tek kayıtta okunan sözleri böler; güvenle ayrılamayan sözün yerinde null döner. */
 export function sozlereBol(p: Int16Array, sure: number[]): (Int16Array | null)[] { return sozlereDagit(konusmalar(p, 7), sure).map((x) => x && kes(p, x[0], x[1])); }
-/** Hizalamadaki [baş, son) anlarına (saniye) göre böler; kesim, iki sözün arasındaki en sessiz yere kaydırılır. */
-export function hizadanBol(p: Int16Array, an: [number, number][], sure: number[]): (Int16Array | null)[] {
-  const e = guc(p), esik = Math.max(Math.max(...e, 1) * 0.06, 70), F = ENERJI / HZ;
-  const kesim = an.slice(1).map(([bas], k) => { const a = Math.max(0, Math.floor((an[k][1] - 0.2) / F)), b = Math.min(e.length - 1, Math.ceil((bas + 0.12) / F)); let en = -1, boy = 0; for (let q = a, sus = 0; q <= b; q++) { sus = e[q] < esik ? sus + 1 : 0; if (sus > boy) { boy = sus; en = q - (sus >> 1); } } return boy >= 3 ? en : -1; });
-  return an.map((_, k) => { const a = k ? kesim[k - 1] : 0, b = k < an.length - 1 ? kesim[k] : e.length; if (a < 0 || b < 0 || b - a < 5) return null; const s = p.slice(a * ENERJI, b * ENERJI), dolu = guc(s).filter((x) => x >= esik).length * F; return dolu > sure[k] * 0.25 && dolu < sure[k] * 3 ? s : null; });
-}
 export function mp3(p: Int16Array): { bytes: Buffer; ms: number } { const enc = new Mp3Encoder(1, HZ, 64), l: Buffer[] = []; for (let i = 0; i < p.length; i += 1152) l.push(Buffer.from(enc.encodeBuffer(p.subarray(i, i + 1152)))); l.push(Buffer.from(enc.flush())); return { bytes: Buffer.concat(l), ms: Math.round((p.length / HZ) * 1000) }; }
