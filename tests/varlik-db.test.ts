@@ -10,7 +10,7 @@ describe("oyun varlıkları", () => {
     for (const u of [null, A, ED]) { await expect(ekle(u, "elma", 1)).rejects.toThrow(); await expect(q(u, "insert into game_assets (kind,key,path) values ('cizim','elma',$1)", [`cizim/elma/${U(2)}.webp`])).rejects.toThrow(); await expect(q(u, "select game_assets_publish('{}','cizim')")).rejects.toThrow(); }
     const id = await ekle(ADM, "elma", 3); for (const u of [A, ED]) { expect(await q(u, "update game_assets set status='yayinda' where id=$1 returning id", [id])).toEqual([]); expect(await q(u, "delete from game_assets where id=$1 returning id", [id])).toEqual([]); expect((await q(u, "select game_assets_spent() n"))[0].n).toBeNull(); }
     for (const u of [null, A]) await expect(q(u, "select created_by from game_assets")).rejects.toThrow(/permission denied/);
-    await db.query("insert into ai_usage_logs (user_id,feature,provider,model,cost_usd,status) values ($1,'oyun-ses','gemini','m',0.5,'ok'),($1,'gorsel','gemini','m',9,'ok')", [ADM]); expect(Number((await q(ADM, "select game_assets_spent() n"))[0].n)).toBe(0.5);
+    await db.query("insert into ai_usage_logs (user_id,feature,provider,model,cost_usd,status) values ($1,'oyun-ses','gemini','m',0.5,'ok'),($1,'oyun-ses','elevenlabs','m',3,'ok'),($1,'gorsel','gemini','m',9,'ok')", [ADM]); expect(Number((await q(ADM, "select game_assets_spent() n"))[0].n)).toBe(0.5);
   });
   it("bekleyen çizim ve dosyası öğretmene görünmez; yayına alınınca eskisi arşive geçer, silinmez", async () => {
     const say = async (u: string | null) => [(await q(u, "select 1 from game_assets where key='armut'")).length, (await q(u, "select 1 from storage.objects where name like 'cizim/armut/%'")).length]; const bir = await ekle(ADM, "armut", 10);

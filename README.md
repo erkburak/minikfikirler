@@ -144,6 +144,7 @@ Resmî program `supabase/curriculum/okul-oncesi-2026.json` dosyasında, belge ad
 Akıllı tahta oyunlarındaki çizimler, sahneler ve seslendirmeler `/yonetim/oyun-varliklari` sayfasında üretilir. Üretilen parça yönetici yayına alana kadar yalnızca yönetimde görünür; eski hâli silinmez, arşive geçer. Yayında çizim yoksa elle çizilmiş yedeği, yayında ses yoksa cihazın Türkçe sesi kullanılır.
 
 - Çizim için **Yapay zekâ** sayfasındaki çizim modeli, ses için Gemini veya aynı sayfadan anahtarı girilen ElevenLabs kullanılır. Toplam harcama, sayfadaki bütçeye yaklaşınca üretim durur.
+- ElevenLabs üyelikteki harfle çalışır; TL bütçesine yazılmaz. Sözler 12'şerli okutulup hizalama bilgisiyle ayrılır (`elevenSozler`). Hesapta 2.000 harf kalınca üretim durur. Hayvan ve araç sesleri ayrı düğmeyle üretilir. Denemek için `node scripts/sahte-elevenlabs.mjs` ve `ELEVENLABS_BASE_URL`.
 - Oyunlardaki cümleler değişirse `npm run soz:liste` ile `src/games/sozler.json` yenilenir; panel eksik sesleri gösterir.
 - Para harcamadan denemek için `node scripts/sahte-gemini.mjs` çalıştırılır ve yerel sunucu `GEMINI_BASE_URL=http://127.0.0.1:54401` ile açılır.
 

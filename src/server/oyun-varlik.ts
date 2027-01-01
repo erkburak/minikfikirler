@@ -3,9 +3,9 @@ import { cache } from "react";
 import { ART } from "@/scene/art";
 import kayit from "@/games/sozler.json";
 import { SOZLUK } from "@/games/ingilizce";
-import { ANLATALIM, BASKA, BIR_DAHA, BITIS, DINLEYIN, en, evet, ingilizceMi, okunus, OVGU, OVGU_HAREKET, ozet, SAYALIM, SAYILAR, SELAM, SIRA_SIZDE, TEKRAR, type Okunuslar } from "@/games/varlik";
+import { ANLATALIM, BASKA, BIR_DAHA, BITIS, DINLEYIN, en, evet, harfSay, ingilizceMi, okunus, OVGU, OVGU_HAREKET, ozet, SAYALIM, SAYILAR, SELAM, SIRA_SIZDE, TEKRAR, type Okunuslar } from "@/games/varlik";
 import { providerKey } from "./ai/run";
-import { SESLENDIRME, type SesAyar } from "./ai/ses";
+import { elevenHesap, SESLENDIRME, type SesAyar } from "./ai/ses";
 import { CIZIMLER } from "./oyun-cizim";
 import { cizimListesi } from "@/scene/cizimler";
 import { anon, db, must, service } from "./supabase";
@@ -31,6 +31,6 @@ export const varliklar = cache(async (kind: Varlik["kind"]): Promise<Varlik[]> =
 export const cizimKatalogu = cache(async () => { const { data, error } = await anon().from("game_assets").select("key,title").eq("kind", "cizim").eq("status", "yayinda").order("key").limit(1000); if (error) console.error("[çizim kataloğu]", error.message); return cizimListesi((data ?? []) as { key: string; title: string }[]); });
 export async function harcanan() { const [{ data }, set] = await Promise.all([(await db()).rpc("game_assets_spent"), getSettings()]); return { usd: Number(data ?? 0), kur: set.ai_limitler.kur }; }
 export async function durum() {
-  const [c, s, h, ayar, okunuslar] = await Promise.all([varliklar("cizim"), varliklar("ses"), harcanan(), sesAyari(), okunusAyari()]), ck = new Set(c.map((x) => x.key)), sk = new Set(s.map((x) => x.key)), eksikSoz = [...SOZLER, ...SAYI_SESLERI].filter((x) => !sk.has(x.key)), P = SESLENDIRME[ayar.saglayici];
-  return { cizimler: c, sesler: s, eksikCizim: CIZIMLER.filter((x) => !ck.has(x.key)).map((x) => x.key), eksikSoz: eksikSoz.length, sesUsd: eksikSoz.reduce((t, x) => t + P.fiyat(ayar.model, x.metin.length), 0), ...h, ayar, okunuslar, /** Bir sözü okutmanın tahmini tutarı (TL): sabit ve harf başına */ okumaTl: [P.fiyat(ayar.model, 0) * h.kur, ((P.fiyat(ayar.model, 100) - P.fiyat(ayar.model, 0)) / 100) * h.kur] as [number, number] };
+  const [c, s, h, ayar, okunuslar] = await Promise.all([varliklar("cizim"), varliklar("ses"), harcanan(), sesAyari(), okunusAyari()]), ck = new Set(c.map((x) => x.key)), sk = new Set(s.map((x) => x.key)), eksikSoz = [...SOZLER, ...SAYI_SESLERI].filter((x) => !sk.has(x.key)), P = SESLENDIRME[ayar.saglayici], eleven = ayar.saglayici === "elevenlabs" ? await sesAnahtari("elevenlabs") : null, hesap = eleven ? await elevenHesap(eleven) : null;
+  return { cizimler: c, sesler: s, eksikCizim: CIZIMLER.filter((x) => !ck.has(x.key)).map((x) => x.key), eksikSoz: eksikSoz.length, /** ElevenLabs üyelikteki harfle çalışır, oyunların TL bütçesine yazılmaz */ harf: ayar.saglayici === "elevenlabs" ? { gerek: eksikSoz.reduce((t, x) => t + harfSay(x.metin), 0), kalan: hesap && Math.max(0, hesap.sinir - hesap.kullanilan), yenilenme: hesap?.yenilenme ?? null, efekt: EFEKTLER.filter((e) => !sk.has(e.key)).length } : null, sesUsd: eksikSoz.reduce((t, x) => t + P.fiyat(ayar.model, x.metin.length), 0), ...h, ayar, okunuslar, /** Bir sözü okutmanın tahmini tutarı (TL): sabit ve harf başına */ okumaTl: [P.fiyat(ayar.model, 0) * h.kur, ((P.fiyat(ayar.model, 100) - P.fiyat(ayar.model, 0)) / 100) * h.kur] as [number, number] };
 }

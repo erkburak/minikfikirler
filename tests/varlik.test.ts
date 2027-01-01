@@ -2,9 +2,9 @@ import sharp from "sharp";
 import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { COL } from "@/games/engine";
-import { gecer, okunusla, RENKLER, SAHNE, YAPBOZ, ZEMINLER } from "@/games/varlik";
+import { gecer, harfSay, okunusla, RENKLER, SAHNE, YAPBOZ, ZEMINLER } from "@/games/varlik";
 import { ART } from "@/scene/art";
-import { duzelt, gunlukSinir, mp3, okumaSuresi, sessizliktenBol, sozlereBol, sozlereDagit, SESLENDIRME } from "@/server/ai/ses";
+import { duzelt, elevenSozler, gunlukSinir, hizadanBol, mp3, okumaSuresi, sessizliktenBol, sozlereBol, sozlereDagit, SESLENDIRME } from "@/server/ai/ses";
 import { SOZLER } from "@/server/oyun-varlik";
 import { boya, CIZIMLER, cizimYonergesi, eksikIsler, golgele, ISLER, kenarSil, kes, type CizimIsi } from "@/server/oyun-cizim";
 
@@ -69,6 +69,18 @@ describe("ses kayıtları", () => {
       sozlereDagit(p, l.map(okumaSuresi)).forEach((x, n) => { hepsi++; if (!x) bos_++; else if (x[0] !== gercek[n][0] || x[1] !== gercek[n][1]) yanlis++; });
     }
     expect(yanlis / hepsi).toBeLessThan(0.002); expect(bos_ / hepsi).toBeLessThan(0.15);
+  });
+  it("hizalamayla bölünen sözler aradaki duraktan kesilir; durak yoksa ya da süre tutmuyorsa o söz boş kalır", () => {
+    const p = bir(bos(0.3), sin(0.6), bos(0.5), sin(1.2), bos(0.4), sin(0.7), bos(0.3)), sure = [0.8, 1.4, 0.8], sn = (x: Int16Array | null) => x && duzelt(x).length / HZ;
+    // Hizalama 80-120 ms kaymış olsa da söz bütündür
+    const l = hizadanBol(p, [[0.3, 1], [1.32, 2.5], [2.9, 3.7]], sure).map(sn); [0.6, 1.2, 0.7].forEach((x, i) => { expect(l[i]!).toBeGreaterThan(x); expect(l[i]!).toBeLessThan(x + 0.25); });
+    const bitisik = bir(bos(0.3), sin(1.8), bos(0.4), sin(0.7), bos(0.3)); expect(hizadanBol(bitisik, [[0.3, 0.9], [0.95, 2.1], [2.5, 3.2]], sure).map(Boolean)).toEqual([false, false, true]);
+    expect(hizadanBol(p, [[0.3, 0.9], [1.4, 2.6], [3, 3.7]], [0.8, 0.3, 0.8]).map(Boolean)).toEqual([true, false, true]);
+  });
+  it("ElevenLabs'te sözler tek istekte, kendi dilinde okunur ve ayrılır; harf doğru sayılır", async () => {
+    const once = globalThis.fetch, gelen: { url: string; g: { text: string; language_code?: string } }[] = [], soz = ["A cat!", "Where is the dog?", "Ten!"];
+    globalThis.fetch = (async (url: string, i: RequestInit) => { const g = JSON.parse(String(i.body)); gelen.push({ url, g }); const h = [...(g.text as string)], z = h.map((_, q) => 0.2 + q * 0.06 + (g.text.slice(0, q).match(/\n\n/g)?.length ?? 0) * 0.4), pcm = new Int16Array(Math.ceil((z.at(-1)! + 0.5) * HZ)); h.forEach((c, q) => { if (c !== "\n") pcm.set(sin(0.06), Math.round(z[q] * HZ)); }); return Response.json({ audio_base64: Buffer.from(pcm.buffer).toString("base64"), alignment: { characters: h, character_start_times_seconds: z, character_end_times_seconds: z.map((x) => x + 0.06) } }); }) as unknown as typeof fetch;
+    try { const r = await elevenSozler({ key: "k", model: "eleven_v4", ses: "v", dil: "en", sozler: soz }); expect(gelen).toHaveLength(1); expect(gelen[0].url).toContain("/with-timestamps"); expect(gelen[0].g).toMatchObject({ language_code: "en", text: soz.join("\n\n") }); r.parca.forEach((x, i) => { const s = duzelt(x!).length / HZ; expect(s).toBeGreaterThan(soz[i].length * 0.06 - 0.03); expect(s).toBeLessThan(soz[i].length * 0.06 + 0.25); }); expect(soz.reduce((t, s) => t + harfSay(`en|${s}`), 0) - 2).toBe(gelen[0].g.text.length); } finally { globalThis.fetch = once; }
   });
   it("günlük sınır hatası tanınır ve ne zaman yenileneceği okunur", () => { const m = (s: string) => `HTTP 429: Rate limit exceeded (limit: 100 requests per day on Tier 1). Please retry in ${s} or upgrade`; expect(gunlukSinir(m("3h32m32s"))).toBe("3 saat 32 dakika"); expect(gunlukSinir(m("12m4s"))).toBe("12 dakika"); expect(gunlukSinir(m("40s"))).toBe("birkaç saat"); expect(gunlukSinir("limit: 10 requests per minute. Please retry in 12s")).toBeNull(); });
   it("MP3 dosyası üretilir", () => { const m = mp3(sin(1)); expect(m.ms).toBe(1000); expect(m.bytes[0]).toBe(0xff); expect(m.bytes.length).toBeGreaterThan(6000); expect(m.bytes.length).toBeLessThan(11000); });
