@@ -13,7 +13,7 @@ export type Okuma = { pcm: Int16Array; usd: number };
 type Istek = { key: string; model: string; ses: string; tarz: string; metin: string; /** Sözün dili; belirtilmezse Türkçe */ dil?: "tr" | "en" };
 type Saglayici = { ad: string; gizli: string; modeller: SesModel[]; /** Tahmini maliyet, dolar */ fiyat: (model: string, harf: number, now?: Date) => number; sesler: (key: string) => Promise<Ses[]>; oku: (i: Istek) => Promise<Okuma> };
 
-async function istek(url: string, init: RequestInit, sure = 60_000): Promise<Response> {
+export async function istek(url: string, init: RequestInit, sure = 60_000): Promise<Response> {
   for (let i = 0; ; i++) {
     let r: Response; try { r = await fetch(url, { ...init, signal: AbortSignal.timeout(sure), cache: "no-store" }); } catch (e) { if (i < 2 && (e as Error).name !== "TimeoutError") { await new Promise((ok) => setTimeout(ok, 900 * 3 ** i)); continue; } throw new AiError((e as Error).name === "TimeoutError" ? "Yanıt süresi aşıldı" : "Sağlayıcıya ulaşılamadı"); }
     if (r.ok) return r; const j = await r.json().catch(() => ({})), d = j?.detail, m = String(j?.error?.message ?? (typeof d === "string" ? d : d?.message) ?? "bilinmeyen hata").slice(0, 220);
@@ -25,7 +25,7 @@ async function istek(url: string, init: RequestInit, sure = 60_000): Promise<Res
 const pcmOku = (b: Buffer): Int16Array => { let s = b; if (b.length > 44 && b.toString("latin1", 0, 4) === "RIFF") { let i = 12; while (i + 8 < b.length && b.toString("latin1", i, i + 4) !== "data") i += 8 + b.readUInt32LE(i + 4); s = b.subarray(i + 8); } const o = new Int16Array(s.length >> 1); for (let i = 0; i < o.length; i++) o[i] = s.readInt16LE(i * 2); return o; };
 /** ElevenLabs efekt ve müziği iki kanallı (sol, sağ, sol, sağ...) verebiliyor; istenen süreye göre çok uzun gelen kayıt iki kanallıdır, kanalların ortalaması alınır. */
 export const tekKanal = (p: Int16Array, sn: number): Int16Array => p.length < sn * HZ * 1.5 ? p : Int16Array.from({ length: p.length >> 1 }, (_, i) => Math.round((p[i * 2] + p[i * 2 + 1]) / 2));
-const ELEVEN = () => (process.env.ELEVENLABS_BASE_URL || "https://api.elevenlabs.io").replace(/\/$/, "");
+export const ELEVEN = () => (process.env.ELEVENLABS_BASE_URL || "https://api.elevenlabs.io").replace(/\/$/, "");
 /** Yanıtın neresinde olursa olsun ilk ses bloğunu bulur. */
 function sesBlogu(j: unknown): string | null { if (!j || typeof j !== "object") return null; const o = j as Record<string, unknown>; if (typeof o.data === "string" && o.data.length > 400 && (o.type === "audio" || /audio/.test(String(o.mime_type ?? o.mimeType ?? "")))) return o.data; for (const v of Object.values(o)) { const x = sesBlogu(v); if (x) return x; } return null; }
 /** [28.12.2026 fiyatı, 1.1.2027 sonrası], 1 milyon ses birimi için dolar; saniyede 25 birim */

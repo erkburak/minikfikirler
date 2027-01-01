@@ -5,6 +5,7 @@ import { useMemo, useState, useSyncExternalStore } from "react";
 import { BookOpen, Check, ChevronLeft, ChevronRight, Download, Eye, FileText, Lock, Paintbrush, Plus, Trash2, X } from "lucide-react";
 import { BOYAMA_TURLERI, boyamaKarti, KITAP_SINIRI, YAS_ADI, type BoyamaTur } from "@/content/boyama";
 import { boyamaYayini } from "@/server/actions/atolye";
+import { iz } from "@/lib/iz";
 import { cx } from "@/lib/utils";
 import { Modal, useAction, useToast } from "./client";
 import { TahtadaBoya, type RenkAnahtari } from "./boyama-tahta";
@@ -48,7 +49,7 @@ export function BaskiSecici({ id, girisli }: { id: string; girisli: boolean }) {
     <div className="mt-3 flex flex-wrap gap-2">{girisli ? <><a href={pdf} className="btn btn-1"><Download size={19} />PDF indir</a><a href={`${pdf}${b ? "&" : "?"}ac`} target="_blank" rel="noopener" className="btn btn-2"><Eye size={19} />Yazdırmak için aç</a><a href={`/api/icerik/${id}/pdf?rehber=yalniz`} className="btn btn-2"><FileText size={18} />Öğretmen yönergesi</a></> : <Link href="/giris" className="btn btn-1"><Download size={19} />Giriş yap, ücretsiz indir</Link>}</div></div>;
 }
 export function TahtaDugmesi({ id, ad, renkler, firca }: { id: string; ad: string; renkler: RenkAnahtari; firca?: boolean }) {
-  const [ac, set] = useState(false); return <><button type="button" onClick={() => set(true)} className="btn btn-2"><Paintbrush size={18} />Tahtada birlikte boya</button>{ac && <TahtadaBoya id={id} ad={ad} renkler={renkler} firca={firca} kapat={() => set(false)} />}</>;
+  const [ac, set] = useState(false); return <><button type="button" onClick={() => { iz("boyama", id); set(true); }} className="btn btn-2"><Paintbrush size={18} />Tahtada birlikte boya</button>{ac && <TahtadaBoya id={id} ad={ad} renkler={renkler} firca={firca} kapat={() => set(false)} />}</>;
 }
 
 // ───── Yönetim: resimli onay ─────

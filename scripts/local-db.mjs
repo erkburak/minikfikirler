@@ -26,6 +26,7 @@ export async function createDb({ dataDir, seed = true } = {}) {
   const fresh = !dataDir || !existsSync(join(dataDir, "PG_VERSION"));
   const db = await PGlite.create({ dataDir, extensions: { pg_trgm }, parsers: { 1082: (v) => v } }); // date, PostgREST gibi YYYY-AA-GG kalır
   if (fresh) await db.exec(SHIM);
+  await db.exec("alter table auth.users add column if not exists last_sign_in_at timestamptz");
   // Yeni eklenen migration dosyaları var olan yerel veritabanına da uygulanır (db-push.mjs ile aynı kayıt tablosu).
   await db.exec("create schema if not exists supabase_migrations; create table if not exists supabase_migrations.schema_migrations (version text primary key, name text)");
   const count = async () => (await db.query("select version from supabase_migrations.schema_migrations")).rows.map((r) => r.version);

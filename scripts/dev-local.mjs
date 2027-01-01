@@ -101,7 +101,7 @@ async function auth(req, url, body, claims) {
   }
   if (path === "/token") {
     if (url.searchParams.get("grant_type") === "refresh_token") { const c = verify(j.refresh_token); return c ? { data: session(await one("select * from auth.users where id=$1", [c.sub])) } : bad(400, "refresh_token_not_found", "Invalid Refresh Token"); }
-    const u = await one("select * from auth.users where email=$1 and encrypted_password=$2", [j.email, hash(j.password ?? "")]);
+    const u = await one("update auth.users set last_sign_in_at=now() where email=$1 and encrypted_password=$2 returning *", [j.email, hash(j.password ?? "")]);
     return u ? { data: session(u) } : bad(400, "invalid_credentials", "Invalid login credentials");
   }
   if (path === "/recover") { console.log("[yerel] şifre sıfırlama istendi:", j.email); return { data: {} }; }

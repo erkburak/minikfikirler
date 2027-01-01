@@ -3,6 +3,7 @@ import { cache } from "react";
 import { ART } from "@/scene/art";
 import kayit from "@/games/sozler.json";
 import { SOZLUK } from "@/games/ingilizce";
+import type { SarkiZamani } from "@/games/sarki-zaman";
 import { ANLATALIM, BASKA, BIR_DAHA, BITIS, DINLEYIN, en, evet, harfSay, ingilizceMi, okunus, OVGU, OVGU_HAREKET, ozet, SAYALIM, SAYILAR, SELAM, SIRA_SIZDE, TEKRAR, type Okunuslar } from "@/games/varlik";
 import { providerKey } from "./ai/run";
 import { elevenHesap, SESLENDIRME, type SesAyar } from "./ai/ses";
@@ -27,6 +28,9 @@ export const ELLE = "elle";
 export const sesAnahtari = async (saglayici: string) => (saglayici === "gemini" ? providerKey("gemini") : getSecret(SESLENDIRME[saglayici]?.gizli ?? "-"));
 /** Kayıtlar 1000'erli sayfalarla okunur; ses kaydı sayısı bunu aşabilir. */
 export const varliklar = cache(async (kind: Varlik["kind"]): Promise<Varlik[]> => { const s = await db(), l: Varlik[] = []; for (let i = 0; ; i += 1000) { const r = must(await s.from("game_assets").select("id,kind,key,title,path,status,model,voice,created_at").eq("kind", kind).neq("status", "arsiv").order("created_at", { ascending: false }).order("id").range(i, i + 999)) as Varlik[]; l.push(...r); if (r.length < 1000) return l; } });
+export type SarkiKaydiSatiri = { id: string; key: string; status: "bekliyor" | "yayinda"; duration_ms: number; provider: string; created_at: string; zaman: SarkiZamani };
+/** Şarkıların bekleyen ve yayındaki kayıtları, yeniden eskiye */
+export const sarkiKayitlari = async () => must(await (await db()).from("game_assets").select("id,key,status,duration_ms,provider,created_at,zaman").eq("kind", "sarki").neq("status", "arsiv").order("created_at", { ascending: false }).limit(200)) as SarkiKaydiSatiri[];
 /** Tasarla'daki çizimler: yayındakiler ile elle çizilmiş yedekler, grupları ve ücretsiz olup olmadıklarıyla. */
 export const cizimKatalogu = cache(async () => { const { data, error } = await anon().from("game_assets").select("key,title").eq("kind", "cizim").eq("status", "yayinda").order("key").limit(1000); if (error) console.error("[çizim kataloğu]", error.message); return cizimListesi((data ?? []) as { key: string; title: string }[]); });
 export async function harcanan() { const [{ data }, set] = await Promise.all([(await db()).rpc("game_assets_spent"), getSettings()]); return { usd: Number(data ?? 0), kur: set.ai_limitler.kur }; }

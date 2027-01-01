@@ -137,7 +137,15 @@ Resmî program `supabase/curriculum/okul-oncesi-2026.json` dosyasında, belge ad
 
 - Sözcükler, turlar ve sözcük kartları `src/games/ingilizce.ts`, ekranlar `ingilizce-turlar.tsx`, hareket eden çocuk ve parmaklar `figur.tsx`, şarkıların sözleri ve ezgileri `sarkilar.ts` içindedir. Sözler bu proje için yazıldı, ezgiler anonimdir.
 - İngilizce söz her yerde `en("…")` ile işaretlenir; seslendirmede ve cihaz sesinde dil bu işaretten anlaşılır. Kaydı olmayan söz cihazın İngilizce sesiyle okunur, o da yoksa ekranda “öğretmenimiz okusun” notu çıkar.
+- Şarkılar `/yonetim/oyun-varliklari` sayfasındaki “İngilizce şarkılar” bölümünden ElevenLabs Müzik'e söyletilir ya da başka yerde hazırlanan MP3 eklenir. Her hecenin anı `src/games/sarki-zaman.ts` ile hesaplanıp kayıtla saklanır; yayında kaydı olmayan şarkının yalnızca ezgisi çalar.
 - Sayfanın metinleri ve haftalık kullanım örneği `src/content/ingilizce.ts` içindedir. Yayında İngilizce oyun yoksa sayfa, ana sayfa ve panel bölümleri görünmez.
+
+## Öğretmen hareketleri
+
+`/yonetim/hareketler` öğretmenlerin siteyi kullanıp kullanmadığını gösterir: ziyaret, başlatılan oyun ve masal, alınan PDF, hazırlanan çalışma sayısı.
+
+- Kayıtlar `usage_visits` ve `usage_events` tablolarında, yalnızca veritabanı işlevleriyle yazılır; yönetici dışında kimse okuyamaz. Yönetim ekibinin hareketi yazılmaz, çalışmaların adı ve içeriği kayda girmez, bir yıldan eskiler silinir.
+- Üye olmayan ziyaretçide yalnızca günün toplam sayısı artar (`usage_daily`); çerez ya da cihaz kimliği kullanılmaz.
 
 ## Oyun çizim ve sesleri
 

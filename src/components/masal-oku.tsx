@@ -5,6 +5,7 @@ import { ALargeSmall, BookOpen, ChevronLeft, ChevronRight, Drum, Eye, EyeOff, Ha
 import { cumleler, FONLAR, masalKapagi, OKUMALAR, type Masal, type Okuma, type Sozcuk } from "@/content/masal";
 import { fonBaslat, type FonDuzeyi, type FonSesi } from "@/games/masal-fon";
 import { bekle, davulCal, hazirla, masalOkut, sayfaCevir, sesAc, sesListesi, sus, turkceSes } from "@/games/ses";
+import { iz } from "@/lib/iz";
 import { cx } from "@/lib/utils";
 import type { OynatSes } from "@/server/masal";
 import { MasalSahnesi, sahneResimleri } from "./masal-sahne";
@@ -22,7 +23,7 @@ type Ayri = { baslik: string; slug: string; masal: Masal; sesler: OynatSes; fizi
 /** Masal sayfasındaki üç okuma düğmesi; dokununca tam ekran açılır. */
 export function MasalBaslat({ tek, ...p }: Ayri & { /** Üç kart yerine tek büyük düğme */ tek?: boolean }) {
   const [okuma, setOkuma] = useState<Okuma | null>(null);
-  const ac = (k: Okuma) => { sesAc(true); setOkuma(k); };
+  const ac = (k: Okuma) => { sesAc(true); iz("masal", p.slug); setOkuma(k); };
   return <>{tek ? <button type="button" onClick={() => ac("dinle")} className="btn btn-1 min-h-14 px-7 text-lg"><Play />Masalı aç</button> : <div className="grid gap-3 sm:grid-cols-3">{OKUMALAR.map((o) => <button key={o.k} type="button" onClick={() => ac(o.k)} className={cx("group flex items-center gap-3 rounded-2xl p-4 text-left transition hover:shadow-lift sm:flex-col sm:items-start sm:gap-2", RENK[o.k])}><span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-card text-nar">{SIMGE[o.k]}</span><span><span className="block text-lg leading-tight font-extrabold">{o.ad}</span><span className="mt-0.5 block text-sm">{o.not}</span></span></button>)}</div>}
     {okuma && <Okuyucu {...p} okuma={okuma} kapat={() => setOkuma(null)} />}</>;
 }
@@ -45,7 +46,7 @@ function Okuyucu({ baslik, slug, masal: m, sesler, fiziksel, okuma, kapat }: Ayr
   const kok = useRef<HTMLDivElement>(null), kaldigi = useRef(0), fonSes = useRef<FonSesi | null>(null), kapatRef = useRef(kapat), fonRef = useRef(fon), S = m.sayfalar[sayfa] as Masal["sayfalar"][number] | undefined, parcalar = useMemo(() => (S ? cumleler(S.metin) : []), [S]), anlat = okuma === "anlat", kayitli = Object.keys(sesler.sayfa).length > 0;
   useEffect(() => { kapatRef.current = kapat; fonRef.current = fon; });
   // Sayfa sesi arka plan düğmesine bağlıdır: öğretmen onu kapatınca yalnızca masal duyulur.
-  const git = useCallback((i: number) => { const y = Math.max(-1, Math.min(n, i)); sus(); kaldigi.current = 0; setCumle(-1); setSor(false); setSoz(null); setGoster(false); if (y === sayfa) return; if (fonRef.current !== "kapali") sayfaCevir(fonRef.current === "orta" ? 0.21 : 0.14); setEski(sayfa); setSayfa(y); }, [n, sayfa]);
+  const git = useCallback((i: number) => { const y = Math.max(-1, Math.min(n, i)); sus(); kaldigi.current = 0; setCumle(-1); setSor(false); setSoz(null); setGoster(false); if (y === sayfa) return; if (fonRef.current !== "kapali") sayfaCevir(fonRef.current === "orta" ? 0.21 : 0.14); setEski(sayfa); setSayfa(y); if (y === n) iz("masal-bitti", slug); }, [n, sayfa, slug]);
   const devam = useCallback(() => { if (okuma === "konus" && S?.soru && !sor) { sus(); setSor(true); setCumle(-1); } else git(sayfa + 1); }, [S, git, okuma, sayfa, sor]);
 
   // Tam ekran, ekranın kararmaması ve arkadaki sayfanın kaymaması

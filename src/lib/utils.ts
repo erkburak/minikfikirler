@@ -8,6 +8,8 @@ export function siteAdresi(ayar: string | undefined, sunucuda: boolean, yayin: b
 }
 export const siteUrl = () => siteAdresi(process.env.NEXT_PUBLIC_SITE_URL, !!(process.env.VERCEL || process.env.VERCEL_ENV || process.env.AWS_LAMBDA_FUNCTION_NAME), process.env.NODE_ENV === "production");
 export const waHref = (no: string, metin = "Merhaba, minikfikirler.com hakkında bilgi almak istiyorum.") => (no ? `https://wa.me/${no}?text=${encodeURIComponent(metin)}` : "");
+/** Premium isteği. Üye hesabını bulabilmemiz için e-postasını kendisi yazar; bağlantıya kişisel bilgi konmaz. */
+export const waPremium = (no: string, paket?: string) => waHref(no, `Merhaba, minikfikirler.com'da Premium üye olmak istiyorum.${paket ? ` Paket: ${paket}.` : ""}\nSitedeki e-posta adresim: `);
 export const fold = (s: string) => s.toLocaleLowerCase("tr").replace(/[ıçğöşüâîû]/g, (c) => "icgosuaiu"["ıçğöşüâîû".indexOf(c)]);
 export const slugify = (s: string) => fold(s).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
 export const fmtDate = (d: string | Date, o: Intl.DateTimeFormatOptions = { day: "numeric", month: "long", year: "numeric" }) => new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", ...o }).format(new Date(d));

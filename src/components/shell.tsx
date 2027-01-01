@@ -10,6 +10,7 @@ import { listGames } from "@/server/games";
 import { masallar } from "@/server/masal";
 import { ING_KAT, ING_YOL } from "@/content/ingilizce";
 import { waHref } from "@/lib/utils";
+import { IzSayfa } from "./iz-sayfa";
 import { NavLinks, Notices, ProfileMenu, WhatsApp, type Notice } from "./nav";
 
 const CLASS = ["/oyunlar", ING_YOL, "/masallar", "/kavram-ve-dikkat", "/sinif-panosu", "/yazdirilabilir-materyaller"];
@@ -58,6 +59,7 @@ export async function Shell({ children }: { children: ReactNode }) {
         <NavLinks mobile items={[[v ? "/panel" : "/", "Ana sayfa", <Home key="i" size={22} />], ["/etkinlikler", "Keşfet", <Compass key="i" size={22} />], [v ? "/panel/planla" : "/planla", "Planla", <CalendarDays key="i" size={22} />], [v ? "/panel/tasarla" : "/tasarla", "Tasarla", <Palette key="i" size={22} />], [v ? "/panel/evraklar" : "/ogretmen-evraklari", "Evraklar", <FolderOpen key="i" size={22} />], ["/akilli-tahta", "Sınıfta", <Gamepad2 key="i" size={22} />, CLASS]]} />
       </nav>
       {wa && <WhatsApp href={wa} />}
+      {!v?.staff && <IzSayfa uye={!!v} />}
     </>
   );
 }

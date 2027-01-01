@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Pause, Play, RotateCcw, Volume2, VolumeX, X } from "lucide-react";
 import { SessizNotu } from "@/components/sessiz-notu";
 import { ArtSvg } from "@/components/ui";
+import { iz } from "@/lib/iz";
 import { AGES, cx } from "@/lib/utils";
 import { customRounds, type CustomData, type CustomKind } from "./custom";
 import { LEVELS, makeRounds, type Level, type Pic, type Round, ZIL_RENK } from "./engine";
@@ -60,7 +61,7 @@ export function GamePlayer({ game, sorular = [], fiziksel = "", auto = false, la
     // Yeniden açılan oyun aynı soruları göstermez: en uzun süredir görülmeyenler öne gelir, arka plan da değişir.
     const { turlar: l, bellek } = c ? { turlar: customRounds(c.kind, c.data), bellek: { ...once, n: once.n + 1 } } : cesitle(() => (hasLab(game.slug) ? labRounds(game.slug, level) : makeRounds(game.slug, level)), once, BAGLI.has(game.slug)), yeniArka = cizimUrl(siradakiZemin(game.cat, once.n)); bellekYaz(ad, bellek); sus(); sesAc(sound); setOpen(true); setPaused(false); setHazirlik(true); if (!document.fullscreenElement) setTimeout(() => box.current?.requestFullscreen?.().catch(() => {}), 0);
     const ilk = new Set(l[0] ? resimleri(l[0]) : []), indir = (u: string) => new Promise<void>((ok) => { const m = new Image(); m.onerror = () => ok(); m.onload = () => void m.decode().catch(() => {}).then(() => ok()); m.src = u; }); if (sound) onYukle([...(run ? [] : [SELAM]), ...l.flatMap(sozleri), ...(l.some((x) => !HAREKETLI.has(x.t)) ? OVGU : OVGU_HAREKET), ...TEKRAR, ...BITIS, ...(soru ? [soru] : [])]); await Promise.race([Promise.all([...ilk, minik("anlat"), yeniArka].map(indir)), bekle(3000)]); setArka(yeniArka);
-    setHazirlik(false); if (kapandi.current) return; setRounds(l); setI(0); setRun((x) => x + 1); setMsg(null);
+    setHazirlik(false); if (kapandi.current) return; iz("oyun", game.slug); setRounds(l); setI(0); setRun((x) => x + 1); setMsg(null);
     for (const u of new Set(l.flatMap(resimleri))) if (!ilk.has(u)) new Image().src = u;
     if (l[0]) say(l[0], run ? undefined : SELAM);
   };
@@ -74,7 +75,7 @@ export function GamePlayer({ game, sorular = [], fiziksel = "", auto = false, la
   };
   const anahtar = `${run}-${i}`, done = () => {
     if (live.current.tur !== anahtar) return; const n = i + 1; setMsg(null); setI(n); if (!rounds) return;
-    if (n === rounds.length) { setDurus("sevin"); efekt("kazan"); konfeti(0, 0, 220, true); void soyle([BITIS[run % BITIS.length], ...(soru ? [soru] : [])], { kayitli: true, sonra: true }); } else if (live.current.on) say(rounds[n]);
+    if (n === rounds.length) { iz("oyun-bitti", game.slug); setDurus("sevin"); efekt("kazan"); konfeti(0, 0, 220, true); void soyle([BITIS[run % BITIS.length], ...(soru ? [soru] : [])], { kayitli: true, sonra: true }); } else if (live.current.on) say(rounds[n]);
   };
   // Odaktaki düğme ekrandan kalkınca tuşlar boşa gitmesin diye odak oyunda tutulur.
   useEffect(() => { if (open && !box.current?.contains(document.activeElement)) box.current?.focus({ preventScroll: true }); }, [open, i, paused, rounds]);

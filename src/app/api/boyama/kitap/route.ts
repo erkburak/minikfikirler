@@ -4,6 +4,7 @@ import { slugify } from "@/lib/utils";
 import { activeViewer } from "@/server/auth";
 import { boyamaKitabi } from "@/server/boyama";
 import { pdfError, pdfResponse } from "@/server/content-pdf";
+import { pdfIzi } from "@/server/iz";
 import type { Content } from "@/server/contents";
 import { db, must } from "@/server/supabase";
 import { rateLimit } from "@/server/system";
@@ -19,6 +20,6 @@ export async function GET(req: NextRequest) {
   const acik = new Set((must(yetki) as { content_id: string }[]).map((x) => x.content_id)), l = (must(bilgi) as Pick<Content, "id" | "title" | "slug" | "cover" | "material_type">[]).filter((c) => boyamaBul(c)), sira = ids.flatMap((i) => l.find((c) => c.id === i && acik.has(i)) ?? []);
   if (!sira.length) return l.length ? pdfError(403, "Bu sayfalar Premium üyelere açık", "Ücretsiz sayfalardan da kitap yapabilirsiniz; Premium üyelikle hepsi açılır.", ["Premium'u incele", "/fiyatlandirma"]) : pdfError(404, "Sayfalar bulunamadı", "Seçtiğiniz sayfalar kaldırılmış olabilir.", geri);
   const ad = (q.get("ad") ?? "").replace(/\s+/g, " ").trim().slice(0, 40) || "Boyama Kitabım", inline = q.has("ac"), b = await boyamaKitabi(ad, sira, { sb: q.has("sb"), kapak: !q.has("kapaksiz") }); if (!b) return pdfError(500, "Kitap hazırlanamadı", "Lütfen biraz sonra tekrar deneyin.", geri);
-  if (!inline) { const { error } = await s.from("downloads").insert(sira.map((c) => ({ content_id: c.id, title: c.title }))); if (error) console.error("[indirme kaydı]", error.message); }
+  if (!inline) { const { error } = await s.from("downloads").insert(sira.map((c) => ({ content_id: c.id, title: c.title }))); if (error) console.error("[indirme kaydı]", error.message); } else await pdfIzi("Boyama kitabı");
   return pdfResponse(b, slugify(ad) || "boyama-kitabi", inline);
 }

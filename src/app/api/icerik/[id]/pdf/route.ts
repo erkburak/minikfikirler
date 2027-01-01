@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { activeViewer } from "@/server/auth";
 import { getContentById, getDetails } from "@/server/contents";
 import { contentPdf, pdfError, pdfResponse } from "@/server/content-pdf";
+import { pdfIzi } from "@/server/iz";
 import { approvedFor } from "@/server/maarif";
 import { masalPdf } from "@/server/masal-pdf";
 import { db } from "@/server/supabase";
@@ -21,7 +22,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const d = await getDetails(id); // RLS: yetki yoksa null
   if (!d) return pdfError(403, "Bu içerik Premium üyelere açık", "Premium üyelikle tüm materyalleri indirebilirsiniz.", ["Premium'u incele", "/fiyatlandirma"]);
   const s = await db(), bw = req.nextUrl.searchParams.has("sb"), inline = req.nextUrl.searchParams.has("ac"), big = req.nextUrl.searchParams.has("buyuk") && !!d.sheet && c.material_type === "pano", surum = d.sheet?.g === "atolye" && req.nextUrl.searchParams.has("surum") ? surumOku(req.nextUrl.searchParams.get("surum")) : undefined;
-  if (!inline) { const { error } = await s.from("downloads").insert({ content_id: id, title: c.title }); if (error) console.error("[indirme kaydı]", error.message); }
+  if (!inline) { const { error } = await s.from("downloads").insert({ content_id: id, title: c.title }); if (error) console.error("[indirme kaydı]", error.message); } else await pdfIzi(c.title);
   const { data: files } = await s.from("content_files").select("kind,path,file_name").eq("content_id", id);
   const file = files?.find((x) => x.kind === (bw ? "pdf-sb" : "pdf"));
   if (file && !big) {
