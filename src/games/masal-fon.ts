@@ -1,6 +1,7 @@
 /** Masalın kısık arka plan sesi (yalnızca tarayıcı). Hazır kayıt varsa o çalar; yoksa aynı ortam tarayıcıda üretilir. Hep sözsüz ve kısıktır: masalı bastırmamalı. */
 import type { Fon } from "@/content/masal";
-import { hazirla } from "./ses";
+import { hazirla, MASAL_SURE } from "./ses";
+import { calisir, motor, motorDinle } from "./ses-motoru";
 
 /** Öğretmenin seçtiği düzeyler. 1, kayıtların üretildiği düzeydir (masal sesinden belirgin biçimde alçak). */
 export const FON_DUZEY = { kapali: 0, kisik: 0.32, orta: 0.7 } as const;
@@ -23,13 +24,17 @@ export function ortamKur(c: BaseAudioContext, cikis: AudioNode, fon: Fon, simdi:
   else { const DIZI = [523.25, 587.33, 659.25, 783.99, 880, 1046.5]; let i = 2, n = 0; olay = (t) => { i = Math.max(0, Math.min(5, i + Math.floor(r() * 5) - 2)); const f = DIZI[i]; ton(t, f, f, 0.16, 2.2, "sine", 0.008); ton(t, f * 3, f * 3, 0.025, 0.7, "sine", 0.005); if (n++ % 4 === 0) ton(t, f / 2, f / 2, 0.12, 2.8, "sine", 0.02); return [0.55, 0.55, 1.1][Math.floor(r() * 3)]; }; }
   return { ilerle: (kadar) => { while (sira < kadar) sira += olay(sira); }, dur: () => { for (const k of kaynaklar) try { k.stop(); } catch { /* durmuş */ } } };
 }
-let ac: AudioContext | null = null;
-/** Arka plan sesini başlatır. Dokunmayla çağrılmalıdır; tarayıcı yoksa sesi açtırmaz. */
+/** Arka plan sesini başlatır. Dokunmayla çağrılmalıdır; tarayıcı yoksa sesi açtırmaz. Motor sonradan uyanır ya da yenilenirse ses onunla yeniden kurulur. */
 export function fonBaslat(fon: Fon, d: FonDuzeyi, url: string | null): FonSesi {
-  let c: AudioContext; try { ac ??= new AudioContext(); c = ac; if (c.state === "suspended") void c.resume(); } catch { return { duzey() {}, birak() {} }; }
+  motor(); let calan: { c: AudioContext; f: FonSesi } | null = null, bitti = false, mesgul = false, x = d;
+  const kur = async () => { if (bitti || mesgul) return; mesgul = true; const ok = await calisir(4000), c = motor(); mesgul = false; if (!ok || !c || bitti || calan?.c === c) return; calan?.f.birak(); calan = { c, f: fonKur(c, fon, x, url) }; };
+  const birak = motorDinle(() => void kur()); void kur();
+  return { duzey: (y) => { x = y; calan?.f.duzey(y); }, birak: () => { bitti = true; birak(); calan?.f.birak(); } };
+}
+function fonKur(c: AudioContext, fon: Fon, d: FonDuzeyi, url: string | null): FonSesi {
   const ana = c.createGain(); ana.gain.value = 0; ana.connect(c.destination); let bitti = false, dur = () => {}; const kur = (x: FonDuzeyi) => ana.gain.setTargetAtTime(FON_DUZEY[x], c.currentTime, 0.6); kur(d);
   const yedek = () => { const o = ortamKur(c, ana, fon), z = setInterval(() => o.ilerle(c.currentTime + 1.5), 500); o.ilerle(c.currentTime + 1.5); dur = () => { clearInterval(z); o.dur(); }; };
-  if (!url) yedek(); else void hazirla(url).then((b) => {
+  if (!url) yedek(); else void hazirla(url, MASAL_SURE).then((b) => {
     if (bitti) return; if (!b) return yedek();
     // Kayıt, sonu başına karışarak döner.
     const X = Math.min(2, b.duration / 4), l = new Set<AudioBufferSourceNode>(); let t = c.currentTime + 0.05; const ekle = () => { while (t < c.currentTime + 4) { const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + X); g.gain.setValueAtTime(1, t + b.duration - X); g.gain.linearRampToValueAtTime(0, t + b.duration); s.connect(g).connect(ana); s.start(t); l.add(s); s.onended = () => l.delete(s); t += b.duration - X; } }; ekle(); const z = setInterval(ekle, 1000); dur = () => { clearInterval(z); for (const s of l) s.stop(); };

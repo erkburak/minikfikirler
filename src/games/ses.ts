@@ -1,17 +1,24 @@
 /** Oyun sesleri (yalnızca tarayıcı): kayıtlı seslendirme, yedek cihaz sesi ve oyun efektleri. */
 import { sayfaHisirtisi } from "./sayfa-sesi";
+import { calisir, motor as ctx } from "./ses-motoru";
 import { calinanAralik, heceler, siradaki, soylenenSarki } from "./sarki-zaman";
 import { cizelge, type Sarki } from "./sarkilar";
 import { efektUrl, ingilizceMi, parca, sesUrl, yalin } from "./varlik";
 
-let ac: AudioContext | null = null;
-const ctx = () => { try { ac ??= new AudioContext(); if (ac.state === "suspended") void ac.resume(); return ac; } catch { return null; } };
 const depo = new Map<string, Promise<AudioBuffer | null>>();
-/** Kaydı bir kez indirir. Kayıt yoksa null: çağıran cihaz sesine geçer. */
-export function hazirla(url: string): Promise<AudioBuffer | null> {
-  const eski = depo.get(url); if (eski) return eski;
-  const p = (async () => { const c = ctx(); if (!c) return null; try { const r = await fetch(url); return r.ok ? await c.decodeAudioData(await r.arrayBuffer()) : null; } catch { return null; } })();
-  depo.set(url, p); void p.then((b) => { if (!b) setTimeout(() => depo.delete(url), 60_000); }); return p;
+/** Dosyayı indirir. Bağlantı koparsa ya da `sure` boyunca hiç veri gelmezse bir kez daha dener (yavaş ama süren indirme bölünmez); olmuyorsa "koptu", dosya yoksa null. */
+async function indir(url: string, sure: number): Promise<ArrayBuffer | "koptu" | null> {
+  for (let i = 0; i < 2; i++) {
+    const d = new AbortController(); let z = setTimeout(() => d.abort(), sure); const geldi = () => { clearTimeout(z); z = setTimeout(() => d.abort(), sure); };
+    try { const r = await fetch(url, { signal: d.signal }); geldi(); if (r.ok && r.body) { const o = r.body.getReader(), l: BlobPart[] = []; for (;;) { const { done, value } = await o.read(); if (done) return await new Blob(l).arrayBuffer(); l.push(value); geldi(); } } if (r.status < 500) return null; } catch { /* yeniden denenir */ } finally { clearTimeout(z); } if (!i) await bekle(400);
+  } return "koptu";
+}
+/** Kaydı bir kez indirir. Kayıt yoksa null: çağıran cihaz sesine geçer. İnemeyen kayıt saklanmaz, sonraki istekte yeniden denenir.
+ *  Ses motoruna dokunmadan çözülür: sayfa açılırken inen kayıt, motoru dokunuştan önce kurdurmaz. */
+export function hazirla(url: string, sure = 25_000): Promise<AudioBuffer | null> {
+  const eski = depo.get(url); if (eski) return eski; let koptu = false;
+  const p = (async () => { const v = await indir(url, sure); if (v === "koptu") { koptu = true; return null; } try { return v && (await new OfflineAudioContext(1, 1, 44100).decodeAudioData(v)); } catch { return null; } })();
+  depo.set(url, p); void p.then((b) => { if (koptu) depo.delete(url); else if (!b) setTimeout(() => depo.delete(url), 60_000); }); return p;
 }
 export const onYukle = (metinler: string[]) => { for (const m of new Set(metinler.flatMap(parca))) void hazirla(sesUrl(m)); };
 
@@ -34,16 +41,21 @@ function cihaz(m: string, hiz = 0.88): Promise<boolean> {
   const ing = ingilizceMi(m), t = yalin(m); if (!canSpeak()) { if (ing) enYaz(true); return Promise.resolve(false); }
   const l = speechSynthesis.getVoices(), v = ing ? ingSes(l) : l.find((x) => x.lang.toLowerCase().startsWith("tr")); if (ing) { const yok = !v && l.length > 0; enYaz(yok); if (yok) return Promise.resolve(false); } // İngilizce söz Türkçe sesle yanlış okunur; hiç okunmaz
   const u = new SpeechSynthesisUtterance(t); u.lang = ing ? "en-US" : "tr-TR"; if (v) u.voice = v; u.rate = hiz;
-  return new Promise((ok) => { const son = setTimeout(() => ok(!!v), 1200 + t.length * 110); u.onend = u.onerror = () => { clearTimeout(son); ok(!!v); }; speechSynthesis.speak(u); });
+  // Dört saniyede hiç başlamayan okuma okunmuş sayılmaz: iPhone, dokunuş görmeyen sesi sessizce yok sayar.
+  return new Promise((ok) => { let basladi = false; const ben = nesil, bit = (b: boolean) => { clearTimeout(son); clearTimeout(ilk); ok(b); }, son = setTimeout(() => bit(!!v), Math.max(4200, 1200 + t.length * 110)), ilk = setTimeout(() => { if (!basladi) { if (ben === nesil) speechSynthesis.cancel(); bit(false); } }, 4000); u.onstart = () => { basladi = true; }; u.onend = u.onerror = () => bit(!!v); speechSynthesis.speak(u); });
 }
 /** Konuşmayı susturur; sıradaki sözler de iptal olur. */
 export function sus() { nesil++; sira = Promise.resolve(); if (canSpeak()) speechSynthesis.cancel(); try { kaynak?.stop(); } catch { /* zaten durmuş */ } kaynak = null; }
-const cal = (b: AudioBuffer) => new Promise<void>((ok) => { const c = ctx(); if (!c) return ok(); const s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.onended = () => { if (kaynak === s) kaynak = null; ok(); }; kaynak = s; s.start(); });
+/** Kaydı çalar. Motor uyanmıyorsa ya da söz ortasında kesilirse beklemeyi bırakır: oyun takılmaz, ekranda "dokunun" notu çıkar. */
+async function cal(b: AudioBuffer) {
+  const ben = nesil; if (!(await calisir()) || ben !== nesil) return; const c = ctx(); if (!c) return;
+  await new Promise<void>((ok) => { const s = c.createBufferSource(), bit = () => { clearTimeout(son); if (kaynak === s) kaynak = null; ok(); }, son = setTimeout(() => { bit(); try { s.stop(); } catch { /* durmuş */ } void calisir(); }, b.duration * 1000 + 1500); s.buffer = b; s.connect(c.destination); s.onended = bit; kaynak = s; s.start(); });
+}
 /** Bağlantı çok yavaşsa kayıt beklenmez: oyun susup kalmasın diye söz bu kez cihazın sesiyle okunur, kayıt indikçe sonrakiler ondan çalınır. */
 const gecikmeden = (p: Promise<(AudioBuffer | null)[]>) => Promise.race([p, bekle(4000).then(() => [null] as (AudioBuffer | null)[])]);
 /** Sözleri art arda okur. `sonra`: süren sözü kesmeden sıraya girer. Türkçe okunamadıysa false döner; metin o zaman ekranda gösterilir. */
 export function soyle(t: string | string[], o: { sonra?: boolean; /** Kaydı yoksa cihaz sesine geçmeden atlanır */ kayitli?: boolean; adim?: (i: number) => void; efekt?: string; dosya?: string } = {}): Promise<boolean> {
-  if (!o.sonra) sus(); const ben = nesil, once = sira;
+  if (!o.sonra) sus(); if (acik) ctx(); const ben = nesil, once = sira; // motor dokunuşun içinde uyandırılır; aşağıda beklendikten sonra tarayıcı izin vermeyebilir
   const is = (async () => {
     await once; if (ben !== nesil) return true; const l0 = Array.isArray(t) ? t : [t];
     if (!acik) { if (o.adim) for (let i = 0; i < l0.length && ben === nesil; i++) { o.adim(i); await bekle(550); } return true; }
@@ -60,22 +72,27 @@ export function soyle(t: string | string[], o: { sonra?: boolean; /** Kaydı yok
 }
 
 // ───── Masal ─────
+/** Masal kaydında bu kadar süre hiç veri gelmezse istek takılmış sayılır ve yenilenir. */
+export const MASAL_SURE = 9000;
 /** Bu cihazda Türkçe okuyan bir ses var mı? Sesler geç yüklenebilir; değişince haber verilir. */
 export const turkceSes = () => canSpeak() && speechSynthesis.getVoices().some((x) => x.lang.toLowerCase().startsWith("tr"));
 export const sesListesi = (f: () => void) => { if (!canSpeak()) return () => {}; speechSynthesis.addEventListener?.("voiceschanged", f); return () => speechSynthesis.removeEventListener?.("voiceschanged", f); };
 /** Masal sayfasını `bas` cümlesinden başlayarak okur: kayıt varsa onu, yoksa cümle cümle cihazın sesini. `ara`: başlamadan önceki bekleyiş (ms). `sus()` keser.
- *  "sessiz": okuyacak ses bulunamadı, yazıyı öğretmen okur. */
-export async function masalOkut(o: { cumle: string[]; bas: number; kayit?: { url: string; isaret: number[] }; ara?: number; adim: (i: number) => void }): Promise<"bitti" | "kesildi" | "sessiz"> {
+ *  "sessiz": okuyacak ses bulunamadı, yazıyı öğretmen okur. "uyudu": tarayıcı sesi durdurdu, yeniden başlatmak için dokunmak gerekir. `yukleniyor`: kayıt gecikince haber verir. */
+export async function masalOkut(o: { cumle: string[]; bas: number; kayit?: { url: string; isaret: number[] }; ara?: number; adim: (i: number) => void; yukleniyor?: (b: boolean) => void }): Promise<"bitti" | "kesildi" | "sessiz" | "uyudu"> {
   sus(); const ben = nesil; ctx(); await bekle(o.ara ?? 300); if (ben !== nesil) return "kesildi";
   if (o.kayit) {
-    const b = await hazirla(o.kayit.url); if (ben !== nesil) return "kesildi"; const c = ctx(), im = o.kayit.isaret;
-    if (b && c) {
-      const s = c.createBufferSource(), z = Math.min((im[o.bas] ?? 0) / 1000, Math.max(0, b.duration - 0.1)), t0 = c.currentTime; let son = -1; s.buffer = b; s.connect(c.destination);
-      const bak = () => { const t = (c.currentTime - t0 + z) * 1000 + 60; let i = o.bas; while (i + 1 < im.length && im[i + 1] <= t) i++; if (i !== son) o.adim((son = i)); }; bak(); const sayac = setInterval(bak, 80);
-      await new Promise<void>((ok) => { s.onended = () => ok(); kaynak = s; s.start(0, z); }); clearInterval(sayac); if (kaynak === s) kaynak = null; return ben === nesil ? "bitti" : "kesildi";
+    const gec = setTimeout(() => { if (ben === nesil) o.yukleniyor?.(true); }, 400), b = await hazirla(o.kayit.url, MASAL_SURE), im = o.kayit.isaret; clearTimeout(gec); if (ben !== nesil) return "kesildi"; o.yukleniyor?.(false);
+    for (let yer = o.bas; b; ) {
+      const calisti = await calisir(); if (ben !== nesil) return "kesildi"; const c = ctx(); if (!calisti || !c) return "uyudu";
+      const s = c.createBufferSource(), ilk = yer, z = Math.min((im[ilk] ?? 0) / 1000, Math.max(0, b.duration - 0.1)), t0 = c.currentTime; let son = -1, saat = t0, durgun = 0, bit: (tam: boolean) => void = () => {}; s.buffer = b; s.connect(c.destination);
+      // Ses saati bir buçuk saniye ilerlemezse motor kesilmiştir; ekrandaki söz boşa beklemesin.
+      const bak = () => { const a = c.currentTime, t = (a - t0 + z) * 1000 + 60; let i = ilk; while (i + 1 < im.length && im[i + 1] <= t) i++; if (i !== son) o.adim((yer = son = i)); durgun = a === saat && document.visibilityState === "visible" ? durgun + 1 : 0; saat = a; if (durgun > 18) bit(false); };
+      const bitti = new Promise<boolean>((ok) => { bit = ok; s.onended = () => ok(true); kaynak = s; s.start(0, z); }); bak(); const sayac = setInterval(bak, 80), tam = await bitti;
+      clearInterval(sayac); if (kaynak === s) kaynak = null; if (ben !== nesil) return "kesildi"; if (tam) return "bitti"; try { s.stop(); } catch { /* durmuş */ } // kesildiyse kaldığı cümleden sürer
     }
   }
-  let duyuldu = false; for (let i = o.bas; i < o.cumle.length; i++) { o.adim(i); const v = await cihaz(o.cumle[i], 0.84); if (ben !== nesil) return "kesildi"; duyuldu ||= v; if (!v) return "sessiz"; await bekle(160); if (ben !== nesil) return "kesildi"; }
+  let duyuldu = false; for (let i = o.bas; i < o.cumle.length; i++) { o.adim(i); const v = await cihaz(o.cumle[i], 0.84); if (ben !== nesil) return "kesildi"; duyuldu ||= v; if (!v) return turkceSes() ? "uyudu" : "sessiz"; await bekle(160); if (ben !== nesil) return "kesildi"; }
   return duyuldu ? "bitti" : "sessiz";
 }
 /** Tahta tınısı: kısa vuruş ve hafif üst ses. */
@@ -185,6 +202,10 @@ export function sarkiKaydiAl(k: string, s: Sarki): Promise<SarkiKaydi | null> {
 let hizi = 1;
 /** Söylenen kaydın hızı; çalarken de değişir, ses incelip kalınlaşmaz. */
 export const kayitHizi = (h: number) => { hizi = h; if (soylenen) soylenen.playbackRate = h; };
+/** Arama ya da kilit ekranı kaydı durdurduysa sayfaya dönünce ve ilk dokunuşta kaldığı yerden sürer. */
+if (typeof window !== "undefined") { const surdur = () => { if (document.visibilityState === "visible" && soylenen?.paused) void soylenen.play().catch(() => {}); }; window.addEventListener("click", surdur, { capture: true, passive: true }); document.addEventListener("visibilitychange", surdur); }
+/** iPhone ses ögesini ancak dokunuşta bir kez çalınca sonra da çaldırır. Kaydı henüz inmemiş şarkıda dokunuşun içinde çağrılır: öge duyulmayan kısacık bir sesle açılır. */
+export const kayitAc = () => { if (soylenen) return; const a = (oge ??= new Audio()); a.src = URL.createObjectURL(new Blob([Uint8Array.from(atob("UklGRiwAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQgAAAAAAAAAAAAAAA=="), (x) => x.charCodeAt(0))], { type: "audio/wav" })); void a.play().catch(() => {}); };
 let susan: (() => void) | null = null; // çalan kaydı bitirir: ses ögesi tek olduğu için yenisi başlarken eskisi kapanır
 /** Çalan kaydın neresinde olunduğu (ms); çalmıyorsa null */
 export const kayitAni = () => (soylenen && !soylenen.paused ? soylenen.currentTime * 1000 : null);

@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Check, Pause, Play, RotateCcw, Volume2, VolumeX, X } from "lucide-react";
 import { SessizNotu } from "@/components/sessiz-notu";
 import { ArtSvg } from "@/components/art-svg";
@@ -12,6 +12,7 @@ import { cizimleri, Foto, gameFile } from "./gorsel";
 import { BAGLI, hasLab, labRounds } from "./lab";
 import { bellekOku, bellekYaz, cesitle, siradakiZemin } from "./cesit";
 import { bekle, efekt, onYukle, sesAc, soyle, sus } from "./ses";
+import { motorDinle, sesUyandir, sesUykuda } from "./ses-motoru";
 import type { Fb } from "./turlar";
 import { canliResimler } from "./canli";
 import { canliMi, EKRAN, ekranlariYukle, kesifMi } from "./ekranlar";
@@ -43,7 +44,7 @@ const HAREKETLI = new Set(["dans", "komut", "kod", "iz", "zil", "oylama", "ebru"
 const uret = (slug: string, level: Level) => (hasLab(slug) ? labRounds(slug, level) : makeRounds(slug, level));
 /** Başlangıç kartı sayfada durur; oyun, menülerin olmadığı sınıf modunda (tam ekran katmanında) açılır. */
 export function GamePlayer({ game, sorular = [], fiziksel = "", auto = false, label = "Tam ekran başlat", yas }: { yas?: Level; game: PlayGame; sorular?: string[]; fiziksel?: string; auto?: boolean; label?: string }) {
-  const [level, setLevel] = useState<Level>((yas ?? game.ages[Math.min(1, game.ages.length - 1)] ?? "48-60") as Level), [rounds, setRounds] = useState<Round[] | null>(null), [i, setI] = useState(0), [run, setRun] = useState(0), [sound, setSound] = useState(true), [msg, setMsg] = useState<{ ok: boolean; t: string; n: number } | null>(null), [voice, setVoice] = useState(true), [paused, setPaused] = useState(false), [open, setOpen] = useState(false), [durus, setDurus] = useState<Durus>("selam"), [hazirlik, setHazirlik] = useState(false), [kopuk, setKopuk] = useState(false), ozel = !!(game.custom || game.yaslar);
+  const [level, setLevel] = useState<Level>((yas ?? game.ages[Math.min(1, game.ages.length - 1)] ?? "48-60") as Level), [rounds, setRounds] = useState<Round[] | null>(null), [i, setI] = useState(0), [run, setRun] = useState(0), [sound, setSound] = useState(true), [msg, setMsg] = useState<{ ok: boolean; t: string; n: number } | null>(null), [voice, setVoice] = useState(true), [paused, setPaused] = useState(false), [open, setOpen] = useState(false), [durus, setDurus] = useState<Durus>("selam"), [hazirlik, setHazirlik] = useState(false), [kopuk, setKopuk] = useState(false), ozel = !!(game.custom || game.yaslar), uyku = useSyncExternalStore(motorDinle, sesUykuda, () => false);
   /** Oyun bitince Minik'in sorduğu tek soru: rehberdeki ilk soru. Ötekiler öğretmenin rehberindedir. */
   const soru = sorular[0];
   const dlg = useRef<HTMLDialogElement>(null), box = useRef<HTMLDivElement>(null), timer = useRef<ReturnType<typeof setTimeout>>(undefined), live = useRef({ on: false, tur: "" }), sayac = useRef(0), kapandi = useRef(false), [tuval, konfeti] = useKonfeti(), [arka, setArka] = useState(() => cizimUrl(zemin(game.cat)));
@@ -58,7 +59,7 @@ export function GamePlayer({ game, sorular = [], fiziksel = "", auto = false, la
   }, []);
   /** İlk turun resimleri inmeden oyun açılmaz (en çok 3 saniye beklenir); ötekiler oynarken iner. */
   const start = async () => {
-    if (hazirlik) return; kapandi.current = false; const c = game.custom ?? game.yaslar?.[level], ad = `${game.slug}:${level}`, once = bellekOku(ad);
+    if (hazirlik) return; if (sound) sesUyandir(); kapandi.current = false; const c = game.custom ?? game.yaslar?.[level], ad = `${game.slug}:${level}`, once = bellekOku(ad);
     // Yeniden açılan oyun aynı soruları göstermez: en uzun süredir görülmeyenler öne gelir, arka plan da değişir.
     const { turlar: l, bellek } = c ? { turlar: customRounds(c.kind, c.data), bellek: { ...once, n: once.n + 1 } } : cesitle(() => uret(game.slug, level), once, BAGLI.has(game.slug)), yeniArka = cizimUrl(siradakiZemin(game.cat, once.n)); bellekYaz(ad, bellek); sus(); sesAc(sound); setOpen(true); setPaused(false); setHazirlik(true); if (!document.fullscreenElement) setTimeout(() => box.current?.requestFullscreen?.().catch(() => {}), 0);
     const ekran = ekranlariYukle(l).then(() => true, () => false), ilk = new Set(l[0] ? resimleri(l[0]) : []), indir = (u: string) => new Promise<void>((ok) => { const m = new Image(); m.onerror = () => ok(); m.onload = () => void m.decode().catch(() => {}).then(() => ok()); m.src = u; }); if (sound) onYukle([...(run ? [] : [SELAM]), ...l.flatMap(sozleri), ...(l.some((x) => !HAREKETLI.has(x.t)) ? OVGU : OVGU_HAREKET), ...TEKRAR, ...BITIS, ...(soru ? [soru] : [])]); await Promise.race([Promise.all([...ilk, minik("anlat"), yeniArka].map(indir)), bekle(3000)]); setArka(yeniArka);
@@ -114,6 +115,7 @@ export function GamePlayer({ game, sorular = [], fiziksel = "", auto = false, la
               : r && View && <div key="tur" className="w-full">{r.t === "sec" && r.hidden && r.say !== r.ask && (!voice || !sound) && <p className="mx-auto mb-3 w-fit rounded-2xl bg-white/90 px-5 py-2 text-lg font-bold">{sound ? "Bu cihazda Türkçe ses yok. " : ""}Öğretmenimiz okusun: “{r.say}”</p>}<View key={anahtar} r={r as never} fb={fb} done={done} duran={paused} /></div>}
           </div>
           <canvas ref={tuval} className="pointer-events-none fixed inset-0 z-30" aria-hidden />
+          {uyku && sound && r && !paused && !msg && <button type="button" onClick={() => { sesUyandir(); sus(); say(r); }} className="fixed inset-x-0 bottom-[2.5vmin] z-40 mx-auto flex w-fit items-center gap-2 rounded-2xl bg-ink px-6 py-3 text-[clamp(1.05rem,3vmin,1.8rem)] font-extrabold text-white shadow-lift"><Volume2 aria-hidden />Ses durdu. Açmak için dokunun.</button>}
           <div aria-live="assertive" className="pointer-events-none fixed inset-x-0 bottom-[2.5vmin] z-40 flex justify-center">{msg && !paused && <span key={msg.n} className={cx("rounded-[2.4vmin] px-[4vmin] py-[1.4vmin] text-[clamp(1.4rem,4vmin,2.8rem)] font-extrabold text-white shadow-lift motion-safe:animate-[belir_.3s_cubic-bezier(.3,1.6,.5,1)]", msg.ok ? "bg-yaprak" : "bg-lila")}>{msg.t}</span>}</div>
           {paused && <div className="fixed inset-0 z-50 grid place-items-center bg-ink/60 p-4"><div role="group" aria-label="Oyun duraklatıldı" className="w-full max-w-md rounded-3xl bg-card p-8 text-center shadow-lift"><p className="text-3xl font-extrabold">Ara verdik</p><div className="mt-6 grid gap-3"><button type="button" autoFocus onClick={() => pause(false)} className="btn btn-1 min-h-16 text-2xl"><Play fill="currentColor" />Devam et</button><button type="button" onClick={() => void start()} className="btn btn-2 min-h-14 text-xl"><RotateCcw />Yeniden başlat</button><button type="button" onClick={quit} className="btn btn-3 min-h-14 text-xl"><X />Oyundan çık</button></div></div></div>}
         </div>}

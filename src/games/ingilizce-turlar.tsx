@@ -10,7 +10,7 @@ import { Foto } from "./gorsel";
 import * as I from "./ingilizce";
 import { belir, okunanDize, sarkiBul, type Bel } from "./sarkilar";
 import { soylenenSarki } from "./sarki-zaman";
-import { bekle, efekt, ingSesYok, sarkiCal, sesDinle, soyle, kayitCal, kayitHizi, sarkiKaydiAl, type SarkiKaydi } from "./ses";
+import { bekle, efekt, ingSesYok, sarkiCal, sesDinle, soyle, kayitAc, kayitCal, kayitHizi, sarkiKaydiAl, type SarkiKaydi } from "./ses";
 import { gir, kucuk, buyuk, Next, sonra, tile, yazi, type Ekran, type Fb } from "./turlar";
 import { cizimUrl, en } from "./varlik";
 
@@ -73,7 +73,7 @@ function SarkiOyunu({ r, fb, done, duran }: IP<"sarki">) {
     }
     setSira(false); setYer([0, -1]); setMod("bas"); setOgrendi(true);
   };
-  const cal = () => { akis(); void soyle("", { kayitli: true }); kaldigi.current = 0; setYer([0, -1]); setSira(false); setMod("cal"); }, b = mod === "bas" ? {} : belir(s, di, he), oynuyor = mod === "cal" || mod === "dinle", sozluk = [...new Set(s.dizeler.map((x) => x.en))];
+  const cal = () => { akis(); void soyle("", { kayitli: true }); if (kayit === undefined) kayitAc(); kaldigi.current = 0; setYer([0, -1]); setSira(false); setMod("cal"); }, b = mod === "bas" ? {} : belir(s, di, he), oynuyor = mod === "cal" || mod === "dinle", sozluk = [...new Set(s.dizeler.map((x) => x.en))];
   const hizlar = <div className="flex gap-1 rounded-2xl bg-white/90 p-1" role="group" aria-label="Şarkının hızı">{HIZ_ADI.map((h, i) => <button key={h} type="button" data-g aria-pressed={hiz === i} onClick={() => setHiz(i)} className={cx("min-h-12 rounded-xl px-4 text-[clamp(1rem,2.6vmin,1.6rem)] font-extrabold", hiz === i ? "bg-ink text-white" : "hover:bg-paper")}>{h}</button>)}</div>;
   return <div className="flex flex-col items-center gap-[2vmin]">
     <div className={cx(sahne, "relative h-[44vmin] w-[min(94vw,112vmin)] overflow-hidden p-[1.5vmin] max-sm:portrait:h-[62vw]")}><SarkiSahnesi ad={r.sarki} b={b} oynuyor={oynuyor} duran={duran} />
