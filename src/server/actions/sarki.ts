@@ -1,6 +1,6 @@
 "use server";
 import { z } from "zod";
-import { SARKI_TARZ, sarkiKredi, type SarkiTarz, type SarkiZamani } from "@/games/sarki-zaman";
+import { dizelerdenZaman, SARKI_TARZ, sarkiKredi, type SarkiTarz, type SarkiZamani, type SoylenenDize } from "@/games/sarki-zaman";
 import { SARKILAR, sarkiBul } from "@/games/sarkilar";
 import type { Result } from "@/lib/utils";
 import { AiError } from "../ai/providers";
@@ -30,6 +30,12 @@ export async function sarkiUret(x: { k: string; tarz: SarkiTarz }): Promise<Resu
   const l = (await getSettings()).ai_limitler, { data: no, error } = await sv.rpc("reserve_ai_usage", { p_user: v.profile.id, p_feature: "oyun-ses", p_provider: "elevenlabs", p_model: SARKI_MODEL, p_user_daily: 1_000_000, p_user_monthly: 1_000_000, p_global_daily: l.genel_gunluk, p_global_monthly: l.genel_aylik }); if (error) return err(error.message.includes("AI_GENEL") ? "Sitenin günlük yapay zekâ sınırı doldu." : "Kullanım kaydı açılamadı.");
   const kapat = (usd: number, status: "ok" | "error", not = "") => sv.from("ai_usage_logs").update({ cost_usd: usd, status, error: not.slice(0, 300) || null, prompt_version: "sarki-1" }).eq("id", no);
   try { const r = await sarkiSoylet(key, s, p.data.tarz); await kapat(r.usd, "ok"); return await sakla(p.data.k, r.mp3, r.zaman, "elevenlabs"); } catch (e) { await kapat(0, "error", (e as Error).message); return err(hata(e)); }
+}
+/** Yöneticinin dinleyerek düzelttiği söz sırasını ve zamanını kaydeder. Ses dosyası değişmez; yayındaki kayıtta bir dakika içinde geçerli olur. */
+export async function sarkiZamanKaydet(x: { id: string; dizeler: SoylenenDize[] }): Promise<Result> {
+  if (!(await admin())) return NO; const p = z.object({ id: z.uuid(), dizeler: z.array(z.object({ dize: z.number().int().min(0).max(40), anlar: z.array(z.number().min(0).max(600_000)).min(1).max(40) })).min(1).max(40) }).safeParse(x); if (!p.success) return err("Sözlerin zamanı okunamadı.");
+  const s = await db(), { data } = await s.from("game_assets").select("key,zaman").eq("id", p.data.id).eq("kind", "sarki").neq("status", "arsiv").maybeSingle(), sarki = data && sarkiBul(data.key); if (!sarki) return err("Kayıt bulunamadı.");
+  const zaman = dizelerdenZaman(sarki, data.zaman as SarkiZamani, p.data.dizeler); if (!zaman) return err("Dizeler sırayla ve kaydın içinde başlamalı."); const { error } = await s.from("game_assets").update({ zaman }).eq("id", p.data.id); if (error) { console.error("[şarkı]", error.message); return err("Düzeltme kaydedilemedi. Yeniden deneyin."); } return { ok: true, data: undefined };
 }
 /** Başka yerde (örneğin Suno'da) hazırlanan kaydı ekler. Sözler şarkınınkiyle aynı olmalıdır; ekrandaki heceler kayda göre hizalanır. Hizalama, sözler başka olsa da bir sonuç verir; uyup uymadığına yönetici dinleyerek karar verir. */
 export async function sarkiYukle(f: FormData): Promise<Result<{ uyum: number }>> {

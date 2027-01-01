@@ -1,6 +1,6 @@
 /** Oyun sesleri (yalnızca tarayıcı): kayıtlı seslendirme, yedek cihaz sesi ve oyun efektleri. */
 import { sayfaHisirtisi } from "./sayfa-sesi";
-import { calinanAralik, heceler, siradaki } from "./sarki-zaman";
+import { calinanAralik, heceler, siradaki, soylenenSarki } from "./sarki-zaman";
 import { cizelge, type Sarki } from "./sarkilar";
 import { efektUrl, ingilizceMi, parca, sesUrl, yalin } from "./varlik";
 
@@ -172,27 +172,30 @@ export function sarkiCal(s: Sarki, o: { tempo: number; bas?: number; an: (dize: 
   const saat = setInterval(adim, 40); adim();
   return () => { clearInterval(saat); bitik = true; if (!a || !b) return; if (bant === b) bant = null; b.gain.cancelScheduledValues(a.currentTime); b.gain.setTargetAtTime(0, a.currentTime, 0.02); setTimeout(() => b.disconnect(), 300); };
 }
-/** Şarkının söylenmiş kaydı: ses dosyası ve her hecenin anı (ms) */
-export type SarkiKaydi = { url: string; anlar: number[]; son: number };
+/** Şarkının söylenmiş kaydı: ses dosyası, her hecenin anı (ms) ve şarkıcı sözleri yineledi ya da atladıysa dizelerin sırası */
+export type SarkiKaydi = { url: string; anlar: number[]; son: number; sira?: number[] };
 const kayitlar = new Map<string, Promise<SarkiKaydi | null>>(); let soylenen: HTMLAudioElement | null = null, oge: HTMLAudioElement | null = null;
 /** Yayındaki kaydı bir kez indirir; kayıt yoksa ya da eksikse null döner, şarkı o zaman yalnızca ezgisiyle çalar.
  *  Dosya bütün olarak indirilir: Safari, parça parça istenemeyen sesi adresinden çalmaz. */
-export function sarkiKaydiAl(k: string, heceSayisi: number): Promise<SarkiKaydi | null> {
+export function sarkiKaydiAl(k: string, s: Sarki): Promise<SarkiKaydi | null> {
   const eski = kayitlar.get(k); if (eski) return eski; const adres = `/api/oyun-varlik/sarki/${k}`;
-  const p = (async () => { try { const z = await fetch(`${adres}?zaman`); if (!z.ok) return null; const { id, anlar, son } = (await z.json()) as { id: string; anlar: number[]; son: number }; if (anlar?.length !== heceSayisi) return null; const r = await fetch(`${adres}?v=${id}`); return r.ok ? { url: URL.createObjectURL(await r.blob()), anlar, son } : null; } catch { return null; } })();
+  const p = (async () => { try { const z = await fetch(`${adres}?zaman`); if (!z.ok) return null; const { id, anlar, son, sira } = (await z.json()) as { id: string; anlar: number[]; son: number; sira?: number[] }; if (sira?.some((i) => !s.dizeler[i]) || anlar?.length !== heceler(soylenenSarki(s, sira)).length) return null; const r = await fetch(`${adres}?v=${id}`); return r.ok ? { url: URL.createObjectURL(await r.blob()), anlar, son, sira } : null; } catch { return null; } })();
   kayitlar.set(k, p); void p.then((x) => { if (!x) setTimeout(() => kayitlar.delete(k), 60_000); }); return p;
 }
 let hizi = 1;
 /** Söylenen kaydın hızı; çalarken de değişir, ses incelip kalınlaşmaz. */
 export const kayitHizi = (h: number) => { hizi = h; if (soylenen) soylenen.playbackRate = h; };
-/** Söylenmiş kaydı çalar. `giris`: söze kalan vuruş. `olmadi`: tarayıcı sesi başlatmadı. Dönen işlev susturur. */
+let susan: (() => void) | null = null; // çalan kaydı bitirir: ses ögesi tek olduğu için yenisi başlarken eskisi kapanır
+/** Çalan kaydın neresinde olunduğu (ms); çalmıyorsa null */
+export const kayitAni = () => (soylenen && !soylenen.paused ? soylenen.currentTime * 1000 : null);
+/** Söylenmiş kaydı çalar; `s` şarkının kayıtta söylendiği hâlidir (soylenenSarki). `giris`: söze kalan vuruş. `olmadi`: tarayıcı sesi başlatmadı. Dönen işlev susturur. */
 export function kayitCal(s: Sarki, k: SarkiKaydi, o: { bas?: number; an: (dize: number, hece: number) => void; giris?: (kalan: number) => void; bitti: () => void; olmadi?: () => void }): () => void {
-  const H = heceler(s), ilk = Math.max(0, H.findIndex((h) => h.dize === (o.bas ?? 0))), a = (oge ??= new Audio()), vurus = 60_000 / (s.tempo * 0.9), { bas: ac, bit: kapa } = calinanAralik(k, vurus), nereden = ilk ? Math.max(0, k.anlar[ilk] - 400) : ac; let son = ilk - 1, sonGiris = 0, bitik = false;
+  susan?.(); const H = heceler(s), ilk = Math.max(0, H.findIndex((h) => h.dize === (o.bas ?? 0))), a = (oge ??= new Audio()), vurus = 60_000 / (s.tempo * 0.9), { bas: ac, bit: kapa } = calinanAralik(k, vurus), nereden = ilk ? Math.max(0, k.anlar[ilk] - 400) : ac; let son = ilk - 1, sonGiris = 0, bitik = false;
   a.src = k.url; // Hep aynı ses ögesi kullanılır: iPhone, dokunuşla bir kez çalınan ögenin sonra da çalmasına izin verir.
   a.defaultPlaybackRate = a.playbackRate = hizi; a.preservesPitch = true; a.muted = !acik; const atla = () => { if (a.currentTime * 1000 < nereden - 300) a.currentTime = nereden / 1000; }; if (nereden) atla(); a.onloadedmetadata = atla; soylenen = a;
   // Ortadan başlayan ve müziği sürerken biten kayıt yumuşakça açılıp kısılır (iPhone ses düzeyini değiştirmeye izin vermez, orada doğrudan başlar).
   const duzey = (ms: number) => { a.volume = Math.max(0, Math.min(1, nereden ? (ms - nereden) / 300 : 1, kapa < k.son ? (kapa - ms) / 1500 : 1)); }; duzey(nereden);
-  const birak = () => { bitik = true; clearInterval(saat); a.pause(); a.onloadedmetadata = null; if (soylenen === a) soylenen = null; }, bit = () => { if (!bitik) { birak(); o.bitti(); } };
+  const birak = () => { bitik = true; clearInterval(saat); a.pause(); a.onloadedmetadata = null; if (soylenen === a) soylenen = null; }, bit = () => { if (!bitik) { birak(); o.bitti(); } }; susan = bit;
   const saat = setInterval(() => { const ms = a.currentTime * 1000, g = a.paused || ilk ? 0 : Math.ceil((k.anlar[0] - ms) / vurus), kalan = g > 0 && g <= 4 ? g : 0; if (kalan !== sonGiris) { sonGiris = kalan; o.giris?.(kalan); } const i = siradaki(k.anlar, ms + 40); if (i > son && H[i]) { son = i; o.an(H[i].dize, H[i].hece); } if (!a.paused) duzey(ms); if (ms > (kapa < k.son ? kapa : k.son + 400)) bit(); }, 40);
   a.onended = bit; a.onerror = () => { if (!bitik) { birak(); (o.olmadi ?? o.bitti)(); } }; a.play().catch(() => { if (!bitik) { birak(); (o.olmadi ?? o.bitti)(); } }); return birak;
 }

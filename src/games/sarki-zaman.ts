@@ -3,8 +3,11 @@ import type { Sarki } from "./sarkilar";
 
 /** Kayıtta bir sözcüğün söylendiği aralık, ms */
 export type SozAni = { soz: string; bas: number; son: number };
-/** anlar: şarkının her hecesinin başladığı an (ms), dizeler art arda · son: kaydın uzunluğu · uyum: sözlerin ne kadarı kayıtta bulundu (0-1) */
-export type SarkiZamani = { anlar: number[]; son: number; uyum: number };
+/** anlar: söylenen her hecenin başladığı an (ms), dizeler art arda · son: kaydın uzunluğu · uyum: sözlerin ne kadarı kayıtta bulundu (0-1)
+ *  sira: şarkıcının dizeleri gerçekte söylediği sıra (yöneticinin düzelttiği kayıtlarda). Söyleten model bir dizeyi yineleyebiliyor ya da atlayabiliyor; kendi verdiği zaman bilgisi bunu göstermiyor. */
+export type SarkiZamani = { anlar: number[]; son: number; uyum: number; sira?: number[] };
+/** Şarkının kayıtta söylendiği hâli: yinelenen dize yeniden geçer, atlanan dize çıkar. */
+export const soylenenSarki = (s: Sarki, sira?: number[]): Sarki => (sira ? { ...s, dizeler: sira.map((i) => s.dizeler[i]) } : s);
 /** Sözlerin en az bu kadarı kayıtta bulunmalı; altında ekrandaki sözler sesi tutmaz. */
 export const EN_AZ_UYUM = 0.85;
 
@@ -27,6 +30,27 @@ export const siradaki = (anlar: number[], ms: number) => { let a = 0, b = anlar.
 /** Kaydın çalınacak aralığı (ms). Söyleten model söze girmeden on saniyeden uzun çalabiliyor, sonuna da sözsüz müzik ekleyebiliyor; çocuklar beklemesin diye sözden dört vuruş önce girilir, son heceden sekiz vuruş sonra kısılarak bitirilir. */
 export function calinanAralik({ anlar, son }: Pick<SarkiZamani, "anlar" | "son">, vurus: number): { bas: number; bit: number } {
   const bas = (anlar[0] ?? 0) - 4 * vurus, bit = (anlar.at(-1) ?? 0) + 8 * vurus; return { bas: bas > 1000 ? bas : 0, bit: son && bit > son - 1500 ? son : bit };
+}
+
+// ───── Düzeltme ─────
+/** Kayıtta söylenen bir dize: şarkının kaçıncı dizesi ve hecelerinin anları */
+export type SoylenenDize = { dize: number; anlar: number[] };
+export function soylenenDizeler(s: Sarki, z: Pick<SarkiZamani, "anlar" | "sira">): SoylenenDize[] { let i = 0; return (z.sira ?? s.dizeler.map((_, d) => d)).map((dize) => ({ dize, anlar: z.anlar.slice(i, (i += s.dizeler[dize].hece.length)) })); }
+/** Dizeyi verilen anda başlatır. Hecelerin arası, dizenin kayıttaki en yakın söylenişinden (yoksa vuruşundan) alınır. */
+export function dizeKoy(s: Sarki, l: SoylenenDize[], dize: number, bas: number): SoylenenDize {
+  const en = s.dizeler[dize].en, v = 60_000 / (s.tempo * 0.9), uzak = (x: SoylenenDize) => Math.abs(x.anlar[0] - bas), ornek = l.filter((x) => s.dizeler[x.dize].en === en && x.anlar.at(-1)! - x.anlar[0] > 150).sort((a, b) => uzak(a) - uzak(b))[0]; let t = 0;
+  return { dize, anlar: (ornek ? ornek.anlar.map((a) => a - ornek.anlar[0]) : s.dizeler[dize].nota.map(([, n]) => { const x = t; t += n * v; return x; })).map((a) => Math.round(bas + a)) };
+}
+/** Düzeltilen dizeleri kaydın zamanına çevirir. Sonraki dize başladığında önceki biter; şarkıya ya da kayda sığmayan düzeltme null döner. */
+export function dizelerdenZaman(s: Sarki, z: SarkiZamani, l: SoylenenDize[]): SarkiZamani | null {
+  if (!l.length || l.length > 40 || l.some((x, i) => !s.dizeler[x.dize] || x.anlar.length !== s.dizeler[x.dize].hece.length || x.anlar.some((a, j) => !Number.isFinite(a) || a < (j ? x.anlar[j - 1] : 0)) || x.anlar[0] > z.son || (i > 0 && x.anlar[0] <= l[i - 1].anlar[0]))) return null;
+  return { anlar: l.flatMap((x, i) => x.anlar.map((a) => Math.round(Math.min(a, l[i + 1]?.anlar[0] ?? z.son)))), son: z.son, uyum: z.uyum, sira: l.map((x) => x.dize) };
+}
+/** Kayıtta dinlenip bakılması gereken yerler: dizenin sözleri aynı ana yığılmışsa şarkıcı onu atlamış, ardından uzun ara varsa araya söz eklemiş olabilir. */
+export type Supheli = { dize: number; ne: "atlanmis" | "ara" };
+export function supheliDizeler(s: Sarki, z: SarkiZamani): Supheli[] {
+  if (z.sira) return []; const l = soylenenDizeler(s, z), aralar = l.slice(1).map((x, i) => (x.anlar[0] - l[i].anlar.at(-1)!) / s.dizeler[l[i].dize].nota.at(-1)![1]), orta = [...aralar].sort((a, b) => a - b)[aralar.length >> 1];
+  return l.flatMap(({ dize, anlar }, i): Supheli[] => (anlar.length > 1 && anlar.at(-1)! - anlar[0] < 150 ? [{ dize, ne: "atlanmis" }] : i < aralar.length && aralar[i] > orta * 1.8 && l[i + 1].anlar[0] - anlar.at(-1)! > 1500 ? [{ dize, ne: "ara" }] : []));
 }
 
 // ───── Söyletme ─────

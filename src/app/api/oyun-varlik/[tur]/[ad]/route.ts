@@ -18,7 +18,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ tur: str
   }
   if (tur === "sarki") {
     const s = anon(), { data, error } = await s.from("game_assets").select("id,path,zaman").eq("kind", "sarki").eq("key", ad).eq("status", "yayinda").maybeSingle(); if (error) console.error("[şarkı]", error.message); if (!data) return yok();
-    if (q.has("zaman")) { const z = data.zaman as SarkiZamani; return Response.json({ id: data.id, anlar: z.anlar, son: z.son }, { headers: { "Cache-Control": KISA } }); }
+    if (q.has("zaman")) { const z = data.zaman as SarkiZamani; return Response.json({ id: data.id, anlar: z.anlar, son: z.son, sira: z.sira }, { headers: { "Cache-Control": KISA } }); }
     const d = (await s.storage.from(KOVA).download(data.path)).data; return d ? ver(new Uint8Array(await d.arrayBuffer()), "audio/mpeg") : yok();
   }
   if (tur !== "cizim" && tur !== "ses") return yok();

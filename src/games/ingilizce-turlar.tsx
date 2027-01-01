@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 /** İngilizce oyunların ekranları. Yönergeyi Minik Türkçe söyler; öğretilen söz İngilizcedir, ekranda hep yazılıdır ve dokununca yeniden okunur. */
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Check, Ear, Music, Play, RotateCcw, Volume2 } from "lucide-react";
 import { cx } from "@/lib/utils";
 import type { Round } from "./engine";
@@ -9,6 +9,7 @@ import { Cocuk, Eller } from "./figur";
 import { Foto } from "./gorsel";
 import * as I from "./ingilizce";
 import { belir, okunanDize, sarkiBul, type Bel } from "./sarkilar";
+import { soylenenSarki } from "./sarki-zaman";
 import { bekle, efekt, ingSesYok, sarkiCal, sesDinle, soyle, kayitCal, kayitHizi, sarkiKaydiAl, type SarkiKaydi } from "./ses";
 import { gir, kucuk, buyuk, Next, sonra, tile, yazi, type Ekran, type Fb } from "./turlar";
 import { cizimUrl, en } from "./varlik";
@@ -46,20 +47,22 @@ function SarkiSahnesi({ ad, b, oynuyor, duran }: { ad: string; b: Bel; oynuyor: 
 }
 /** Önce sözler dize dize dinlenir ve yinelenir, sonra müzikle söylenir. Söylenen hece boyanır. */
 function SarkiOyunu({ r, fb, done, duran }: IP<"sarki">) {
-  const s = sarkiBul(r.sarki), akis = useAkis(duran), [mod, setMod] = useState<"bas" | "dinle" | "cal" | "son">("bas"), [yer, setYer] = useState<[number, number]>([0, -1]), [sira, setSira] = useState(false), [hiz, setHiz] = useState(r.yavas ? 0 : 1), [giris, setGiris] = useState(0), [ogrendi, setOgrendi] = useState(false), kaldigi = useRef(0), geri = useRef(fb), [di, he] = yer, d = s.dizeler[di];
+  const asil = sarkiBul(r.sarki), akis = useAkis(duran), [mod, setMod] = useState<"bas" | "dinle" | "cal" | "son">("bas"), [yer, setYer] = useState<[number, number]>([0, -1]), [sira, setSira] = useState(false), [hiz, setHiz] = useState(r.yavas ? 0 : 1), [giris, setGiris] = useState(0), [ogrendi, setOgrendi] = useState(false), kaldigi = useRef(0), geri = useRef(fb);
   useEffect(() => { geri.current = fb; });
   // Yayında söylenmiş kaydı varsa şarkı ondan dinlenir; yoksa ya da dört saniyede inmezse ezgisi çalar, sözleri sınıf söyler.
   const [kayit, setKayit] = useState<SarkiKaydi | null | undefined>(undefined), calan = useRef(false);
   useEffect(() => { calan.current = mod === "cal"; }, [mod]);
   useEffect(() => {
-    let canli = true; const p = sarkiKaydiAl(r.sarki, s.dizeler.reduce((t, x) => t + x.hece.length, 0)); void Promise.race([p, bekle(4000).then(() => null)]).then((k) => { if (canli) setKayit(k); });
+    let canli = true; const p = sarkiKaydiAl(r.sarki, asil); void Promise.race([p, bekle(4000).then(() => null)]).then((k) => { if (canli) setKayit(k); });
     void p.then((k) => { if (canli && k && !calan.current) setKayit(k); }); return () => { canli = false; }; // geç inen kayıt, süren şarkıyı bölmeden sonraki söyleyişte kullanılır
-  }, [r.sarki, s]);
+  }, [r.sarki, asil]);
+  // Çalarken ekran, şarkıcının söylediği sırayı izler; sözler öğrenilirken şarkının kendi sırası geçerlidir.
+  const s = useMemo(() => soylenenSarki(asil, mod === "cal" || mod === "son" ? kayit?.sira : undefined), [asil, mod, kayit]), [di, he] = yer[0] < s.dizeler.length ? yer : ([0, -1] as const), d = s.dizeler[di];
   // Kaydın hızı çalarken değişir; ezgi ise yeni hızda, kaldığı dizeden yeniden başlar.
   const ezgiHizi = kayit ? 1 : HIZ[hiz]; useEffect(() => { kayitHizi(HIZ[hiz]); }, [hiz]);
   useEffect(() => {
     if (mod !== "cal" || duran || kayit === undefined) return; const o = { bas: kaldigi.current, giris: setGiris, an: (i: number, h: number) => { kaldigi.current = i; setYer([i, h]); }, bitti: () => { kaldigi.current = 0; setMod("son"); geri.current(true, { son: true }); } };
-    return kayit ? kayitCal(s, kayit, { ...o, olmadi: () => setKayit(null) }) : sarkiCal(s, { ...o, tempo: s.tempo * ezgiHizi });
+    return kayit ? kayitCal(s, kayit, { ...o, olmadi: () => { kaldigi.current = 0; setYer([0, -1]); setKayit(null); } }) : sarkiCal(s, { ...o, tempo: s.tempo * ezgiHizi });
   }, [mod, duran, ezgiHizi, s, kayit]);
   const dinle = async () => {
     const a = akis(), gorulen = new Set<string>(); void soyle("", { kayitli: true }); setMod("dinle"); let ilk = true;
