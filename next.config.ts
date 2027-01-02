@@ -20,7 +20,7 @@ const nextConfig: NextConfig = {
   experimental: { serverActions: { bodySizeLimit: "4mb" } },
   serverExternalPackages: ["unpdf"],
   turbopack: { root: import.meta.dirname, rules: { "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" } } },
-  async redirects() { return [{ source: "/etkinlikler/okul-oncesi-etkinlikleri", destination: "/okul-oncesi-etkinlikleri", permanent: true }, { source: "/panel/bildirimler", destination: "/panel", permanent: false }]; },
+  async redirects() { return [{ source: "/etkinlikler/okul-oncesi-etkinlikleri", destination: "/okul-oncesi-etkinlikleri", permanent: true }, { source: "/tasarla/2027-takvimi", destination: "/tasarla", permanent: true }, { source: "/panel/bildirimler", destination: "/panel", permanent: false }]; },
   async headers() {
     // Arka plan silme aracı kendi kutusunda çalışır: dışarıya bağlanamaz, yalnızca orada WebAssembly açıktır.
     const kutu = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' blob: data:; img-src 'self' data: blob:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; object-src 'none'";

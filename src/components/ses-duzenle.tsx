@@ -5,6 +5,7 @@ import { cx } from "@/lib/utils";
 import * as V from "@/server/actions/varlik";
 import type { Varlik } from "@/server/oyun-varlik";
 import { ingilizceMi } from "@/games/varlik";
+import { sesKipi } from "@/games/ses-motoru";
 import { useAction, useToast } from "./client";
 import { Badge } from "./ui";
 
@@ -74,7 +75,7 @@ export function SesDuzenle({ ses, okunan, okumaTl, harfle, acik, bitti }: { /** 
     const k = kayitci.current; if (k) { k.r.stop(); return; } dur();
     // Yönetime başka sayfadan geçildiyse tarayıcı ilk sayfanın iznini uygular; yenileyince mikrofon açılır.
     const f = (document as unknown as { featurePolicy?: { allowsFeature: (x: string) => boolean } }).featurePolicy; if (f && !f.allowsFeature("microphone")) { toast("Mikrofon için sayfayı bir kez yenileyin, sonra yeniden deneyin.", false); return; }
-    let akis: MediaStream; try { akis = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); } catch (e) { toast((e as Error).name === "NotFoundError" ? "Bu cihazda mikrofon bulunamadı." : "Mikrofona izin verilmedi. Adres çubuğundaki izinlerden açabilirsiniz.", false); return; }
+    let akis: MediaStream; sesKipi("auto"); try { akis = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); } catch (e) { toast((e as Error).name === "NotFoundError" ? "Bu cihazda mikrofon bulunamadı." : "Mikrofona izin verilmedi. Adres çubuğundaki izinlerden açabilirsiniz.", false); return; }
     const r = new MediaRecorder(akis), parcalar: Blob[] = [], t0 = Date.now(); r.ondataavailable = (e) => { if (e.data.size) parcalar.push(e.data); };
     r.onstop = () => { const x = kayitci.current; if (x) clearInterval(x.sayac); kayitci.current = null; akis.getTracks().forEach((t) => t.stop()); setKayitta(null); void elle(new Blob(parcalar, { type: r.mimeType }), "Kendi kaydınız"); };
     const sayac = setInterval(() => { const s = (Date.now() - t0) / 1000; setKayitta(s); if (s >= EN_UZUN && r.state === "recording") r.stop(); }, 100); kayitci.current = { r, akis, sayac }; setKayitta(0); r.start();

@@ -16,17 +16,6 @@ const OZEL = (yil: number): Gun[] => [{ ay: 3, g: 18, ad: "Çanakkale Zaferi ve 
 export const gunler = (yil: number, ay: number, o: { tatil?: boolean; ozel?: boolean }): Gun[] => [...(o.tatil ? [...SABIT, ...(DINI[yil] ?? [])] : []), ...(o.ozel ? OZEL(yil) : [])].filter((x) => x.ay === ay).sort((a, b) => a.g - b.g || (a.s ?? a.g) - (b.s ?? b.g));
 export const diniBilinen = (yil: number) => yil in DINI;
 
-const AY_NO = new Map([...AYLAR.map((a, i) => [a.toLocaleLowerCase("tr"), i + 1] as const), ...AYLAR.map((a, i) => [a.toLocaleLowerCase("tr").slice(0, 3), i + 1] as const)]);
-/** "Ada 14 Mart", "Ada 14.03" ya da "Ada, 14/3/2022" satırlarını okur; yıl atılır, okunamayan satırlar ayrıca döner. */
-export function dogumOku(metin: string): { liste: { ad: string; g: number; ay: number }[]; okunamadi: string[] } {
-  const liste: { ad: string; g: number; ay: number }[] = [], okunamadi: string[] = [];
-  for (const s of metin.split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 80)) {
-    const m = /^(.*?\p{L}.*?)[\s,;:–-]+(\d{1,2})[\s./-]+(\d{1,2}|\p{L}+)(?:[\s./-]+\d{2,4})?\.?$/u.exec(s), g = Number(m?.[2]), a = m && (/^\d/.test(m[3]) ? Number(m[3]) : AY_NO.get(m[3].toLocaleLowerCase("tr")) ?? AY_NO.get(m[3].toLocaleLowerCase("tr").slice(0, 3)));
-    if (m && a && a >= 1 && a <= 12 && g >= 1 && g <= new Date(Date.UTC(2028, a, 0)).getUTCDate()) liste.push({ ad: m[1].trim().slice(0, 40), g, ay: a }); else okunamadi.push(s);
-  }
-  return { liste, okunamadi };
-}
-
 /** Takvimin çizilecek parçaları, kendi kutusunun sol üstüne göre. Ekran ve PDF aynı listeyi kullanır. */
 export function takvimParcalari(e: TakvimEl): El[] {
   const l: El[] = []; let no = 0;

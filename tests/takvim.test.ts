@@ -6,7 +6,7 @@ import { ART } from "@/scene/art";
 import { premiumCizimler, UCRETSIZ_CIZIM } from "@/scene/cizimler";
 import { designSchemas, takvimIstekSema } from "@/scene/schema";
 import { toBlackWhite } from "@/scene/sheets";
-import { AYLAR, ayBilgisi, diniBilinen, dogumOku, gunler, GUNLER, takvimParcalari, tasanYazi } from "@/scene/takvim";
+import { AYLAR, ayBilgisi, diniBilinen, gunler, GUNLER, takvimParcalari, tasanYazi } from "@/scene/takvim";
 import { kurTakvim, TAKVIM_SABLON } from "@/scene/takvim-sablon";
 import type { TakvimEl, TakvimFoto, TakvimIstek } from "@/scene/types";
 import { CIZIMLER } from "@/server/oyun-cizim";
@@ -24,9 +24,6 @@ describe("2027 takvimi", () => {
     expect(g(3, { tatil: true, ozel: false })).toEqual(["8 Ramazan Bayramı arifesi", "9-11 Ramazan Bayramı"]); expect(g(5)).toEqual(["1 Emek ve Dayanışma Günü", "9 Anneler Günü", "15 Kurban Bayramı arifesi", "16-19 Kurban Bayramı", "19 Atatürk’ü Anma, Gençlik ve Spor Bayramı"]);
     expect(g(6)).toContain("20 Babalar Günü"); expect(g(4).join()).toContain("23 Ulusal Egemenlik ve Çocuk Bayramı"); expect(g(10).join()).toContain("29 Cumhuriyet Bayramı"); expect(g(11).join()).toContain("24 Öğretmenler Günü"); expect(g(1, { tatil: false, ozel: false })).toEqual([]);
     expect(diniBilinen(2027)).toBe(true); expect(diniBilinen(2028)).toBe(false); expect(gunler(2028, 3, { tatil: true })).toEqual([]);
-  });
-  it("doğum günü satırlarını okur, okuyamadığını söyler", () => {
-    expect(dogumOku("Ada 14 Mart\nKerem, 3/11/2022\nZeynep Nur - 5 ağustos\nElif 9.2.\n\nyalnızca ad\nCan 31 Nisan\nEce 12 13")).toEqual({ liste: [{ ad: "Ada", g: 14, ay: 3 }, { ad: "Kerem", g: 3, ay: 11 }, { ad: "Zeynep Nur", g: 5, ay: 8 }, { ad: "Elif", g: 9, ay: 2 }], okunamadi: ["yalnızca ad", "Can 31 Nisan", "Ece 12 13"] });
   });
   it("her biçim ve boyda bütün günler yazılır, hiçbir şey kutudan taşmaz", () => {
     const kotu: string[] = []; for (const stil of ["sade", "kutu", "yuvarlak", "renkli", "cizgili", "mini"] as const) for (const [w, h] of [[527, 308], [312, 443], [130, 110], [782, 436], [210, 214]]) for (let ay = 1; ay <= 12; ay++) {

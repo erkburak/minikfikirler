@@ -7,11 +7,11 @@ import { storySchema } from "@/lib/story-sema";
 import { mondayOf, today, type Result } from "@/lib/utils";
 import { premiumCizimler, resimli, TEMALAR, UCRETSIZ_CIZIM } from "@/scene/cizimler";
 import { BICIMLER, kur, type Istek } from "@/scene/duzen";
-import { designScene, designSchemas, takvimIstekSema, type DesignKind } from "@/scene/schema";
+import { designScene, designSchemas, kilifIstekSema, type DesignKind } from "@/scene/schema";
 import { buildSheet, type SheetSpec } from "@/scene/sheets";
-import { kurTakvim, TAKVIM_SABLON } from "@/scene/takvim-sablon";
+import { kalip, KILIF_SABLON, kurKilif } from "@/scene/kilif";
 import { temaSahnesi, temaSayfasi } from "@/scene/tema-seti";
-import type { Scene, TakvimIstek } from "@/scene/types";
+import type { KilifIstek, Scene } from "@/scene/types";
 import { activeViewer } from "../auth";
 import { getContentById, getDetails, getThemes } from "../contents";
 import { getGame, labPage } from "../games";
@@ -27,17 +27,17 @@ async function insert(table: WorkTable, row: object): Promise<Result<{ id: strin
   return error ? { ok: false, error: trError(error) } : { ok: true, data };
 }
 const istekSema = z.object({ bicim: z.enum(BICIMLER.map((b) => b.k) as [string]), tema: z.enum(TEMALAR.map((t) => t.k) as [string]), baslik: z.string().trim().max(120), alt: z.string().trim().max(300), liste: z.array(z.string().trim().min(1).max(60)).max(120), no: z.number().int().min(0).max(40), tohum: z.number().int().min(0).max(1e6) });
-/** Yeni tasarım: hızlı kurucudan (istek), boş sayfadan (bos), hazır şablondan, kütüphane içeriğinden ya da laboratuvar sayfasından. Her durumda serbestçe düzenlenen sayfalar oluşur. */
-export async function createDesign(input: { kind: DesignKind; template?: string; bos?: { w: number; h: number }; istek?: Omit<Istek, "acik" | "ad">; takvim?: TakvimIstek; contentId?: string; lab?: { slug: string; yas: string; no: number }; tema?: { slug: string; sayfa: string } }): Promise<Result<{ id: string }>> {
+/** Yeni tasarım: hızlı kurucudan (istek), çikolata kılıfından, boş sayfadan (bos), hazır şablondan, kütüphane içeriğinden ya da laboratuvar sayfasından. Her durumda serbestçe düzenlenen sayfalar oluşur. */
+export async function createDesign(input: { kind: DesignKind; template?: string; bos?: { w: number; h: number }; istek?: Omit<Istek, "acik" | "ad">; kilif?: KilifIstek; contentId?: string; lab?: { slug: string; yas: string; no: number }; tema?: { slug: string; sayfa: string } }): Promise<Result<{ id: string }>> {
   const v = await activeViewer(); if (!v) return NO;
-  const p = z.object({ kind: z.enum(["calisma-kagidi", "kart", "pano", "etiket", "serbest"]), template: z.string().max(40).optional(), bos: z.object({ w: z.number().int().min(200).max(1200), h: z.number().int().min(200).max(1200) }).optional(), istek: istekSema.optional(), takvim: takvimIstekSema.optional(), contentId: uuid.optional(), lab: z.object({ slug: z.string().max(100), yas: z.string().max(5), no: z.number().int().min(1).max(99) }).optional(), tema: z.object({ slug: z.string().max(100), sayfa: z.string().max(20) }).optional() }).safeParse(input); if (!p.success) return BAD;
+  const p = z.object({ kind: z.enum(["calisma-kagidi", "kart", "pano", "etiket", "serbest"]), template: z.string().max(40).optional(), bos: z.object({ w: z.number().int().min(200).max(1200), h: z.number().int().min(200).max(1200) }).optional(), istek: istekSema.optional(), kilif: kilifIstekSema.optional(), contentId: uuid.optional(), lab: z.object({ slug: z.string().max(100), yas: z.string().max(5), no: z.number().int().min(1).max(99) }).optional(), tema: z.object({ slug: z.string().max(100), sayfa: z.string().max(20) }).optional() }).safeParse(input); if (!p.success) return BAD;
   const { kind, template, bos, istek } = p.data, acik = v.premium ? () => true : (k: string) => UCRETSIZ_CIZIM.has(k), ekle = (scene: Scene, title: string, o: { kind?: DesignKind; content_id?: string } = {}) => insert("user_designs", { kind: "serbest", title: title.slice(0, 160), ...o, data: { scene: resimli(scene, acik) } });
   if (istek) { const ad = new Map((await cizimKatalogu()).map((c) => [c.key, c.ad])), sahne = kur({ ...istek, acik: v.premium ? undefined : acik, ad: (k) => ad.get(k) ?? "" }); if (!v.premium && premiumCizimler(sahne).length) return PREMIUM_CIZIM; return ekle(sahne, istek.baslik || sahne.bicim || "Tasarımım"); }
-  if (p.data.takvim) {
-    const q = p.data.takvim, t = TAKVIM_SABLON.find((x) => x.k === q.sablon); if (!t || q.fotolar.some((f) => [f.p, f.k].some((y) => y && !y.startsWith(v.profile.id + "/")))) return BAD;
-    if (t.premium && !v.premium) return { ok: false, error: "Bu takvim şablonu Premium üyelere açık. Ücretsiz şablonlardan birini seçin veya üyeliğinizi yükseltin." };
-    const ad = new Map((await cizimKatalogu()).map((c) => [c.key, c.ad])), sahne = kurTakvim(q, { acik: v.premium ? undefined : acik, ad: (k) => ad.get(k) ?? "" }); if (!v.premium && premiumCizimler(sahne).length) return PREMIUM_CIZIM;
-    return ekle(sahne, `${q.baslik ? q.baslik + " " : ""}${q.yil} Takvimi`);
+  if (p.data.kilif) {
+    const q = p.data.kilif, t = KILIF_SABLON.find((x) => x.k === q.sablon); if (!t || !kalip(q.olcu).adet) return BAD;
+    if (t.premium && !v.premium) return { ok: false, error: "Bu kılıf Premium üyelere açık. Ücretsiz kılıflardan birini seçin veya üyeliğinizi yükseltin." };
+    const ad = new Map((await cizimKatalogu()).map((c) => [c.key, c.ad])), sahne = kurKilif(q, { acik: v.premium ? undefined : acik, ad: (k) => ad.get(k) ?? "" }); if (!v.premium && premiumCizimler(sahne).length) return PREMIUM_CIZIM;
+    return ekle(sahne, `${t.ad} çikolata kılıfı`);
   }
   if (bos) return ekle({ ...bos, pages: [{ els: [] }] }, "Yeni tasarım");
   if (p.data.lab) { const { slug, yas, no } = p.data.lab, g = await getGame(slug), s = g?.status === "yayinda" ? await labPage(g, yas, no, v.premium) : null; return s ? ekle(buildSheet(s.sheet, g!.name), `${g!.name} (kopyam)`) : { ok: false, error: "Bu sayfa düzenlemeye açılamıyor." }; }

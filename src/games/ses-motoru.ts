@@ -9,8 +9,10 @@ const uyku = (b: boolean) => { if (uykuda !== b) { uykuda = b; haber(); } };
 const iste = (c: AudioContext) => { try { void c.resume().catch(() => {}); } catch { /* bazı sürümler hatayı doğrudan verir */ } };
 const kapat = (c: AudioContext) => { try { void c.close().catch(() => {}); } catch { /* kapanmış */ } };
 
+/** iPhone ve iPad sessize alınmışken sayfa sesini kısar. Bunun bir masal ya da oyun sesi olduğu bildirilince müzik uygulamaları gibi yine çalar (Safari 16.4 ve sonrası). Mikrofon bu kipte açılmaz; kayıttan önce "auto" seçilir. */
+export const sesKipi = (k: "playback" | "auto") => { try { const s = (navigator as { audioSession?: { type: string } }).audioSession; if (s && s.type !== k) s.type = k; } catch { /* eski tarayıcı */ } };
 /** Motor; yoksa kurulur, çalışmıyorsa uyanması istenir. Tarayıcı ses desteklemiyorsa null. */
-export function motor(): AudioContext | null { try { if (!ac || ac.state === "closed") ac = new AudioContext(); if (ac.state !== "running") iste(ac); return ac; } catch { return null; } }
+export function motor(): AudioContext | null { try { sesKipi("playback"); if (!ac || ac.state === "closed") ac = new AudioContext(); if (ac.state !== "running") iste(ac); return ac; } catch { return null; } }
 /** Motor ses vermiyor mu? Ekranda "dokunun" notu bununla görünür. */
 export const sesUykuda = () => uykuda;
 /** Motor uyuyunca, uyanınca ya da yenisiyle değişince haber verir. */

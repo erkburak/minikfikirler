@@ -1,0 +1,39 @@
+import { existsSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { PDFDocument } from "pdf-lib";
+import { KILIF_TANITIM, tasarimOrnegi } from "@/content/tasarim-ornek";
+import { ART } from "@/scene/art";
+import { premiumCizimler, UCRETSIZ_CIZIM } from "@/scene/cizimler";
+import { satirAraligi, textLines, textWidth } from "@/scene/draw";
+import { adSiniri, kalip, KILIF_GRUP, KILIF_SABLON, kilifYuzleri, kurKilif, MM, OLCU_SINIR, OLCULER, type KilifSablon } from "@/scene/kilif";
+import { designSchemas, kilifIstekSema } from "@/scene/schema";
+import { toBlackWhite } from "@/scene/sheets";
+import type { El, KilifIstek, Olcu, Scene } from "@/scene/types";
+import { CIZIMLER } from "@/server/oyun-cizim";
+import { Pdf } from "@/server/pdf";
+
+const bilinen = new Set([...CIZIMLER.map((c) => c.key), ...Object.keys(ART)]), acik = (k: string) => UCRETSIZ_CIZIM.has(k), KUCUK: Olcu = { en: 25, boy: 60, kal: 4 }, olculer = [...OLCULER.map((o) => o[1]), KUCUK];
+const ADLAR = ["Ada", "Zeynep Nur", "Abdurrahman", "Muhammed Emir", "Ece", "Şükrü"];
+const q = (t: KilifSablon, o: Partial<KilifIstek> = {}): KilifIstek => ({ sablon: t.k, on: t.on, arka: t.arka, imza: "Ayşe Öğretmenin", adlar: [], olcu: OLCULER[0][1], ...o });
+const yazilar = (s: Scene) => s.pages.flatMap((p) => p.els.flatMap((e) => (e.t === "text" ? [e.text.replace(/\s+/g, " ")] : []))), oge = (s: Scene, f: (e: El) => void) => s.pages.forEach((p) => p.els.forEach(f));
+/** Yazısı kutusuna sığmayan ya da sayfadan taşan öğeler */
+const kusur = (s: Scene) => { const k: string[] = []; oge(s, (e) => {
+  if (e.t === "cizim" && !bilinen.has(e.key)) k.push(`çizim ${e.key}`); if (e.x < -60 || e.y < -2 || e.x + e.w > s.w + 60 || e.y + e.h > s.h + 2) k.push(`taşma ${e.t} ${Math.round(e.x)},${Math.round(e.y)} ${Math.round(e.w)}x${Math.round(e.h)}`);
+  if (e.t === "text" && !e.rot) { const l = textLines(e); if (l.some((x) => textWidth(x.s, e.size, e.bold, e.font, e.ara) > e.w + 2)) k.push(`en: ${e.text}`); if (l.length * e.size * satirAraligi(e.font) > e.h + e.size * 0.6) k.push(`boy: ${e.text} ${Math.round(l.length * e.size * satirAraligi(e.font))}/${Math.round(e.h)}`); }
+}); return k; };
+
+describe("çikolata kılıfı", () => {
+  it("kalıp paketi sarar: iki geniş ve iki dar yüz, paketten büyük ama 2 mm'den az payla", () => { for (const o of olculer) { const b = kalip(o); expect(b.en / MM).toBeGreaterThan(o.en); expect(b.en / MM).toBeLessThan(o.en + 2); expect(b.boy / MM).toBeGreaterThan(o.boy); expect(b.boy / MM).toBeLessThan(o.boy + 2); expect(b.yan / MM).toBeGreaterThanOrEqual(o.kal); expect(b.W).toBeCloseTo(10 * MM + 2 * (b.en + b.yan), 1); expect(b.adet).toBeGreaterThan(0); } });
+  it("A4'e sığmayan ölçüde boş sayfa döner, hata vermez", () => { const o = { en: 80, boy: 200, kal: 25 }; expect(kalip(o).adet).toBe(0); expect(adSiniri(o)).toBe(0); expect(kurKilif(q(KILIF_SABLON[0], { olcu: o })).pages[0].els).toEqual([]); });
+  it("her şablon her boyda geçerli, yazısı kutusuna sığan ve bilinen çizimlerden oluşan sayfa kurar", () => { const k: string[] = []; for (const t of KILIF_SABLON) for (const olcu of olculer) for (const adlar of [[], ADLAR]) { const s = kurKilif(q(t, { olcu, adlar })), ad = `${t.k} ${olcu.en}x${olcu.boy} ${adlar.length}`; if (!designSchemas.serbest.safeParse({ scene: s }).success) k.push(`${ad} şema`); for (const p of s.pages) if (new Set(p.els.map((e) => e.id)).size !== p.els.length) k.push(`${ad} kimlik`); k.push(...kusur(s).map((x) => `${ad} ${x}`)); } expect(k).toEqual([]); });
+  it("uzun yazılar da kutusunda kalır", () => { const k: string[] = []; for (const t of KILIF_SABLON) for (const olcu of olculer) k.push(...kusur(kurKilif(q(t, { olcu, on: "Yarıyıl Tatilin Kutlu ve Mutlu Olsun Canım", arka: "Bu dönem birlikte çok güzel şeyler öğrendik, oyunlar oynadık, şarkılar söyledik, resimler yaptık. Şimdi dinlenme zamanı. Kitap okumayı, oyun oynamayı, sevdiklerine sarılmayı unutma. Seni çok seviyorum, görüşmek üzere!", imza: "Sevgiyle, Ayşegül Öğretmenin", adlar: ["Abdurrahman Gazi", "Ece"] }))).map((x) => `${t.k} ${olcu.en} ${x}`)); expect(k).toEqual([]); });
+  it("her çocuğun adı bir kılıfta yer alır, adsızken elle yazılacak yer kalır", () => { for (const t of KILIF_SABLON) { const y = yazilar(kurKilif(q(t, { adlar: ADLAR }))).join("|"); for (const a of ADLAR) expect(y, `${t.k} ${a}`).toContain(a); if (!t.cocuktan) { expect(y).toContain("Sevgili Ada,"); expect(yazilar(kurKilif(q(t)))).toContain("Sevgili"); } } });
+  it("öğretmenin yazdıkları her kılıfa geçer", () => { const t = KILIF_SABLON[0], y = yazilar(kurKilif(q(t, { on: "İyi Tatiller", arka: "Seni özleyeceğim.", imza: "Elif Öğretmenin", adlar: ADLAR }))); expect(y.filter((x) => x === "Seni özleyeceğim.")).toHaveLength(6); expect(y.filter((x) => x === "Elif Öğretmenin")).toHaveLength(6); expect(y.join(" ").toLocaleLowerCase("tr")).toContain("iyi"); });
+  it("ücretsiz kılıflarda Premium çizim yoktur, Premium olanlar işaretlidir", () => { expect(KILIF_SABLON.filter((t) => !t.premium).length).toBeGreaterThanOrEqual(6); for (const t of KILIF_SABLON.filter((x) => !x.premium)) for (const adlar of [[], ADLAR]) expect(premiumCizimler(kurKilif(q(t, { adlar }), { acik })), t.k).toEqual([]); });
+  it("otuz kişilik sınıf kayıt sınırının altında kalır ve aynı istek aynı sayfayı verir", () => { const adlar = Array.from({ length: 30 }, (_, i) => `Zeynep ${i}`); for (const t of KILIF_SABLON) { const s = kurKilif(q(t, { adlar })); expect(Buffer.byteLength(JSON.stringify(s)), t.k).toBeLessThan(700_000); expect(s.pages.length).toBeLessThanOrEqual(20); for (const a of [adlar[0], adlar[29]]) expect(yazilar(s).join("|")).toContain(a); } expect(kurKilif(q(KILIF_SABLON[0]))).toEqual(kurKilif(q(KILIF_SABLON[0]))); });
+  it("ön izlemedeki iki yüz kılıfın ölçüsündedir ve adı gösterir", () => { const [on, arka] = kilifYuzleri(q(KILIF_SABLON[0], { adlar: ["Ada"] })), b = kalip(OLCULER[0][1]); expect([on.w, on.h, arka.w, arka.h]).toEqual([b.en, b.boy, b.en, b.boy]); expect(yazilar(on)).toContain("Ada"); expect(yazilar(arka)).toContain("Sevgili Ada,"); });
+  it("sunucu sınırları ekrandaki sınırlarla aynıdır", () => { const t = KILIF_SABLON[0]; for (const [k, [az, cok]] of Object.entries(OLCU_SINIR)) for (const [v, olur] of [[az, true], [cok, true], [az - 1, false], [cok + 1, false]] as const) expect(kilifIstekSema.safeParse(q(t, { olcu: { ...OLCULER[0][1], [k]: v } })).success, `${k} ${v}`).toBe(olur); for (const x of KILIF_SABLON) { expect(kilifIstekSema.safeParse(q(x)).success, x.k).toBe(true); expect(KILIF_GRUP.some(([g]) => g === x.grup)).toBe(true); } expect(new Set(KILIF_SABLON.map((x) => x.k)).size).toBe(KILIF_SABLON.length); });
+  it("tanıtım sayfasındaki örnek resimler yerindedir", () => { for (const k of [...KILIF_SABLON.map((t) => t.k), "arka", "sayfa"]) expect(existsSync(`public${tasarimOrnegi(`kilif-${k}`)}`), k).toBe(true); for (const k of KILIF_TANITIM) expect(KILIF_SABLON.find((t) => t.k === k)?.premium, k).toBeFalsy(); });
+  it("siyah-beyazda ad levhası altındaki çizgileri örter", () => { const s = toBlackWhite(kurKilif(q(KILIF_SABLON.find((t) => t.k === "uzay")!, { adlar: ["Ada"] }))), l = s.pages[0].els, i = l.findIndex((e) => e.t === "text" && e.text === "Ada"); expect(l[i - 1]).toMatchObject({ t: "shape", fill: "#FFFFFF" }); });
+  it("PDF gerçek A4 boyunda, renkli ve siyah-beyaz kurulur", async () => { for (const olcu of [OLCULER[0][1], OLCULER[2][1]]) for (const sb of [false, true]) { const s = kurKilif(q(KILIF_SABLON[0], { olcu, adlar: ["Ada", "Zeynep Nur", "Kerem"] })), pdf = await Pdf.create("Kılıf"); await pdf.fontlar(s); pdf.scene(sb ? toBlackWhite(s) : s); const d = await PDFDocument.load(await pdf.save()), { width, height } = d.getPage(0).getSize(); expect(d.getPageCount()).toBe(s.pages.length); expect([Math.round(width), Math.round(height)].sort((a, b) => a - b)).toEqual([595, 842]); } });
+});

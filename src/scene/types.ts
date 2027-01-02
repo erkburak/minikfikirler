@@ -25,7 +25,11 @@ export type Page = { bg?: string; desen?: { k: Desen; c: string; b?: number }; c
 /** Takvim tasarımının kurulduğu bilgiler; şablon sonradan aynı fotoğraflarla değiştirilebilsin diye saklanır. */
 export type TakvimFoto = { p: string; w: number; h: number; /** Arka planı silinmiş hâli */ k?: string; kw?: number; kh?: number; ad?: string };
 export type TakvimIstek = { sablon: string; yil: number; baslik: string; alt: string; fotolar: TakvimFoto[]; dogum: { ad: string; g: number; ay: number }[]; tatil: boolean; ozel: boolean };
-export type Scene = { w: number; h: number; /** Tasarımın biçim adı: Davetiye, Afiş... */ bicim?: string; takvim?: TakvimIstek; pages: Page[] };
+/** Çikolatanın ölçüsü, milimetre */
+export type Olcu = { en: number; boy: number; kal: number };
+/** Çikolata kılıfının kurulduğu bilgiler; şablon ve ölçü sonradan aynı yazılarla değiştirilebilsin diye saklanır. */
+export type KilifIstek = { sablon: string; on: string; arka: string; imza: string; adlar: string[]; olcu: Olcu };
+export type Scene = { w: number; h: number; /** Tasarımın biçim adı: Davetiye, Afiş... */ bicim?: string; takvim?: TakvimIstek; kilif?: KilifIstek; pages: Page[] };
 /** Sayfayı kaplayan arka plan resmi bu kimlikle, her zaman ilk sırada durur. */
 export const ZEMIN = "zemin";
 
