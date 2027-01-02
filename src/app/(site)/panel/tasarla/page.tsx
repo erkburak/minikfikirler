@@ -19,6 +19,7 @@ import { SceneView } from "@/scene/SceneView";
 import { buildSheet, type SheetSpec } from "@/scene/sheets";
 import type { Scene } from "@/scene/types";
 import { visualUrl } from "@/lib/activity";
+import { yariyilMetni } from "@/lib/egitim-yili";
 import { fmtDate } from "@/lib/utils";
 export const metadata: Metadata = { title: "Tasarla" };
 /** Başka sayfalardan gelen eski bağlantılar */
@@ -29,7 +30,7 @@ const HAZIR: { ad: string; kind: DesignKind; l: { id: string; ad: string; scene:
 ];
 export default async function Page({ searchParams }: { searchParams: Promise<{ tur?: string; bicim?: string; bolum?: string }> }) {
   const q = await searchParams, v = await requireUser(`/panel/tasarla${q.bicim ? `?bicim=${encodeURIComponent(q.bicim)}` : ""}`), bicim = BICIMLER.find((b) => b.k === (q.bicim ?? ESKI[q.tur ?? ""])), liste = await cizimKatalogu();
-  if (q.bicim === "kilif") { const { ogretmen, cocuklar } = (await sinifBilgisi(v)).bilgi, adi = ogretmen.trim().split(/\s+/)[0]; return <div className="wrap py-8"><KilifKurucu liste={liste} premium={v.premium} imza={`${adi ? adi + " " : ""}Öğretmenin`} cocuklar={cocuklar} /></div>; }
+  if (q.bicim === "hediye-kutusu" || q.bicim === "kilif") { const { ogretmen, cocuklar } = (await sinifBilgisi(v)).bilgi, adi = ogretmen.trim().split(/\s+/)[0]; return <div className="wrap py-8"><KilifKurucu liste={liste} premium={v.premium} imza={`${adi ? adi + " " : ""}Öğretmenin`} cocuklar={cocuklar} tatil={yariyilMetni()} /></div>; }
   if (bicim) return <div className="wrap py-8"><Kurucu key={bicim.k} bicim={bicim.k} liste={liste} premium={v.premium} /></div>;
   if (q.bolum === "hazir") return <div className="wrap py-8"><PageHead title="Hazır sayfalar" desc="Bir sayfayla başlayın, stüdyoda dilediğiniz gibi değiştirin."><Link href="/panel/tasarla" className="btn btn-2">Tasarla’ya dön</Link></PageHead>{HAZIR.map((h) => <section key={h.ad} className="mb-10"><h2 className="mb-3 text-xl">{h.ad}</h2><div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">{h.l.map((t) => <CreateButton key={t.id} action={createDesign.bind(null, { kind: h.kind, template: t.id })} base="/panel/tasarla" className="card flex w-full flex-col overflow-hidden text-left transition hover:shadow-lift disabled:opacity-60"><SceneView scene={resimli(t.scene())} title={t.ad} className="w-full" /><span className="mt-auto w-full border-t border-line px-3 py-2.5 font-extrabold">{t.ad}</span></CreateButton>)}</div></section>)}</div>;
   const rows = must(await (await db()).from("user_designs").select("id,kind,title,data,updated_at").order("updated_at", { ascending: false }).limit(60)) as { id: string; kind: DesignKind; title: string; data: unknown; updated_at: string }[];

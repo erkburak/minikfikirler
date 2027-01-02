@@ -27,7 +27,7 @@ async function insert(table: WorkTable, row: object): Promise<Result<{ id: strin
   return error ? { ok: false, error: trError(error) } : { ok: true, data };
 }
 const istekSema = z.object({ bicim: z.enum(BICIMLER.map((b) => b.k) as [string]), tema: z.enum(TEMALAR.map((t) => t.k) as [string]), baslik: z.string().trim().max(120), alt: z.string().trim().max(300), liste: z.array(z.string().trim().min(1).max(60)).max(120), no: z.number().int().min(0).max(40), tohum: z.number().int().min(0).max(1e6) });
-/** Yeni tasarım: hızlı kurucudan (istek), çikolata kılıfından, boş sayfadan (bos), hazır şablondan, kütüphane içeriğinden ya da laboratuvar sayfasından. Her durumda serbestçe düzenlenen sayfalar oluşur. */
+/** Yeni tasarım: hızlı kurucudan (istek), hediye kutusundan, boş sayfadan (bos), hazır şablondan, kütüphane içeriğinden ya da laboratuvar sayfasından. Her durumda serbestçe düzenlenen sayfalar oluşur. */
 export async function createDesign(input: { kind: DesignKind; template?: string; bos?: { w: number; h: number }; istek?: Omit<Istek, "acik" | "ad">; kilif?: KilifIstek; contentId?: string; lab?: { slug: string; yas: string; no: number }; tema?: { slug: string; sayfa: string } }): Promise<Result<{ id: string }>> {
   const v = await activeViewer(); if (!v) return NO;
   const p = z.object({ kind: z.enum(["calisma-kagidi", "kart", "pano", "etiket", "serbest"]), template: z.string().max(40).optional(), bos: z.object({ w: z.number().int().min(200).max(1200), h: z.number().int().min(200).max(1200) }).optional(), istek: istekSema.optional(), kilif: kilifIstekSema.optional(), contentId: uuid.optional(), lab: z.object({ slug: z.string().max(100), yas: z.string().max(5), no: z.number().int().min(1).max(99) }).optional(), tema: z.object({ slug: z.string().max(100), sayfa: z.string().max(20) }).optional() }).safeParse(input); if (!p.success) return BAD;
@@ -35,9 +35,9 @@ export async function createDesign(input: { kind: DesignKind; template?: string;
   if (istek) { const ad = new Map((await cizimKatalogu()).map((c) => [c.key, c.ad])), sahne = kur({ ...istek, acik: v.premium ? undefined : acik, ad: (k) => ad.get(k) ?? "" }); if (!v.premium && premiumCizimler(sahne).length) return PREMIUM_CIZIM; return ekle(sahne, istek.baslik || sahne.bicim || "Tasarımım"); }
   if (p.data.kilif) {
     const q = p.data.kilif, t = KILIF_SABLON.find((x) => x.k === q.sablon); if (!t || !kalip(q.olcu).adet) return BAD;
-    if (t.premium && !v.premium) return { ok: false, error: "Bu kılıf Premium üyelere açık. Ücretsiz kılıflardan birini seçin veya üyeliğinizi yükseltin." };
+    if (t.premium && !v.premium) return { ok: false, error: "Bu kutu Premium üyelere açık. Ücretsiz kutulardan birini seçin veya üyeliğinizi yükseltin." };
     const ad = new Map((await cizimKatalogu()).map((c) => [c.key, c.ad])), sahne = kurKilif(q, { acik: v.premium ? undefined : acik, ad: (k) => ad.get(k) ?? "" }); if (!v.premium && premiumCizimler(sahne).length) return PREMIUM_CIZIM;
-    return ekle(sahne, `${t.ad} çikolata kılıfı`);
+    return ekle(sahne, `${t.ad} hediye kutusu`);
   }
   if (bos) return ekle({ ...bos, pages: [{ els: [] }] }, "Yeni tasarım");
   if (p.data.lab) { const { slug, yas, no } = p.data.lab, g = await getGame(slug), s = g?.status === "yayinda" ? await labPage(g, yas, no, v.premium) : null; return s ? ekle(buildSheet(s.sheet, g!.name), `${g!.name} (kopyam)`) : { ok: false, error: "Bu sayfa düzenlemeye açılamıyor." }; }

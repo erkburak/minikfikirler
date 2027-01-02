@@ -357,7 +357,7 @@ export function renkGerek(spec: SheetSpec): boolean {
   });
 }
 export function toBlackWhite(s: Scene): Scene {
-  // Çikolata kılıfında dolu şekiller beyaz kalır: ad levhasının altındaki çizgiler adın üstünden geçmez.
+  // Hediye kutusunda dolu şekiller beyaz kalır: ad levhasının altındaki çizgiler adın üstünden geçmez.
   return { ...s, pages: s.pages.map((p) => ({ ...(p.cerceve ? { cerceve: { ...p.cerceve, c: "#444444" } } : {}), ...(p.desen && /defter/.test(p.desen.k) ? { desen: { ...p.desen, c: "#BBBBBB" } } : {}), els: p.els.filter((e) => e.id !== ZEMIN && !(e.t === "cizim" && e.key.startsWith("zemin-"))).map((e): El => {
     if (e.t === "cizim") return e.mode === "golge" ? e : { ...e, mode: "cizgi", renk: undefined };
     if (e.t === "art") return e.mode === "golge" ? { ...e, tint: "#9A9A9A" } : { ...e, mode: "boyama", tint: undefined };

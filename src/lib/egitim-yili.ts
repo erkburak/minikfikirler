@@ -1,5 +1,5 @@
 import { gunler } from "../scene/takvim.ts";
-import { addDays, mondayOf } from "./utils.ts";
+import { addDays, fmtDate, mondayOf, today } from "./utils.ts";
 /** Millî Eğitim Bakanlığı çalışma takvimi. Yalnızca yayımlanan yıllar yazılır; bilinmeyen yıl için tarih tahmin edilmez.
  *  2026-2027: İstanbul Valiliği 2026-2027 Eğitim Öğretim Yılı Çalışma Takvimi. */
 export type YilTakvimi = { uyum: [string, string]; bas: string; ara1: [string, string]; don1Son: string; yariyil: [string, string]; don2: string; ara2: [string, string]; son: string };
@@ -10,6 +10,8 @@ export const YILLAR: Record<string, YilTakvimi> = {
 export const egitimYili = (gun: string) => { const [y, a] = gun.split("-").map(Number); return a >= 8 ? `${y}-${y + 1}` : `${y - 1}-${y}`; };
 /** Eğitim yılı içindeki ayın takvim yılı: "2026-2027" ve 9 → "2026-09" */
 export const yilinAyi = (yil: string, ay: number) => `${yil.split("-")[ay >= 8 ? 0 : 1]}-${String(ay).padStart(2, "0")}`;
+/** “2026-2027 yarıyıl tatili 25 Ocak Pazartesi başlıyor, 5 Şubat Cuma bitiyor.” Tatil geçtiyse ya da takvim yayımlanmadıysa boş döner. */
+export function yariyilMetni(gun = today()) { const y = egitimYili(gun), t = YILLAR[y], g = (d: string) => fmtDate(d + "T12:00:00Z", { day: "numeric", month: "long", weekday: "long" }); return t && gun <= t.yariyil[1] ? `${y} yarıyıl tatili ${g(t.yariyil[0])} başlıyor, ${g(t.yariyil[1])} bitiyor.` : ""; }
 /** Okulun kapalı olduğu gün: hafta sonu, tatil haftası ya da resmî tatil. */
 export function kapaliGun(gun: string): string | null {
   const h = new Date(gun + "T12:00:00Z").getUTCDay(); if (h === 0 || h === 6) return "Hafta sonu";
